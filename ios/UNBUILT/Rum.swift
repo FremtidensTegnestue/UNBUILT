@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 
 private enum RoomSheet: String, Identifiable {
     case name, manual, type, delivery, photos
@@ -55,9 +56,10 @@ struct ScanView: View {
     let room: Room
     @Environment(FieldBook.self) private var book
     @Environment(Navigation.self) private var navigation
+    @Environment(\.scenePhase) private var scenePhase
     @State private var sheet: RoomSheet?
     @State private var showFinds = false
-    @State private var scanning = false
+    @State private var cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video)
     private var walls: [PhotoJob] {
         (book.photoJobs[room.id] ?? []).filter { $0.task == PhotoAnalysis.detectionTask.task }
     }
@@ -77,10 +79,18 @@ struct ScanView: View {
                         .padding(.horizontal, 12).frame(minHeight: 44)
                         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.8), lineWidth: 0.8) }
                 }
-                if RoomScannerSheet.supported {
-                    ActionButton("Scan rum med LiDAR", .cameraOutline) { scanning = true }
+                if RoomScannerSheet.canOpen(supported: RoomScannerSheet.supported, authorization: cameraAuthorization) {
+                    ActionButton("Scan rum med LiDAR", .cameraOutline) { navigation.push(.roomScanner(pid, room.id)) }
                 }
-                PhotoAcquisition { bytes, ext, source in
+                if cameraAuthorization == .denied {
+                    Text("Kameraadgang er slået fra. Du kan fortsætte med gemte fotos eller tilføje en del selv.").font(.footnote)
+                    if let settings = URL(string: UIApplication.openSettingsURLString) {
+                        Link("Åbn Indstillinger", destination: settings).underline().frame(minHeight: 44)
+                    }
+                } else if cameraAuthorization == .restricted {
+                    Text("Kameraet er begrænset på denne iPhone. Du kan fortsætte med gemte fotos eller tilføje en del selv.").font(.footnote)
+                }
+                PhotoAcquisition(offersCamera: cameraAuthorization != .denied && cameraAuthorization != .restricted) { bytes, ext, source in
                     try await book.ingest(bytes, photoID: UUID(), projectID: pid, roomID: room.id, fileExtension: ext,
                                           metadata: PhotoCaptureMetadata(source: source))
                 }
@@ -107,15 +117,16 @@ struct ScanView: View {
             .background(Palette.tray, in: UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12))
         }.background(Palette.tray.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        .onAppear { cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video) }
+        }
         .confirmationDialog("Dele i " + room.name, isPresented: $showFinds, titleVisibility: .visible) {
             ForEach(room.parts) { part in
                 Button(part.name + " · " + part.id) { navigation.push(.part(pid, room.id, part.id)) }
             }
             Button("Tilføj del") { sheet = .manual }
             Button("Annuller", role: .cancel) {}
-        }
-        .fullScreenCover(isPresented: $scanning) {
-            RoomScannerSheet(book: book, projectID: pid, roomID: room.id)
         }
         .sheet(item: $sheet) { item in
             if item == .name {
@@ -190,11 +201,16 @@ struct ReviewView: View {
             if !room.previousTypes.isEmpty {
                 undoRow("Fælles type gemt", id: "undo-type") { book.updateRoom(pid, room.id) { $0.undoType() } }
             }
-            ForEach(room.plateQuestions) { part in
-                Text("Åbent spørgsmål").font(.title3.weight(.semibold)).padding(.top, 40).padding(.bottom, 16)
+            if !room.plateQuestions.isEmpty {
+                Text("Åbne spørgsmål").font(.title3.weight(.semibold)).padding(.top, 40).padding(.bottom, 16)
+                    .accessibilityAddTraits(.isHeader)
                 Divider()
-                LineRow(title: "Kan mærkepladen aflæses?", height: 54) { navigation.push(.closeup(pid, room.id, part.id)) }
-                LineRow(title: "Tag nærfoto", height: 54) { navigation.push(.closeup(pid, room.id, part.id)) }
+                ForEach(room.plateQuestions) { part in
+                    LineRow(title: "Kan mærkepladen aflæses?", source: part.name + " · " + part.id) {
+                        navigation.push(.closeup(pid, room.id, part.id))
+                    }
+                    .accessibilityHint("Åbner nærfoto og svar for mærkepladen")
+                }
             }
         } footer: {
             if room.parts.isEmpty { ActionButton("Tilføj del") { sheet = .manual } }

@@ -59,6 +59,16 @@ Ved døren til et rum skal registranten kunne begynde med ét tryk. På vej ud s
 
 Tegnestuens websted bruger en næsten hvid grund, mørk skrift, brun linkfarve, tynde skillelinjer og let afrundede hjørner. Dets skriftrække er Arial, Helvetica, sans-serif. På Om-siden skelner tegnestuen mellem kilder og faglige vurderinger. På telefonen får det en konkret form ved hvert mål og materialeforslag. Systemskrift, trykflader, kamerabetjening og brugen af brun til primærknapper er designvalg for den planlagte app. [Forside](https://fremtidenstegnestue.dk/) · [Om tegnestuen](https://fremtidenstegnestue.dk/om) · [Webstedets typografi, farver og temaer](https://fremtidenstegnestue.dk/_astro/Footer.DkrpGiu_.css)
 
+## Brugerrejser
+
+**Registranten går sin første runde.** Ved døren trykker hun **Start rum** i projektet. Rummet er gemt, før scanneren åbner. På en LiDAR-iPhone kan hun give kameraadgang og følge væggene. Efter **Afslut scanning** vælger hun **Tilføj del** for at få pumpen ved døren med. Uden LiDAR eller kameraadgang kan hun straks vælge et gemt foto eller tilføje pumpen selv. På pumpens delkort vælger hun **… → Tag nærfoto → Tjek ved udgangen**. I **Gennemgå rum** finder hun spørgsmålet ved pumpens navn og ID. Ét tryk åbner nærfoto og svaret **Kan ikke aflæses**. Hun kan også dele rumoversigten med spørgsmålet åbent.
+
+**Registranten kommer tilbage.** Hun åbner det gemte rum, vælger **Fortsæt registrering i rummet** og tilføjer et nyt vægfoto. Hvis radiatoren nu optræder to gange, vælger hun **Gennemgå rum → Sammenlign to dele**. Hun vælger de to registreringer og sammenholder ID’er, placeringer og fotos. **Ved ikke** lader spørgsmålet stå åbent. Vælger hun **Samme** ved en fejl, giver **Fortryd** hende begge registreringer tilbage med deres fotos og ID’er.
+
+**Modtageren leder efter en hvid dør over 80 cm.** Registranten har tilføjet en ny dør med placering, vægfoto, synlig farve og en bredde på 81 cm målt med målebånd. I projektets **Søg i dele** finder modtageren den med »hvide døre over 80 cm«. Resultatet viser rum, del-ID, bredde, målemetode og farvens kilde. Døre med ukontrolleret bredde står særskilt. Får modtageren kun ZIP-filen, pakker han den ud, åbner `oversigt.html`, finder døren under rummets navn og trykker på vægfotoet. Han kan nu udpege døren og se, at en registrant har angivet farven.
+
+Hver scanning har sit eget koordinatsystem. En fælles rumplan på tværs af besøg, automatisk genkendelse ved gensyn og flere kontrolmål ud over bredde er ønsker til senere. En feltprøve med en registrant og en modtager skal vise, om de kan genfinde den samme del, og hvor lang tid det tager.
+
 ## Colors
 
 Følg telefonens lyse eller mørke udseende på projekt-, rum- og detaljesider. Farverne for grund, skrift og handling stammer fra webstedets to temaer. I det lyse tema henter kildelinjen sin farve fra webstedets støttetone. I mørkt tema bruges samme skriftfarve til kilde og indhold. Tekstrollen og afstanden angiver forskellen.
@@ -125,7 +135,7 @@ Brug registrantens stedfoto i naturlige farver. En miniature viser hele vægfoto
 | Situation | Besked og vej videre |
 | --- | --- |
 | Første projekt eller tomt rum | Vis **Opret projekt** eller **Start rum**. Efter en tom scanning står *Ingen dele registreret* ved **Tilføj del**. |
-| Kameraadgang afvist | Forklar, at kameraet bruges til vægfotos. Tilbyd **Åbn Indstillinger** og adgang til det gemte rum. |
+| Kameraadgang afvist | Fortsæt i det gemte rum med **Vælg foto**, **Vælg billedfil** eller **Tilføj del**. **Åbn Indstillinger** giver adgang til telefonens kameratilladelse. Ved en systembegrænsning forklarer appen, hvorfor kameraet er utilgængeligt. |
 | Offline eller manglende taleressource | Gem på telefonen. Brug faste svar og tastatur. Ved manglende billedforslag er **Tilføj del** tilgængelig. |
 | Telefonen låses undervejs | **Genoptag rum** viser rumnavn og senest gemte antal. Den næste observation føjes til samme rum. |
 | Lokal lagring fejler | Vis *Kunne ikke gemme foto* ved den berørte observation. Bevar det afventende foto, når et nyt gemmeforsøg er muligt. Markér først fotoet som gemt efter vellykket skrivning. |
@@ -152,8 +162,8 @@ Hold kameraet fri til orientering. Saml tvivlsspørgsmål ved udgangen, og lad *
 | Skærm og formål | Indhold fra top til bund | Handling og vej videre |
 | --- | --- | --- |
 | **Projekter** · Vælg den lokale feltbog til besøget. | Overskrift, lokale projekter med navn, **Opret projekt**. | Tryk på et navn for at åbne Projekt. Første gang er **Opret projekt** primær og åbner det nye projekt efter navngivning. Projektlisten giver også adgang til **Offlineklargøring** og **Om**. |
-| **Projekt** · Begynd ved døren, genoptag en tur eller genfind en del. | Projektnavn, **Søg i dele**, rum med navn og tilstand. Et afbrudt rum viser senest gemte antal. | **Start rum** åbner kameraet med ét tryk. Ved en afbrudt tur er **Genoptag rum** primær. Tryk på et gennemgået rum for at åbne Rumgennemgang. **Del projektoversigt** åbner afleveringsarket for alle rum. |
-| **Scan rum** · Registrér rummet, mens registranten går. | Rumnavn, kamerabillede, tæller over mulige dele, **Tilføj del**, **Gennemgå rum**. | **Gennemgå rum** åbner de gemte fund. **Tilføj del** åbner Bygningsdel for et manuelt fund i dette rum. Ved afvist kameraadgang kan registranten åbne det gemte rum eller telefonens indstillinger. Ved gemmefejl vises det berørte foto med mulighed for et nyt forsøg. |
+| **Projekt** · Begynd ved døren, genoptag en tur eller genfind en del. | Projektnavn, **Søg i dele**, rum med navn og tilstand. | **Start rum** gemmer rummet og åbner scanneren, når telefonen understøtter LiDAR og kan bruge eller bede om adgang til kameraet. **Genoptag rum** åbner det gemte rum. Tryk på et gennemgået rum for at åbne Rumgennemgang. **Del projektoversigt** åbner afleveringsarket for alle rum. |
+| **Scan rum** · Registrér rummet, mens registranten går. | Scanneren viser kameraet, vejledning og gemte vægfotos. Efter scanning viser rummet navn, tæller, **Tilføj del** og **Gennemgå rum**. | **Afslut scanning** vender tilbage til samme rum. Her kan registranten vælge et foto, tilføje en overset del manuelt eller åbne de gemte fund med **Gennemgå rum**. |
 | **Rumgennemgang** · Få antal og placering til at stemme, inden rummet afleveres. | Rumnavn og antal, åbne spørgsmål med vægfotos, delrækker med placering og ID, **Del rumoversigt**. | Besvar spørgsmål på stedet eller lad dem stå åbne. Tryk på en del for at se eller rette den. I et tomt rum er **Tilføj del** primær. **Del rumoversigt** åbner afleveringsarket for dette rum. Tilbage til Projekt viser rummets aktuelle tilstand. |
 | **Bygningsdel** · Identificer én fysisk del og ret dens oplysninger. | Navn, rum, placering og del-ID, vægfoto og eventuelle nærfotos, derefter mål med enhed og målemetode, type, tilstand og note. Vis kilde og verificering ved feltet. | **Ret** åbner feltet på stedet. **Gem** fører tilbage til udgangspunktet. Ved **Tilføj del** er rum og kendt placering udfyldt, og **Gem** føjer den nye del til rummet. **Annuller** vender tilbage uden at oprette eller ændre delen. |
 
@@ -164,7 +174,7 @@ Hold kameraet fri til orientering. Saml tvivlsspørgsmål ved udgangen, og lad *
 | Flade | Åbnes fra | Indhold, handling og retur |
 | --- | --- | --- |
 | **Navn** · tekstfelt i ark | **Opret projekt**, projektnavnet eller rumnavnet | Indtast eller ret navnet. **Gem** åbner det nye projekt eller vender tilbage til den navngivne post. Rummet får et foreløbigt navn ved start og kan omdøbes senere med tastatur eller indtaling. |
-| **Nærfoto** · kameraark | Et åbent spørgsmål eller Bygningsdel | Vis delens navn og den detalje, som skal afklares. Tag foto, og vælg **Brug foto** eller **Tag om**. Gem eller luk tilbage til samme spørgsmål eller del. **Kan ikke aflæses** er et muligt svar ved en ulæselig mærkeplade. |
+| **Nærfoto** · mærkeplade | Et åbent spørgsmål eller Bygningsdel | Del-ID’et viser, hvilken mærkeplade der arbejdes på. Vælg **Tjek ved udgangen**, før der er valgt et foto, eller tag et nærfoto og vælg **Brug foto** eller **Tag om**. **Kan ikke aflæses** gemmer et svar på delen. |
 | **Fotovisning** · fuldskærm | Et vægfoto eller nærfoto i Rumgennemgang eller Bygningsdel | Åbn originalen med placering og ID. Zoom for at undersøge fx en mærkning, og luk tilbage til det valgte foto. |
 | **Mulig dublet** · spørgsmål i listen | Rumgennemgang, ved de to fund | Sammenhold begge fotos, placeringer og ID’er. Vælg **Samme**, **En anden** eller **Ved ikke**. Bliv i listen med det opdaterede antal. **Fortryd** gendanner observationerne efter sammenlægning. |
 | **Fælles type** · markering og kort ark | Vælg dele i Rumgennemgang | Vis valgt type, antal, ID’er og placeringer. Fravælg enkelte dele, og bekræft ændringen. Vend tilbage til samme liste med **Fortryd**. Fotos, placering og individuel tilstand følger fortsat hver del. |

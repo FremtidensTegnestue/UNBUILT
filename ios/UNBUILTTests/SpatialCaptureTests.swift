@@ -1,4 +1,5 @@
 import ImageIO
+import AVFoundation
 import XCTest
 @testable import UNBUILT
 import simd
@@ -8,6 +9,29 @@ import ARKit
 
 final class SpatialCaptureTests: XCTestCase {
     let epoch = UUID()
+
+    @MainActor
+    func testNewRoomOpensScannerOnlyWhenCameraCanStartAndReturnsToSavedRoom() {
+        let projectID = UUID(), roomID = UUID()
+        let roomPath: [Route] = [.project(projectID), .scan(projectID, roomID)]
+        for supported in [false, true] {
+            for authorization: AVAuthorizationStatus in [.notDetermined, .authorized, .denied, .restricted] {
+                let navigation = Navigation()
+                navigation.push(.project(projectID))
+                let canOpen = RoomScannerSheet.canOpen(supported: supported, authorization: authorization)
+                navigation.openNewRoom(projectID: projectID, roomID: roomID, startScanner: canOpen)
+                if supported && [.notDetermined, .authorized].contains(authorization) {
+                    XCTAssertEqual(navigation.path, roomPath + [.roomScanner(projectID, roomID)])
+                    _ = navigation.path.popLast()
+                }
+                XCTAssertEqual(navigation.path, roomPath)
+                navigation.push(.part(projectID, roomID, "M-001"))
+                _ = navigation.path.popLast()
+                XCTAssertEqual(navigation.path, roomPath)
+            }
+        }
+    }
+
     private func transform(_ x: Float = 0, _ y: Float = 0, _ z: Float = 0) -> [Float] {
         var pose = matrix_identity_float4x4
         pose.columns.3 = SIMD4(x, y, z, 1)

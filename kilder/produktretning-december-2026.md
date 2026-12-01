@@ -6,6 +6,8 @@
 
 Forestil dig en besigtigelse med to ens radiatorer på hver sin væg. På vej ud af rummet ser registranten den første igen fra døren. Har vi nu to eller tre? Et forkert antal kan følge hele vejen til den, der planlægger afhentningen. Den afgørende prøve er, hvor meget tid registrant **og modtager** bruger, før de har det rigtige antal og kan genfinde hver del.
 
+Tre brugerrejser følger registrantens første runde, genbesøget og modtagerens vej fra en dørsøgning til originalfotoet i afleveringen. [Brugerrejser i designbeskrivelsen](../DESIGN.md#brugerrejser)
+
 | Tidspunkt | Manuel sammenligning i forsøget | Foreslået oplevelse i UNBUILT |
 | --- | --- | --- |
 | Ved døren | Opret rummet og navngiv en mappe til fotos. | Tryk **Start rum**. Projektet gemmes på telefonen. Et rumnavn kan indtales eller rettes senere. |

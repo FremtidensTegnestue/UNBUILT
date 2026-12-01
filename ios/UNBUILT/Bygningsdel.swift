@@ -289,6 +289,10 @@ struct CloseupView: View {
     @State private var selected: SelectedPhoto?
     @State private var saving = false
     @State private var error: String?
+    private var canRequestPlateCheck: Bool {
+        guard let room = book.room(pid, rid) else { return false }
+        return room.sources(for: part.id).allSatisfy { $0.plateAnswer == nil && !$0.needsPlate }
+    }
     var body: some View {
         VStack(spacing: 0) {
             BackBar(light: true).overlay { Text("Nærfoto").font(.headline) }
@@ -312,6 +316,13 @@ struct CloseupView: View {
                     PhotoAcquisition { bytes, ext, source in
                         guard let preview = UIImage(data: bytes) else { throw MotorError("Fotoet kunne ikke vises.") }
                         selected = SelectedPhoto(bytes: bytes, ext: ext, metadata: PhotoCaptureMetadata(source: source), preview: preview)
+                    }
+                    if canRequestPlateCheck {
+                        ActionButton("Tjek ved udgangen", .cameraOutline) {
+                            if book.updateRoom(pid, rid, { $0.changeSource(part.id) { $0.needsPlate = true } }) {
+                                dismiss()
+                            }
+                        }
                     }
                 }
                 ActionButton("Kan ikke aflæses", .cameraOutline) { Task { await finish(unreadable: true) } }

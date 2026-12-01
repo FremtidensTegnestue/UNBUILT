@@ -73,7 +73,9 @@ struct ProjectView: View {
         } footer: {
             if let current { ActionButton("Genoptag rum") { resume(current) } }
             ActionButton("Start rum", current == nil ? .primary : .outline) {
-                if let id = book.startRoom(project.id) { navigation.push(.scan(project.id, id)) }
+                if let id = book.startRoom(project.id) {
+                    navigation.openNewRoom(projectID: project.id, roomID: id, startScanner: RoomScannerSheet.canOpen)
+                }
             }
         }
         .sheet(item: $sheet) { sheet in

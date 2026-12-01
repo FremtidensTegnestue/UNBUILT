@@ -29,6 +29,10 @@ struct UNBUILTApp: App {
 @Observable final class Navigation {
     var path: [Route] = []
     func push(_ route: Route) { path.append(route) }
+    func openNewRoom(projectID: UUID, roomID: UUID, startScanner: Bool) {
+        push(.scan(projectID, roomID))
+        if startScanner { push(.roomScanner(projectID, roomID)) }
+    }
     func replace(_ route: Route) {
         if !path.isEmpty { path.removeLast() }
         path.append(route)
@@ -52,7 +56,7 @@ struct FieldBookView: View {
     private var cameraActive: Bool {
         guard let last = navigation.path.last else { return false }
         switch last {
-        case .scan, .closeup: return true
+        case .scan, .roomScanner, .closeup: return true
         default: return false
         }
     }
@@ -67,6 +71,9 @@ struct FieldBookView: View {
             if let project = book.project(pid) { SearchView(project: project) }
         case let .scan(pid, rid):
             if let room = book.room(pid, rid) { ScanView(pid: pid, room: room) }
+        case let .roomScanner(pid, rid):
+            RoomScannerSheet(book: book, projectID: pid, roomID: rid)
+                .toolbar(.hidden, for: .navigationBar)
         case let .review(pid, rid):
             if let room = book.room(pid, rid) { ReviewView(pid: pid, room: room) }
         case let .compareParts(pid, rid):

@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 /// The caller receives the bytes produced by the camera or selected by the user.
 struct PhotoAcquisition: View {
+    var offersCamera = true
     let save: (Data, String?, String) async throws -> Void
     @State private var camera = false
     @State private var files = false
@@ -15,7 +16,7 @@ struct PhotoAcquisition: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                if offersCamera && UIImagePickerController.isSourceTypeAvailable(.camera) {
                     ActionButton("Tag foto", .camera) { Task { await openCamera() } }
                 }
                 PhotosPicker(selection: $picker, matching: .images, preferredItemEncoding: .current) {

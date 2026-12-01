@@ -1,7 +1,7 @@
 import SwiftUI
+import AVFoundation
 #if !targetEnvironment(simulator)
 import ARKit
-import AVFoundation
 import CoreImage
 import RoomPlan
 #endif
@@ -18,6 +18,14 @@ struct RoomScannerSheet: View {
         #else
         RoomCaptureSession.isSupported && ARWorldTrackingConfiguration.isSupported
         #endif
+    }
+
+    static var canOpen: Bool {
+        canOpen(supported: supported, authorization: AVCaptureDevice.authorizationStatus(for: .video))
+    }
+
+    static func canOpen(supported: Bool, authorization: AVAuthorizationStatus) -> Bool {
+        supported && (authorization == .authorized || authorization == .notDetermined)
     }
 
     var body: some View {
@@ -66,11 +74,12 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
 
     func start(automatic: Bool = true) async throws {
         guard !ended, session == nil, RoomScannerSheet.supported else { throw MotorError("Rumscanning kræver LiDAR.") }
-        guard await AVCaptureDevice.requestAccess(for: .video) else {
-            throw MotorError("Giv adgang til kameraet i Indstillinger, eller fortsæt med fotos og manuel registrering.")
-        }
+        let cameraAllowed = await AVCaptureDevice.requestAccess(for: .video)
         try Task.checkCancellation()
         guard !ended else { throw CancellationError() }
+        guard cameraAllowed else {
+            throw MotorError("Giv adgang til kameraet i Indstillinger, eller fortsæt med fotos og manuel registrering.")
+        }
         // Register the coordinate system before a frame can refer to it, including scans with no surfaces yet.
         try persistGeometry()
         let ar = ARSession()
@@ -415,10 +424,16 @@ private struct RoomScannerScreen: View {
         .task {
             do { try await scanner.start() }
             catch is CancellationError {}
-            catch { scanner.stop(reason: error.localizedDescription) }
+            catch {
+                scanner.stop(reason: error.localizedDescription)
+                if !RoomScannerSheet.canOpen { dismiss() }
+            }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { scanner.stop(reason: "Scanningen blev sat på pause. Åbn rumscanningen igen for at fortsætte.") }
+            if phase == .background {
+                scanner.stop()
+                dismiss()
+            }
         }
         .onDisappear { scanner.stop() }
     }
