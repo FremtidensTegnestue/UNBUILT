@@ -133,6 +133,10 @@ På simulatoren fører `UNBUILTTests/PhotoViewfinderTests` musiklokalet gennem f
 
 Testen `UNBUILTTests/LivePartPreviewTests/testRealCameraBufferRendersDanishInstanceMasks` afspiller det medfølgende musiklokalefoto som en kamerabuffer på simulator eller iPhone. Den tester rigtige masker, danske navne og placeringen i en beskåret kameravisning og gemmer billedet som et XCTest-bilag.
 
+`LivePartPreviewTests/testRadiatorReappearsAndKeepsItsCatalogueIDInOneRoomScan` bruger tre udsnit af musiklokalet med syntetisk rumgeometri og dybde. Den kontrollerer, at billedforslaget forsvinder, når kameraet vender væk, og at de to radiatorfotos peger på samme del efter genåbning. XCTest-bilaget viser kameramaskerne og katalogets antal kilder ved hvert blik.
+
+`LivePartPreviewTests/testRecordedRoomScanRevisit` kan gentage samme kontrol med private optagelser fra én scanning. Læg `first.jpg`, `away.jpg` og `back.jpg` med deres tilsvarende `FrameEvidence` som `first.json`, `away.json` og `back.json` samt scanningens `RoomGeometry` som `room.json` i testappens `Documents/UNBUILT-Revisit/`. Hvis et billede henviser til et dybdekort, skal dets `KeyframeDepth` ligge ved siden af som eksempelvis `first.depth.json`. XCTest-bilaget indeholder de tre optagelser med modellens billedforslag.
+
 Kør den fysiske sensortest på en tilsluttet, låst op LiDAR-iPhone med udviklersignering. Peg kameraet mod en oplyst væg og bevæg det langsomt under testen. Indsæt telefonens destinations-ID og det lokale signeringsteam i miljøvariablerne.
 
 ```sh

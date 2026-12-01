@@ -190,6 +190,219 @@ final class LivePartPreviewTests: XCTestCase {
     }
 }
 
+/// Use one preview and one catalogue for the entire turn away and back.
+extension LivePartPreviewTests {
+    private struct Keyframe {
+        let original: Data
+        let evidence: FrameEvidence
+        let depth: KeyframeDepth?
+    }
+
+    func testRadiatorReappearsAndKeepsItsCatalogueIDInOneRoomScan() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "music-room", withExtension: "jpg"))
+        let photo = try XCTUnwrap(UIImage(contentsOfFile: url.path)?.cgImage)
+        let epoch = UUID(), roomID = UUID()
+        var wallPose = matrix_identity_float4x4
+        wallPose.columns.3.z = -2.12
+        let wall = ScanSurface(id: UUID(), category: "wall", parentID: nil, confidence: "high",
+                               dimensionsMeters: SIMD3(5, 3, 0), transform: wallPose.columnMajor, isCurved: false)
+        let geometry = RoomGeometry(schema: "roomplan-surfaces/1", epochID: epoch, roomID: roomID,
+                                    updatedAt: Date(), surfaces: [wall])
+        let folder = "spatial/\(roomID.uuidString)/\(epoch.uuidString)"
+        let origins = [CGPoint(x: 0, y: 272), CGPoint(x: 222, y: 0), CGPoint(x: 16, y: 268)]
+        let radiator = CGRect(x: 126, y: 450, width: 104, height: 139)
+        let frames = try origins.enumerated().map { index, origin -> Keyframe in
+            let crop = CGRect(origin: origin, size: CGSize(width: 272, height: 408))
+            let image = try XCTUnwrap(photo.cropping(to: crop))
+            let bytes = try XCTUnwrap(UIImage(cgImage: image).jpegData(compressionQuality: 0.96))
+            let focal: Float = 400
+            var pose = simd_float4x4(simd_quatf(angle: -.pi / 2, axis: SIMD3(0, 0, 1)))
+            if index == 1 {
+                pose = simd_float4x4(simd_quatf(angle: .pi / 2, axis: SIMD3(0, 1, 0))) * pose
+            } else {
+                // Translating the view of a 2 m plane accounts for the shift between the two crops.
+                pose.columns.3.x = 2 * Float(origin.x - origins[0].x) / focal
+                pose.columns.3.y = -2 * Float(origin.y - origins[0].y) / focal
+            }
+            // Only the visible radiator face has synthetic optical-axis depth. Other pixels are unknown.
+            let w = image.height / 4, h = image.width / 4
+            var samples = [UInt16](repeating: 0, count: w * h)
+            for y in 0..<h {
+                for x in 0..<w {
+                    let p = CGPoint(x: crop.maxX - (CGFloat(y) + 0.5) * 4, y: crop.minY + (CGFloat(x) + 0.5) * 4)
+                    if radiator.contains(p) { samples[y * w + x] = UInt16(2000).littleEndian }
+                }
+            }
+            let depth = KeyframeDepth(schema: "lidar-depth-mm/1", width: w, height: h,
+                                      millimetersLE: samples.withUnsafeBytes { Data($0) })
+            let frame = FrameEvidence(epochID: epoch, frameTimestamp: Double(index * 4), cameraTransform: pose.columnMajor,
+                                      intrinsics: [focal, 0, 0, 0, focal, 0, Float(image.height) / 2, Float(image.width) / 2, 1],
+                                      sensorWidth: image.height, sensorHeight: image.width, sensorToUpright: 6,
+                                      geometryPath: folder + "/room.json", depthPath: folder + "/\(UUID().uuidString).depth.json")
+            return Keyframe(original: bytes, evidence: frame, depth: depth)
+        }
+        try await checkRevisit(frames, geometry: geometry, caption: "Udsnit af musiklokalet · syntetiske kamerastillinger og dybdemålinger")
+    }
+
+    /// Optional local replay of three originals from the same recorded scan. Never bundle field images.
+    func testRecordedRoomScanRevisit() async throws {
+        let directory = URL.documentsDirectory.appendingPathComponent("UNBUILT-Revisit")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: directory.path), "Intet lokalt sæt med optagne nøglebilleder.")
+        func data(_ name: String) throws -> Data { try Data(contentsOf: directory.appendingPathComponent(name)) }
+        let decoder = JSONDecoder()
+        let geometry = try decoder.decode(RoomGeometry.self, from: data("room.json"))
+        let frames = try ["first", "away", "back"].map { name in
+            let frame = try decoder.decode(FrameEvidence.self, from: data(name + ".json"))
+            let depth = try frame.depthPath.map { _ in try decoder.decode(KeyframeDepth.self, from: data(name + ".depth.json")) }
+            return Keyframe(original: try data(name + ".jpg"), evidence: frame, depth: depth)
+        }
+        try await checkRevisit(frames, geometry: geometry, caption: "Optagne iPhone-billeder og kamerastillinger · genafspillet med den lokale model")
+    }
+
+    private func replayPreview(_ sample: Keyframe, on preview: LivePartPreview, using context: CIContext) async throws -> (String, UIImage) {
+        let frame = sample.evidence
+        let image = try XCTUnwrap(UIImage(data: sample.original)?.cgImage)
+        XCTAssertEqual(image.width, frame.sensorHeight)
+        XCTAssertEqual(image.height, frame.sensorWidth)
+        let size = CGSize(width: 320, height: (320 * CGFloat(image.height) / CGFloat(image.width)).rounded())
+        preview.overlay.frame = CGRect(origin: .zero, size: size)
+        let display = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 1, ty: 0)
+        let pose = try XCTUnwrap(simd_float4x4(columnMajor: frame.cameraTransform))
+        let stamp = LivePartFrame(timestamp: frame.frameTimestamp, camera: pose, viewport: size, displayTransform: display)
+        var buffer: CVPixelBuffer?
+        XCTAssertEqual(CVPixelBufferCreate(nil, frame.sensorWidth, frame.sensorHeight, kCVPixelFormatType_32BGRA,
+                                           [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &buffer), kCVReturnSuccess)
+        let pixels = try XCTUnwrap(buffer)
+        context.render(CIImage(cgImage: image).oriented(.left), to: pixels)
+        preview.refresh(stamp, analyze: { try await PhotoAnalysis.shared.liveSegments(pixels) }, currentFrame: { stamp })
+        try await waitUntil(timeout: 45) { preview.displayed?.timestamp == stamp.timestamp }
+        let labels = preview.overlay.accessibilityValue ?? ""
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let snapshot = UIGraphicsImageRenderer(size: size, format: format).image { canvas in
+            UIImage(cgImage: image).draw(in: CGRect(origin: .zero, size: size))
+            preview.overlay.layer.render(in: canvas.cgContext)
+        }
+        return (labels, snapshot)
+    }
+
+    private func checkRevisit(_ frames: [Keyframe], geometry: RoomGeometry, caption: String) async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func open() -> FieldBook { FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil) }
+        let pid: UUID, rid = geometry.roomID
+        XCTAssertNotEqual(frames[0].original, frames[2].original)
+        XCTAssertNotEqual(frames[0].evidence.cameraTransform, frames[2].evidence.cameraTransform)
+        // Each recorded view stays still while its camera-buffer prediction runs.
+        var time: TimeInterval = 0
+        let preview = LivePartPreview(defaults: try settings(), now: { time })
+        let context = CIContext()
+        var panels: [UIImage] = [], counts: [String] = [], report: [String] = []
+        var expectedID: String?, photosWithRadiator: Set<UUID> = []
+        var photoIDs: [UUID] = []
+        do {
+            let book = open()
+            pid = try XCTUnwrap(book.projects.last?.id)
+            XCTAssertTrue(book.updateProject(pid) { $0.rooms.append(Room(id: rid, name: "Genbesøg")) })
+            try book.saveRoomGeometry(geometry, projectID: pid)
+            for (i, sample) in frames.enumerated() {
+                let frame = sample.evidence
+                XCTAssertEqual(frame.epochID, geometry.epochID)
+                XCTAssertEqual(frame.sensorToUpright, CGImagePropertyOrientation.right.rawValue)
+                time = frame.frameTimestamp
+                let (labels, panel) = try await replayPreview(sample, on: preview, using: context)
+                let expected = i == 1 ? 0 : 1
+                XCTAssertEqual(labels.components(separatedBy: ", ").filter { $0.hasPrefix("Radiator") },
+                               expected == 1 ? ["Radiator"] : [], "Billede \(i + 1): \(labels)")
+                panels.append(panel)
+                let motor = try XCTUnwrap(book.motor), photoID = UUID()
+                try motor.writeSpatial(geometry, at: frame.geometryPath)
+                if let depth = sample.depth { try motor.writeSpatial(depth, at: XCTUnwrap(frame.depthPath)) }
+                let metadata = PhotoCaptureMetadata(source: "Test · rumscanning", spatial: try MotorPayload(schema: FrameEvidence.schema, value: frame))
+                try await book.ingest(sample.original, photoID: photoID, projectID: pid, roomID: rid, metadata: metadata)
+                photoIDs.append(photoID)
+                let job = try XCTUnwrap(book.photoJobs[rid]?.first { $0.photo.id == photoID })
+                XCTAssertEqual(job.state, .done, job.error ?? "")
+                let detections = try XCTUnwrap(book.photoResults[job.id]).result.decode([Detection].self)
+                let radiators = detections.filter { $0.name == "Radiator" }
+                XCTAssertEqual(radiators.count, expected)
+                for part in radiators {
+                    XCTAssertEqual(part.viewRay?.epochID, geometry.epochID)
+                    if sample.depth != nil {
+                        XCTAssertEqual(part.spatial?.method, "scene-depth")
+                        XCTAssertNotNil(part.spatial?.wallID)
+                    } else {
+                        XCTAssertNotNil(part.viewRay?.intersectedWallID)
+                    }
+                }
+                if expected == 1 { photosWithRadiator.insert(photoID) }
+                let room = try XCTUnwrap(book.room(pid, rid))
+                let canonical = room.parts.filter { $0.kind == "Radiator" }
+                let id = try XCTUnwrap(canonical.first?.id)
+                if i == 0 { expectedID = id }
+                XCTAssertEqual(canonical.map(\.id), [try XCTUnwrap(expectedID)])
+                let sources = room.sources(for: id)
+                XCTAssertEqual(Set(sources.compactMap { $0.detection?.photoID }), photosWithRadiator)
+                XCTAssertEqual(Set(sources.map(\.id)).count, photosWithRadiator.count)
+                counts.append("\(id) · \(canonical.count) radiator · \(sources.count) \(sources.count == 1 ? "billedkilde" : "billedkilder")")
+                report.append("Billede \(i + 1), t=\(frame.frameTimestamp), live=[\(labels)], foto=\(photoID), job=\(job.id), katalog=\(id), kilder=\(sources.map(\.id))")
+            }
+        }
+
+        let book = open()
+        XCTAssertNil(book.storageError)
+        let room = try XCTUnwrap(book.room(pid, rid))
+        let canonicalID = try XCTUnwrap(expectedID)
+        XCTAssertEqual(room.parts.filter { $0.kind == "Radiator" }.map(\.id), [canonicalID])
+        let sources = room.allSources.filter { $0.kind == "Radiator" }
+        XCTAssertEqual(sources.count, 2)
+        XCTAssertEqual(Set(sources.map(\.id)).count, 2)
+        XCTAssertEqual(Set(sources.compactMap { $0.detection?.photoID }), photosWithRadiator)
+        XCTAssertTrue(sources.allSatisfy { room.canonicalID(for: $0.id) == canonicalID })
+        XCTAssertTrue(room.identity?.decisions.isEmpty ?? true)
+        let jobs = try XCTUnwrap(book.photoJobs[rid])
+        XCTAssertEqual(jobs.count, 3)
+        let motor = try XCTUnwrap(book.motor)
+        for (photoID, sample) in zip(photoIDs, frames) {
+            let job = try XCTUnwrap(jobs.first { $0.photo.id == photoID })
+            XCTAssertEqual(job.state, .done)
+            XCTAssertEqual(try Data(contentsOf: motor.assetURL(for: job.photo.assetPath)), sample.original)
+        }
+        report.append("Genåbnet katalog: \(canonicalID), \(sources.count) billedkilder fra to originaler, tre fuldførte billedjob.")
+        let details = XCTAttachment(string: report.joined(separator: "\n"))
+        details.name = "Genbesøg – observationer"
+        details.lifetime = .keepAlways
+        add(details)
+        attachRevisit(panels, counts: counts, caption: caption)
+    }
+
+    private func attachRevisit(_ panels: [UIImage], counts: [String], caption: String) {
+        let width = panels[0].size.width, height = panels[0].size.height
+        let size = CGSize(width: 3 * (width + 12) + 12, height: height + 138)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { canvas in
+            UIColor.white.setFill()
+            canvas.fill(CGRect(origin: .zero, size: size))
+            func label(_ text: String, x: CGFloat, y: CGFloat, font: UIFont) {
+                (text as NSString).draw(at: CGPoint(x: x, y: y), withAttributes: [.font: font, .foregroundColor: UIColor.black])
+            }
+            label("Radiatoren i samme rumscanning", x: 12, y: 8, font: .boldSystemFont(ofSize: 24))
+            label(caption, x: 12, y: 40, font: .systemFont(ofSize: 15))
+            for (i, heading) in ["Første blik", "Vendt væk", "Tilbage ved radiatoren"].enumerated() {
+                let x = 12 + CGFloat(i) * (width + 12)
+                label(heading, x: x, y: 74, font: .boldSystemFont(ofSize: 17))
+                panels[i].draw(at: CGPoint(x: x, y: 99))
+                label(counts[i], x: x, y: height + 106, font: .systemFont(ofSize: 16))
+            }
+        }
+        let proof = XCTAttachment(image: image)
+        proof.name = "Genbesøg – livevisning og katalog"
+        proof.lifetime = .keepAlways
+        add(proof)
+    }
+}
+
 /// A simulator has no rear sensor. Substitute only the device: the controller, video delegate,
 /// image rotation, detector, overlay, shutter and saved-original analysis all run normally.
 private final class ReplayPhotoCamera: PhotoCameraDevice {
