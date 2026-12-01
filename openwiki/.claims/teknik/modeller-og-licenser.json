@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6b33cf4b6c1ea1559c2b0453f2b2d39b695cd2ce5fc2727de52a54fc35c163de",
+  "pageVersion": "sha256:4f8a9d628b13cb5cc7f9552b2823944bdebc98549343f227fbe09bc52eb720c9",
   "claims": [
     {
       "id": "claim_b4f81774f6a8408381c870ae076d6321",
@@ -159,10 +159,40 @@
           "version": "repo-lines-v1:sha256:9e571dbc746bffab343a366f99e32b509ec95395dae32d243f3a8935dd56095b:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjhkYTc5NGMyYzVlMTM4YzA3ZDZjYzQ2MzNjNzQyM2E0N2YzMDQzN2ZlNThkNDAzMWMwZDA5Yjg3NTU3NTUyZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTg4MTc3ZmUzMTQzMDY2M2M4MzUwZjc5ZTc0YmEzZGIwODZlOWMzZDAyMjc1NTljM2U0OWQ3OTMyNjVjNTFjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzk0ZDdmOTdkNzAyMmJmMjFmYTRlZDk2MDk5NzE5NjhjMzE5YTA5ZjZmZDZlOTA2MWY4MDYxOTUwYmI5MWZlMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzc5MTY4MTg3YWZkMzA1MmVhZmQyYmM1MmFiZTk5MGQ3ZTM4NzQ3NDJkZWI1Y2JiNDk5MTgxNzE4OTEzMGE2ZCJ9"
         }
       ]
+    },
+    {
+      "id": "claim_f53161b5dbde458c8ce1ece4863c647e",
+      "statement": "Apples iOS-eksport af SAM 3 muliggør tekststyret segmentering af et stillfoto med nye søgeord på telefonen. Metas vægte kræver særskilt accept.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L33-L33",
+          "version": "repo-lines-v1:sha256:fc85a64bd01cdd35e8ce6d260a498259c26b02994365759ea5b800c4efaa498f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmM4NWE2NGJkMDFjZGQzNWU4Y2U2ZDI2MGE0OTgyNTljMjZiMDI5OTQzNjU3NTllYTViODAwYzRlZmFhNDk4ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmM4NWE2NGJkMDFjZGQzNWU4Y2U2ZDI2MGE0OTgyNTljMjZiMDI5OTQzNjU3NTllYTViODAwYzRlZmFhNDk4ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmE2YWEzZTNkMGM2NTIzM2I4MmZiNmJiZjY3YzU5ZGJhN2ExZmUxNWRhYzdjMDFlNzA5Y2VhZjA3ZTU5NzkwYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjU5YTAyN2Q3ZjZkNGNiNzM4MDM4OTJhNzdhMWYwMDA1NThlZTY4ZjJiNDA4OWZjNjc4MWNkYzQxOWEzYWJkYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_10b3402751904d84ad84eafae9a336a2",
+      "statement": "Googles iPhone-eksempel beskriver lokal Gemma 4 E2B med en modelfil på ca. 2,6 GB, og modelkortet angiver Apache-2.0.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L35-L35",
+          "version": "repo-lines-v1:sha256:2acb13c890137c47c8b0c33be1e2f7925ae58e377aca989fa3513835d756563a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmFjYjEzYzg5MDEzN2M0N2M4YjBjMzNiZTFlMmY3OTI1YWU1OGUzNzdhY2E5ODlmYTM1MTM4MzVkNzU2NTYzYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmFjYjEzYzg5MDEzN2M0N2M4YjBjMzNiZTFlMmY3OTI1YWU1OGUzNzdhY2E5ODlmYTM1MTM4MzVkNzU2NTYzYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODRmMjZkNWFhZDZmMDIyYTE3MDZkMjY3NWFjOGYyZmU5NWNmYjJkNzk0YmQ4OGJkYjllZjIyZTlmMmUxOWRlYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzI3OTNkZTE2OTg3ODJlYTMxYmU2YmZlYzdmNTFjZTRkZDY2YzhlMzUzNzU4ZDRhMDJmMGQ2MGM0ZDFjYjI1ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4d1d0b919074433d8becbe9e340c6c8a",
+      "statement": "Produktnotatet foreslår EmbeddingGemma 2 til at rangere fotos og bruger WildDet3D og MAOAM som forskningsreferencer for udpegning.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L34-L39",
+          "version": "repo-lines-v1:sha256:e939f3735bb6121aaf8628f4b482f4a847316a4ea2f97639f1104bb886912aeb:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTUwM2NkYmUxNjBlNWE1MWE0MzNjMmVhYzAyMjRmM2JjNjY3MzBjODNlOTVkOTA5M2RjMzBiMTljYjAxMjM3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjQ1MGYxOGY0YTgwNTE2NWIyZTMwMjhjN2Q4NjE5MWQzNGM0MzljOTQyM2VjZDFjMGYzNzg3ZjY1ZTk1NjJiMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGJmNWVkYzdlMDNhN2Y0N2MyNjAxODAzZjg0YTg4MzQ2YWM0MGNmMDUwZTEwYmI0MzkxNTQwOWE4OTZhZDZiZCJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T09:02:32.374Z"
+    "at": "2026-12-01T09:17:17.742Z"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0a3abec88e8cc0ab40b8deaadc18865977b53cce8636817111a1f71a6c63e699",
+  "pageVersion": "sha256:8b9106ee105c1b1d84878cf24f7acd37b2985d31a6c4a3575f844ed6214be596",
   "claims": [
     {
       "id": "claim_61cca504dfad440aacd39e3b9c0fe927",
@@ -38,11 +38,11 @@
     },
     {
       "id": "claim_fc0c315530dd4294b05296f04d38d267",
-      "statement": "Skops dokumentation for offlinefeltarbejde fastlægger ikke, hvor AI-inferensen afvikles.",
+      "statement": "Skop markedsfører offline billedgenkendelse, en guidet feltregistrering og efterfølgende synkronisering til Manage.",
       "evidence": [
         {
-          "resource": "repo://kilder/primaerkilder.md#L16-L16",
-          "version": "repo-lines-v1:sha256:d7e38fdf79bf5a9e734efc84b3f661e621f9fb0a822680f47179cbb457fe4c58:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDdlMzhmZGY3OWJmNWE5ZTczNGVmYzg0YjNmNjYxZTYyMWY5ZmIwYTgyMjY4MGY0NzE3OWNiYjQ1N2ZlNGM1OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDdlMzhmZGY3OWJmNWE5ZTczNGVmYzg0YjNmNjYxZTYyMWY5ZmIwYTgyMjY4MGY0NzE3OWNiYjQ1N2ZlNGM1OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTRjNGVhNTQ4OWVhZTEzY2NkZTU3OWEzMTM4NjhmYTA0MTM0YzlkZTVmMWNkNzY5Njk4OGFlMDhkZGI5ZmQyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDc1ZDM1ODRjNTMyZDE3NmMxYzRkMWZhNDAzY2RiMWZkM2FlYWI1MjlhMDQ4ZWMxOGM3NmFmODgwNTM2ZTUyOCJ9"
+          "resource": "repo://kilder/produktretning-december-2026.md#L25-L25",
+          "version": "repo-lines-v1:sha256:208b9fea70e1a34394dd9625010d3b49f7b5831fcacb80c6e657258a898eff59:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjA4YjlmZWE3MGUxYTM0Mzk0ZGQ5NjI1MDEwZDNiNDlmN2I1ODMxZmNhY2I4MGM2ZTY1NzI1OGE4OThlZmY1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjA4YjlmZWE3MGUxYTM0Mzk0ZGQ5NjI1MDEwZDNiNDlmN2I1ODMxZmNhY2I4MGM2ZTY1NzI1OGE4OThlZmY1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2I3MzBhMzFmNTk1YzE5MmUxNDY4ZTJjNjI5YTk2YWYyYTgwYjllMzA4MjI0ZGJjNTQzNWNhMTFlZDdmMGUyNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTdkOTMyMmU4MmZmMWJhODI3OTZlZmY0NDg0ZGNkNDM0YWI0ZTUzM2QyNjI3NmRjNDY4NDFhMWYyZjZlN2Q1MSJ9"
         }
       ]
     },
@@ -65,10 +65,20 @@
           "version": "repo-lines-v1:sha256:d3f0ab101c8f235d92426c84bd001e4e4cd23e21f65201dac157fcebd194fc3e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkZjg5NWEwNzFmYmQ3MWJkZmQ5ODMxNWUzMzAzMzdhZGI3ZjQyYTA5YTY1ODkyNzA0MjAyMTYwNWI2MmIyMzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzY2M4ZWJhYmViZjViOTk1NTk2MGNiYzEzMmRkNWZkYTJhNGM4NmFhYjhjNGI3ZDU5NzI2Y2RlNTAzYWRkMmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2ODZmMWEyOTJkNGE1NGIxMGY1ZjJiMmZhMjQwMWI2ZmJlYmEyMGQwNmRkOTQ1YWM3ZGJiYzRlOWNkYTQxYTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3OTFjYWJkN2QwZjllNWQzMWFmODMxMTEwM2ZkMjRhMWJiNjc5MmY5ZWQ1NGNjMWNmYmI0ODI5NDk1ZjkzYTIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_083aca568e984da581e88ebb36094d52",
+      "statement": "Loopfront dokumenterer verifikation ved en anden person og eksport af valgte lokaliteter med fotos.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L27-L27",
+          "version": "repo-lines-v1:sha256:a1f88eb8e394280c0a775e3c9eff4c4ff416cee400df8c652971af77ba63d955:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTFmODhlYjhlMzk0MjgwYzBhNzc1ZTNjOWVmZjRjNGZmNDE2Y2VlNDAwZGY4YzY1Mjk3MWFmNzdiYTYzZDk1NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTFmODhlYjhlMzk0MjgwYzBhNzc1ZTNjOWVmZjRjNGZmNDE2Y2VlNDAwZGY4YzY1Mjk3MWFmNzdiYTYzZDk1NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzA3YWYzNDFjNjlmOWFmMWE5ZDA4ZGVmZGZlMTcwY2ViZWIxYTY0OGRmM2UxNGU2ZDRjOTkwNDMzNDMwOGUzZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWM2NzVjYzFlNWY3MjUxZjE2YmJiZGQ5NjBiYmQ1ZDdhOWYwZGU0ZjY2MzlkOTRmMTY1YjQwODZiMGQwZjZjYiJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T08:25:52.810Z"
+    "at": "2026-12-01T09:14:36.641Z"
   }
 }

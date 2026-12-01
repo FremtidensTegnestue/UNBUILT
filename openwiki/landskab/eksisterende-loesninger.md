@@ -3,15 +3,17 @@ type: comparison
 title: Eksisterende løsninger
 description: Danske og internationale referencer for scanning, materialepas, feltregistrering og mulige kodegenbrug.
 tags: [landscape, reuse, integration]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-12-01T08:25:52.810Z
 sources:
   - id: openwiki-source-83b298251cc23fc4de9dfb17
     resource: repo://kilder/eksisterende-loesninger.md
   - id: openwiki-source-a02a69ed61dd0b0f734c388a
     resource: repo://kilder/primaerkilder.md
-generated: { by: "codex", at: "2026-12-01T08:25:52.810Z" }
+  - id: openwiki-source-21c275f24cef3be88c8805ae
+    resource: repo://kilder/produktretning-december-2026.md
+generated: { by: "codex", at: "2026-12-01T09:14:36.641Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-12-01T09:14:36.641Z
 ---
 
 # Eksisterende løsninger
@@ -33,7 +35,9 @@ Det offentlige ReUseX-repository er især relevant for semantiske 3D-punktskyer 
 
 ## Andre måder at løse feltopgaven på
 
-Skop beskriver billedgenkendelse og registrering uden forbindelse med senere synkronisering. Hvor selve billedanalysen foregår, er uafklaret. Reround viser en brugerkontrolleret arbejdsgang fra foto til produktdata og en fysisk QR-kode. Begge kan belyse, hvor registranten bør bekræfte en oplysning. [Skop](https://www.skop.app/app-inventaire/) · [Reround](https://reround.fi/en/news/new-inventory-platform/)
+Skops registrant tager et foto, får et kategoriforslag og følger en kort række felter om bl.a. antal, tilstand og mål. Flere fotos kan knyttes til en placering. Skop annoncerer offline billedgenkendelse og efterfølgende synkronisering til Manage. Det præciserer den tidligere kildenote om feltarbejde uden forbindelse. Reround viser en brugerkontrolleret arbejdsgang fra foto til produktdata og en fysisk QR-kode. [Skops feltforløb](https://www.skop.app/app-inventaire/) · [Skop om offline billedgenkendelse](https://www.skop.app/bet-amo-reemploi) · [Reround](https://reround.fi/en/news/new-inventory-platform/)
+
+Loopfront viser, hvilke felter en kortlægning kræver, og lader en anden person stå for verifikation. Brugeren kan vælge lokaliteter og generere en rapport med registreringer og fotos. I en sammenlignende prøve kan modtageren få samme opgave på tværs af produkterne, eksempelvis at finde to ens radiatorer på hver sin væg. [Loopfront om verifikation](https://knowledgebase.loopfront.com/knowledge/tek17-and-breeam-nor-surveys) · [Eksport med fotos](https://knowledgebase.loopfront.com/knowledge/loopfront-reuse-export) · [UNBUILTs foreslåede feltprøve](../koncept/produktretning-december-2026.md)
 
 Reusemate beskriver upload af tegninger og fotos til blandt andet materiale- og CO₂-rapporter. Concular beskriver kortlægning før nedtagning og formidling af komponenter. Upcycling Forum er relevant på modtagersiden, fordi platformen dokumenterer materialepas, mobil registrering og API. En konkret integration skal efterprøves med dens felter og adgangsvilkår. [Reusemate](https://reusemate.com/en/) · [Concular](https://concular.de/) · [Upcycling Forum](https://www.upcyclingforum.dk/platform)
 

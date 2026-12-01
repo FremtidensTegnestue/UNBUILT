@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:c64915a5367c4391e195b20323dd1026af8ccf2a4eca7970dfaf738c3c1eafb5",
+  "claims": [
+    {
+      "id": "claim_e54b8a1d2a8a423199c1f05d3a1d2e7a",
+      "statement": "Den foreslåede offlinegennemgang opsamler kandidater under besøget, samler spørgsmål ved døren og lader brugeren fortryde sammenlægninger.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L9-L17",
+          "version": "repo-lines-v1:sha256:242791188af20120d1772be4ac91f95c13b6b3a28fb6ad953a9b47a6a0c1fcbf:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjdjNDczMjFkMTg2ZTI2ZDE1MDZlNWNlMjExZmNjN2FjZTAxOTg2NTk5M2I2OGUyZDAzZDM5YzA1Nzc0ZDk3OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDJiOGJlMzQ4OTk3MDcwZjdlNjMyNzBlYTVjYjIwODRjMzRkNDg3MmRmNmQ1MzY2MTE0ZThkNGU1ZDMwYjZhOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmYzNjY2M2FlYjBkNDU5MzVjMGRjNGUxNGY0OTlhYTE3NzliMzQzOTM5OWUxZmFiM2Y2MmFlYjAwZTg5YjM5NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTRhZWYwZjQ4ZGNiNzIwY2VkMjUzZDIzNzc5YWQ4NzY2MTVjNGNlNDVmM2E5MWIwNGE2ZWYyMTczMzE0NjA3ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_54eaff3d54e54eca99841103bd9a9293",
+      "statement": "Gruppering gælder fælles type, mens hver del beholder sin identitet og tilstand. I en søgning filtreres kontrollerede mål særskilt fra fotolighed.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L19-L21",
+          "version": "repo-lines-v1:sha256:ca249633099fec1625efd5076d5a317a1bb03a23a27d620d0effffceab618cb4:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2MwNDc4YTA2MjVmYjNjMjI0MjIzZTFhYjczMzYxM2I5NzhhY2ZmMmRhYWZjYzA1MGM1MGJjODk0MDBmMTc3MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGVkMTJhNTk0OGU3NjNlODU3NzMyMGI3YmFiNGQyYjAyMzFjOGVlOWU1YWJhZDU2MDExZTZjZmUyMWI3ODk3NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTEwOTdiNGUyYzg4ODhhNjE4OGM3Y2Q5YjU5NDc1ODY5N2RhMmE5OWY2YTJlYmE3NGNjYmE4YjU3MzA1NDk5MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2I3MzBhMzFmNTk1YzE5MmUxNDY4ZTJjNjI5YTk2YWYyYTgwYjllMzA4MjI0ZGJjNTQzNWNhMTFlZDdmMGUyNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4c3620c7bc1d42298f5e0d04469333da",
+      "statement": "Beslutningsnotatet foreslår en lokal basisvej med RoomPlan, Vision og en skabelon og sammenligner fem alternativer ud fra de feltopgaver, de kan lette.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L31-L39",
+          "version": "repo-lines-v1:sha256:9f7bebe2a1213db0b1f63d5e7daa918468f4053a7af8119081ce6f5a4c90169f:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGIzZjY0M2E5ZWZhNTY3ZDcxMTNiYzZhNmE0NzY1OTQ3ZWNlOTkyMDkyYmI5ODQ3NmY2ZGNjMmNiMzRjMTliZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWM2NzVjYzFlNWY3MjUxZjE2YmJiZGQ5NjBiYmQ1ZDdhOWYwZGU0ZjY2MzlkOTRmMTY1YjQwODZiMGQwZjZjYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGJmNWVkYzdlMDNhN2Y0N2MyNjAxODAzZjg0YTg4MzQ2YWM0MGNmMDUwZTEwYmI0MzkxNTQwOWE4OTZhZDZiZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_213d3091894245cc80b36c140bc6caff",
+      "statement": "Skop og Loopfront giver eksempler på henholdsvis guidet feltregistrering og særskilt verifikation med billedrapport.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L23-L27",
+          "version": "repo-lines-v1:sha256:63732eb6cb9b2aaa5cb7b6d3b5ac3ac49894846698d3dcff9d04f7d8f7999f0f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTQ0ODZkNDdiODEyZWI0ZmYxNzI4NmExMjE0MDNmMjFhZWEzMDAxZmZmYjYzM2Y1YWM1MmExNGUzMTU5YmE2NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTFmODhlYjhlMzk0MjgwYzBhNzc1ZTNjOWVmZjRjNGZmNDE2Y2VlNDAwZGY4YzY1Mjk3MWFmNzdiYTYzZDk1NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODJlZWVkODU0MDA5NDNmZWI2OWVhYTYyNzE3MDBkOWUzNTBkNjZlN2EyOTAwNDZkZWQ2OWU1N2EzNmUwZGFkNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWM2NzVjYzFlNWY3MjUxZjE2YmJiZGQ5NjBiYmQ1ZDdhOWYwZGU0ZjY2MzlkOTRmMTY1YjQwODZiMGQwZjZjYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_eeaf06d580b541448141a442b6cb95be",
+      "statement": "Forsøget vurderer samlet tid for begge fagpersoner ved samme dækningsgrad og foreslår Skop som tredje betingelse, hvis teamet har adgang.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L44-L57",
+          "version": "repo-lines-v1:sha256:ab32a7981a631bbf0d31102218b27e8598e3fe14fec42a7deba91d552934fde5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxYzBkYTc3N2YwOTgxZTFiYzIxZDFhMTlkNTZjOGZiN2RlZmYxODEwMzM4YjVhYjlkZTNlNjBkMzQzMmMyOWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyMjIwMTcwMDg0M2E5MWI3MDI4MDkzY2RhYTQyMmVhMTI5ZDdkMWI4ZjQxM2JiMDJmMTE3NWE1ZTRlYTI3ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI1ZWQ0OTQ0YWVlNjI0ZTY2OWQwODdhYzNlZTBlNmM0ZGM3MjA0NGIyZmI4MmRlZmFhMWM0MDQ0NGI0ZmI4ODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a0f3baaf676b4fb9a1e7cc74c9e799f7",
+      "statement": "Adobes forskningslicens begrænser brugen af de omfattede MAOAM-materialer til ikke-kommerciel forskning.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L38-L39",
+          "version": "repo-lines-v1:sha256:4f543533b65a9c9e7c7fb506b00003b1686df37503fc498be510a6e29992e777:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjUzMjg2YmNmNjcxN2RmMzk1NjdiYjllNWE2ZDgwNWU0NDE2MjkxZGQzOGU5YjRkYzgzOGM2YjYwMTEzMDgwNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODk5NmVlOGFlMTI1ZTcxYjhlNzY5YjRmNzJmZTU4ODBlNWU4ZjdjN2ZmZDJiZmZiZWIzMTY1MjQ1YzI4MjQ0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGJmNWVkYzdlMDNhN2Y0N2MyNjAxODAzZjg0YTg4MzQ2YWM0MGNmMDUwZTEwYmI0MzkxNTQwOWE4OTZhZDZiZCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T09:17:17.742Z"
+  }
+}

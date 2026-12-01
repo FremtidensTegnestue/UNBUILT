@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fff7ebacf39923e41ab76ee7df561a570410350e5231df70a1a36428e365c6a8",
+  "pageVersion": "sha256:4652326ad99e10a9312e722d150253ca93e7d22f8b6bbe986f4ed64994815a33",
   "claims": [
     {
       "id": "claim_1bafb50769c74c3faf98ce54ce1646b2",
@@ -49,10 +49,24 @@
           "version": "repo-lines-v1:sha256:97fae4bf02745b2c24722d24af6aa05d67bb0c036028466aebf9684948e20922:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4OGI4NGViYTUwZTQ5ZmMyMWZlYzhlM2I2YjNlZjRhNDE4YmM0OGViOTA2Y2ZjOWYyNzBhZTA4Zjg5NGFjNzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MTgxMDkyZGRhMTFmMTA1ZjBmN2ZlNTZhOGI4MjljNWI0ZjAyNTEyOWMyNWQ5ZjZjZmQ1MWM4NjdmOTg5NGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdhY2EwYzk4OWY0YmI3NWU5NjViOGI3ZjJlNDkxMjMyZWFjNDI1NTgwNDYyN2JjNmE1ODRmNjAyZTg0YmM0ZTEifQ"
         }
       ]
+    },
+    {
+      "id": "claim_cbab49748cce4a0fa92b284c77a9a97e",
+      "statement": "Produktretningen fra december samler kandidater under besøget og foreslår en sammenlignende prøve i to rum med samlet tidsmåling for registrant og modtager.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L11-L15",
+          "version": "repo-lines-v1:sha256:fc7683c601c18ac251bcfff6fc440206adefc7d07541e5658a26fd267df40a70:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk2NmFkMjdkYmI1ZDcyNDI0NzJhYzhmNWY5ZDhjNmE5MTY4YzNkZDYzZmQ4Y2JlY2RhMDdkNWVhNjM4NTcyNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGY1ZjJiYTg4Yzg4NmNlYzczZTI4ZmM0NmZkNGRjZDA4YWMzYjQ3YTYxOTlkY2I0ZTliOGMzZTBhOGM4MWI1NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWVjOTI4MWIxNDdkODIwZGU2ZTFiOTU5MmNiMTcyYWFiMGI3ZDlmMDJmZDQ5NmZkYTkxZWQ3OWJhYWU0ZjZmYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTEwOTdiNGUyYzg4ODhhNjE4OGM3Y2Q5YjU5NDc1ODY5N2RhMmE5OWY2YTJlYmE3NGNjYmE4YjU3MzA1NDk5MiJ9"
+        },
+        {
+          "resource": "repo://kilder/produktretning-december-2026.md#L44-L48",
+          "version": "repo-lines-v1:sha256:a91259ea313750c97d870ca91568c3e146cb0cf9e895958ce54b836d4ced77cc:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjFjMGRhNzc3ZjA5ODFlMWJjMjFkMWExOWQ1NmM4ZmI3ZGVmZjE4MTAzMzhiNWFiOWRlM2U2MGQzNDMyYzI5YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODU3YzU3NDA3MmUyNWViNjliYWVjZTQ1NTFlNjNmODRlYTQxNmEyNzgxZDljMzU0Mjk2NzIxNDYwNDAxYTU5NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjVlZDQ5NDRhZWU2MjRlNjY5ZDA4N2FjM2VlMGU2YzRkYzcyMDQ0YjJmYjgyZGVmYWExYzQwNDQ0YjRmYjg4NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGUxODhmNGE1YWE5NmJiNmRjM2ZmOTI0M2QyZTU2NzNkOTUzNTEyMDIzYjFkMjU2YTVlYmM5YWZlYzAwYTZlYiJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T09:02:32.374Z"
+    "at": "2026-12-01T09:17:17.742Z"
   }
 }

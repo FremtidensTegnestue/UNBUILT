@@ -3,9 +3,6 @@ type: overview
 title: Start her
 description: Start her for at finde UNBUILTs produktidé, arbejdsgang, tekniske muligheder, kilder og åbne feltafprøvninger.
 tags: [overview, material-mapping, circular-construction]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-12-01T09:02:32.374Z
 sources:
   - id: openwiki-source-01c266091cf87667b8bdccd9
     resource: repo://kilder/koncept-og-arkitektur.md
@@ -13,12 +10,17 @@ sources:
     resource: repo://kilder/modelresearch.md
   - id: openwiki-source-a02a69ed61dd0b0f734c388a
     resource: repo://kilder/primaerkilder.md
-generated: { by: "codex", at: "2026-12-01T09:02:32.374Z" }
+  - id: openwiki-source-21c275f24cef3be88c8805ae
+    resource: repo://kilder/produktretning-december-2026.md
+generated: { by: "codex", at: "2026-12-01T09:14:36.641Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-12-01T09:17:17.742Z
 ---
 
 # Start her
 
-**UNBUILT** er et forslag til en gratis, åben iPhone-app, der skal hjælpe med at finde bygningsdele til muligt genbrug. Forestil dig en fyldningsdør før en ombygning. En registrant scanner rummet, tager et nærfoto, kontrollerer målene og kan dele et materialepas, hvor »malet træ« stadig står som et forslag. Modtageren kan finde døren og se, hvad der mangler en faglig vurdering.
+**UNBUILT** er et forslag til en gratis, åben iPhone-app, der skal hjælpe med at finde bygningsdele til muligt genbrug. Målet for december 2026 er, at registranten går én tur gennem rummet, retter de få tvivlsspørgsmål ved døren og afleverer en oversigt, som en kollega kan bruge til at finde hver del. To ens radiatorer på forskellige vægge skal kunne genfindes hver for sig. [Produktretning og feltprøve](koncept/produktretning-december-2026.md)
 
 Wikiens emne er konceptet, som kaldes **ReMaterial** i de to originalnoter. Lokalt feltarbejde uden konto og analyse på telefonen er produktmål. Noterne beskriver fiktive eksempelregistreringer og dokumentationsstudier. Der foreligger endnu ingen afprøvning af den samlede scanner på en iPhone 16 Pro. [Konceptskitse](../kilder/koncept-og-arkitektur.md#L243-L277) · [Afgrænsning](../kilder/koncept-og-arkitektur.md#L590-L620)
 
@@ -26,6 +28,7 @@ Wikiens emne er konceptet, som kaldes **ReMaterial** i de to originalnoter. Loka
 
 | Hvis du vil … | Læs |
 | --- | --- |
+| vælge hvilken hjælp på iPhone der først skal afprøves i marken | [Produktretning for december 2026](koncept/produktretning-december-2026.md) |
 | forstå, hvem en registrering skal hjælpe, og hvor den faglige vurdering begynder | [Formål og målgruppe](koncept/formaal.md) |
 | følge en dør fra første rumscanning til brugerens kontrol | [Registrering i bygningen](feltarbejde/registrering.md) |
 | finde felter i et materialepas eller indholdet af en projekt-ZIP | [Materialepas og eksport](feltarbejde/materialepas-og-eksport.md) |
@@ -39,6 +42,6 @@ Wikiens emne er konceptet, som kaldes **ReMaterial** i de to originalnoter. Loka
 
 ## Hvad ved vi allerede?
 
-Apple dokumenterer rumscanning med mål og USDZ-eksport. Det danske ReUseX-forløb har arbejdet med klassifikation og metadata om bygningsdele. Det åbne spørgsmål for UNBUILT er, om telefonen kan kombinere geometri, pålidelige forslag om materialer og genfinding af objekter i én brugbar offline arbejdsgang. Første foreslåede forsøg er ét rum med manuel registrering, kontrolmål og en aflevering til en anden person. [Primærkilder](../kilder/primaerkilder.md) · [Feltforsøget](udvikling/afproevning.md)
+Apple dokumenterer rumscanning med mål og USDZ-eksport. Det danske ReUseX-forløb har arbejdet med klassifikation og metadata om bygningsdele. Det åbne spørgsmål for UNBUILT er, om telefonen kan kombinere geometri, pålidelige forslag om materialer og genfinding af objekter i én brugbar offline arbejdsgang. Den oprindelige prøve i ét rum omfatter manuel registrering, kontrolmål og en aflevering til en anden person. Decemberforsøget udvider den med to sammenlignelige rum og fælles tidsmåling for registrant og modtager. [Primærkilder](../kilder/primaerkilder.md) · [Feltforsøget](udvikling/afproevning.md)
 
 Modelresearchen prioriterer et pas med rum, originalfoto, mærkeplade og registrantens rettelser. DMS46 og en lille YOLOE-ordliste er de første foreslåede forsøg med automatiske materialer og komponenter. Et valg om videotracking eller tungere sproggenerering kan derefter baseres på fejl og sparet tid i samme rum. [Modelvalg til lokal materialekortlægning](../kilder/modelresearch.md)
