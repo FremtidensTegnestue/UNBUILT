@@ -1,18 +1,30 @@
 import SwiftUI
 
 private enum RoomSheet: String, Identifiable {
-    case name, manual, type, delivery
+    case name, manual, type, delivery, photos
     var id: String { rawValue }
 }
 
 private struct CameraScene: View {
     let name: String
+    let photo: String?
+    var actionLabel = "Vis dele i rummet"
     let openPhoto: () -> Void
     let rename: () -> Void
     var body: some View {
         ZStack(alignment: .top) {
             Button(action: openPhoto) { Color.clear.contentShape(Rectangle()) }
-                .accessibilityLabel("Vis fund på vægfoto")
+                .accessibilityLabel(actionLabel)
+            if let photo {
+                VStack {
+                    Spacer()
+                    Text(photo.hasPrefix("originals/") ? "Gemt vægfoto" : "Eksempelfoto")
+                        .font(.caption.weight(.medium)).foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(.black.opacity(0.65), in: Capsule())
+                        .padding(.bottom, 20)
+                }.allowsHitTesting(false)
+            }
             BackBar(light: true).overlay {
                 Button(action: rename) {
                     Text(name).font(.headline).multilineTextAlignment(.center)
@@ -23,8 +35,16 @@ private struct CameraScene: View {
         }
         .background {
             GeometryReader { geo in
-                DocPhoto(name: "music-room").aspectRatio(contentMode: .fill)
-                    .frame(width: geo.size.width, height: geo.size.height).clipped()
+                if let photo {
+                    DocPhoto(name: photo).aspectRatio(contentMode: .fill)
+                        .frame(width: geo.size.width, height: geo.size.height).clipped()
+                } else {
+                    VStack(spacing: 12) {
+                        Image(systemName: "viewfinder").font(.largeTitle)
+                        Text("Tag eller vælg et vægfoto").font(.subheadline)
+                    }.foregroundStyle(.white.opacity(0.75))
+                        .frame(width: geo.size.width, height: geo.size.height)
+                }
             }.ignoresSafeArea(edges: .top)
         }
     }
@@ -37,9 +57,15 @@ struct ScanView: View {
     @Environment(Navigation.self) private var navigation
     @State private var sheet: RoomSheet?
     @State private var showFinds = false
+    private var walls: [PhotoJob] {
+        (book.photoJobs[room.id] ?? []).filter { $0.task == PhotoAnalysis.detectionTask.task }
+    }
     var body: some View {
         VStack(spacing: 0) {
-            CameraScene(name: room.name, openPhoto: { showFinds = true }, rename: { sheet = .name })
+            CameraScene(name: room.name, photo: walls.last?.photo.assetPath ?? room.parts.first?.photo,
+                        actionLabel: walls.isEmpty ? "Vis dele i rummet" : "Åbn rumfotos", openPhoto: {
+                if walls.isEmpty { showFinds = true } else { sheet = .photos }
+            }, rename: { sheet = .name })
                 .padding(.bottom, -10)
             VStack(spacing: 10) {
                 HStack {
@@ -50,7 +76,21 @@ struct ScanView: View {
                         .padding(.horizontal, 12).frame(minHeight: 44)
                         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.8), lineWidth: 0.8) }
                 }
-                if room.parts.isEmpty {
+                PhotoAcquisition { bytes, ext, source in
+                    try await book.ingest(bytes, photoID: UUID(), projectID: pid, roomID: room.id, fileExtension: ext,
+                                          metadata: PhotoCaptureMetadata(source: source))
+                }
+                if let last = walls.last {
+                    Button { sheet = .photos } label: {
+                        HStack { Image(systemName: "photo.stack"); Text("Rumfotos (\(walls.count))"); Spacer()
+                            if last.state == .retryable { Text("Analyse afbrudt") }
+                            else if last.state == .done && !room.parts.contains(where: { $0.detection?.photoID == last.photo.id }) {
+                                Text("Ingen fund på seneste foto")
+                            }
+                        }.font(.subheadline).frame(minHeight: 40)
+                    }
+                }
+                if room.parts.isEmpty && walls.isEmpty {
                     ActionButton("Registrér eksempel", .cameraOutline) { book.addExamples(pid, room.id) }
                 }
                 ActionButton("Gennemgå rum", .camera) {
@@ -72,6 +112,8 @@ struct ScanView: View {
         .sheet(item: $sheet) { item in
             if item == .name {
                 NameSheet(title: "Rumnavn", name: room.name) { name in book.updateRoom(pid, room.id) { $0.name = name } }
+            } else if item == .photos {
+                RoomPhotos(room: room)
             } else {
                 ManualPartSheet(pid: pid, room: room)
             }
@@ -105,6 +147,11 @@ struct ReviewView: View {
         } content: {
             Button { sheet = .name } label: { PageTitle(title: room.name, subtitle: room.countText) }
             Divider().padding(.top, 13)
+            if !(book.photoJobs[room.id] ?? []).isEmpty {
+                LineRow(title: "Rumfotos", value: String(Set((book.photoJobs[room.id] ?? []).map { $0.photo.id }).count)) {
+                    sheet = .photos
+                }
+            }
             ForEach(room.parts) { part in
                 PartRow(part: part) { navigation.push(.part(pid, room.id, part.id)) }
             }
@@ -137,7 +184,7 @@ struct ReviewView: View {
                 // The exposed header identifies the room above its work sheet.
                 GeometryReader { geo in
                     VStack(spacing: 0) {
-                        CameraScene(name: room.name, openPhoto: {}, rename: {})
+                        CameraScene(name: room.name, photo: room.parts.first?.photo, openPhoto: {}, rename: {})
                         Color.clear.frame(height: 136)
                     }
                     .mask(alignment: .top) {
@@ -157,6 +204,7 @@ struct ReviewView: View {
             case .name:
                 NameSheet(title: "Rumnavn", name: room.name) { name in book.updateRoom(pid, room.id) { $0.name = name } }
             case .manual: ManualPartSheet(pid: pid, room: room)
+            case .photos: RoomPhotos(room: room)
             }
         }
     }
@@ -186,7 +234,7 @@ struct DuplicateView: View {
                 ForEach(room.pair.compactMap { id in room.parts.first { $0.id == id } }) { part in
                     VStack(spacing: 7) {
                         Color.clear.aspectRatio(0.84, contentMode: .fit)
-                            .overlay { DocPhoto(name: part.comparisonPhoto).aspectRatio(contentMode: .fill) }
+                            .overlay { DocPhoto(name: part.comparisonPhoto, box: part.detection?.detection.box).aspectRatio(contentMode: .fill) }
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                         Text(part.position + " · ") + Text(part.id).foregroundColor(Palette.secondary)
                     }.font(.subheadline).frame(maxWidth: .infinity)
@@ -254,5 +302,45 @@ struct CommonTypeView: View {
             }
             Button("Annuller", role: .cancel) {}
         }
+    }
+}
+
+private struct RoomPhotos: View {
+    let room: Room
+    @Environment(FieldBook.self) private var book
+    @State private var selected: PhotoSelection?
+    var body: some View {
+        Page {
+            SheetHeading(title: "Rumfotos")
+        } content: {
+            let jobs = book.photoJobs[room.id] ?? []
+            ForEach(jobs.filter { $0.task == PhotoAnalysis.detectionTask.task || $0.task == PhotoAnalysis.ocrTask.task }) { job in
+                let caption = job.photo.partID.map { "Mærkeplade · " + $0 } ?? "Vægfoto"
+                Button {
+                    selected = PhotoSelection(name: job.photo.assetPath, caption: caption + " · " + room.name)
+                } label: {
+                    HStack {
+                        DocPhoto(name: job.photo.assetPath).aspectRatio(contentMode: .fill)
+                            .frame(width: 92, height: 74).clipped()
+                        VStack(alignment: .leading) {
+                            Text(caption).font(.headline)
+                            if job.state == .done {
+                                if job.task == PhotoAnalysis.ocrTask.task {
+                                    Text(book.lines(for: job).isEmpty ? "Ingen tekst fundet" : "Tekst genkendt")
+                                } else {
+                                    let count = (try? book.photoResults[job.id]?.result.decode([Detection].self).count) ?? 0
+                                    Text(count == 0 ? "Ingen fund" : "\(count) fund")
+                                }
+                            }
+                        }.font(.subheadline)
+                        Spacer()
+                        Chevron()
+                    }.padding(.vertical, 8).contentShape(Rectangle())
+                }
+                PhotoJobState(job: job)
+                Divider()
+            }
+        } footer: { EmptyView() }
+        .fullScreenCover(item: $selected) { photo in PhotoView(name: photo.name, caption: photo.caption) }
     }
 }

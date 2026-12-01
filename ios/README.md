@@ -19,14 +19,50 @@ På en Intel-Mac bruger simulatoren `x86_64-apple-ios`. Åbn [UNBUILT.xcodeproj]
 
 Rust-testene køres fra repo-roden med `cargo test --locked --manifest-path motor/Cargo.toml`. **Product → Test** i Xcode kører også Swift-test af C-broen, dataoverførsel fra den tidligere version og feltbesøgets eksisterende UI-forløb.
 
-## Prøv et feltbesøg
+## Prøv med dine egne fotos
 
-1. På startsiden **UNBUILT by Fremtidens Tegnestue** vælger du **Åbn projekter → Skovvang Skole → Genoptag rum → Gennemgå rum**. Åbn radiatoren ved døren for at rette oplysninger eller zoome ind på vægfotoet.
-2. Brug **…** i rumgennemgangen til **Mulig dublet** eller **Ret fælles type**. Ændringer kan fortrydes i samme rum. **Tag nærfoto** åbner den simulerede mærkeplade.
-3. Vælg **Del rumoversigt → Klargør ZIP → Del fil**. Den lokale ZIP indeholder en læsbar HTML-oversigt, CSV, JSON og tilknyttede JPEG-fotos. Den kan gemmes med iOS-delingsarket.
-4. Vælg **Start rum** ved et projekt for at begynde i et tomt rum. Brug **Tilføj del**, eller vælg **Registrér eksempel** for at prøve den samme rundgang med to radiatorer. Tryk på rumnavnet i kameraet for at omdøbe rummet.
-5. Under **Søg i dele** kan du prøve **radiator ved døren** eller **hvide døre over 80 cm**. Prøvedørene i Sløjd har bredder på 79, 80 og 81 cm samt én ukendt bredde.
+1. Vælg **Åbn projekter → Opret projekt → Start rum**. Vælg **Tag foto** på en iPhone med kamera, **Vælg foto** fra Fotos eller mappeknappen for at åbne Filer. Et foto kan dokumentere rummet, også når modellen ikke finder noget. **Rumfotos** åbner originalerne og viser eventuelle analysefejl og mulighed for at prøve igen.
+2. Vælg **Gennemgå rum**. For hvert fund viser listen den beskårne del af billedet. Tryk på delen for at rette oplysninger eller åbne det fulde vægfoto. Dobbelttryk eller knib for at zoome. **Tilføj del** opretter en manuel registrering, som kan knyttes til et vægfoto.
+3. Vælg **… → Tag nærfoto** på en bygningsdel. Vælg et billede af mærkepladen, kontrollér det, og tryk **Brug foto**. Apple Vision læser teksten. **Brug tekstforslag** kopierer teksten til det bekræftede mærkepladefelt. Billedet, det oprindelige tekstforslag og registrantens rettelser bevares hver for sig.
+4. **Offlineklargøring** åbner den kompilerede billedmodel på enheden for at kontrollere, at den er tilgængelig. Fotos fra iCloud skal være hentet til telefonen for at kunne importeres offline. Billedanalysen og kataloget kører lokalt.
 
-Alle registreringer gemmes på enheden. Kamera, mærkeplade, forslag og offlineklargøring er simuleret med lokale eksempeldata. Skoleinteriøret på startsiden er et AI-genereret illustrationsfoto. Feltbogens dokumentationsbilleder er beskåret fra [skærmmockupperne](../mockups/skaerme). Tastaturet bruges til noter og kan anvende telefonens diktering. Den eneste eksterne destination er tegnestuens link under **Om**.
+**Skovvang Skole** og **Registrér eksempel** viser fortsat prøvekataloget. Her kan du afprøve dubletter, fælles type, søgning og deling. Skoleinteriøret på startsiden er et AI-genereret illustrationsfoto. Prøvekatalogets dokumentationsbilleder stammer fra [skærmmockupperne](../mockups/skaerme).
 
-UI-testene kan køres med **Product → Test**. UI-testene bruger et separat lokalt datalager og gendanner egne eksempler ved teststart.
+### Fotodata til rumregistrering og eksport
+
+`FieldBook.ingest(_:photoID:projectID:roomID:partID:fileExtension:metadata:)` tager originale billedbytes og en stabil optagelsesidentitet. `PhotoCaptureMetadata` rummer kilde, registreringstidspunkt, væg, placering og valgfri versionsmærket `spatial`-dokumentation. Angiv bygningsdelens ID ved mærkeplader. Monteringen af kataloget fra gennemførte resultater sker også ved appstart. Forslag identificeres ved foto-ID og detektionens indeks i det gemte resultat.
+
+`LocalMotor.jobs(roomID:)` giver foto-ID, filreference og optagelsesmetadata for hvert job. Behandl hver original én gang pr. foto-ID. `assetURL(for:)` slår originalen op. `observations(roomID:)` giver resultater og modelrevision. `building-part-boxes/1` indeholder `[Detection]` med normaliserede bokse fra øverste venstre hjørne i det orienterede foto. `nameplate-lines/1` indeholder `[RecognizedLine]` med tekst, sikkerhed og boks. En bekræftelse fra **Brug tekstforslag** gemmer foto-ID i `Part.plateConfirmationPhotoID`. Tomme resultater er også afsluttede observationer.
+
+### Model, kilder og eksport
+
+Den medfølgende **BuildingParts.mlpackage** er en klassebundet eksport af Ultralytics YOLOE-26s-seg til lokal afprøvning. Xcode kompilerer den til `.mlmodelc` ved build. Modellen arbejder med RGB på 640 × 640 pixel. Appen bevarer billedforholdet med grå kanter, læser de endelige xyxy-bokse i tensoren `[1, 300, 38]` og viser forslag med score fra 0,45. De otte mulige klasser og deres rækkefølge fremgår af eksportkoden. Modellen angiver AGPL-3.0 i sine egne metadata. MobileCLIP2-B indgår ved eksport til fastlæggelse af klasseindlejringer. Apple angiver Apple Machine Learning Research Model License for de vægte. Kilderne har egne licenser. En udgivelse af appen med vægtene kræver afklaring af distributionsrettigheder. [Ultralytics' modelaktiver](https://github.com/ultralytics/assets/releases/tag/v8.4.0) · [Ultralytics' licens](https://www.ultralytics.com/license) · [CLIP-tokenizerens kilde og licens](https://github.com/ultralytics/CLIP/tree/7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40) · [Apples modelkort](https://huggingface.co/apple/MobileCLIP2-B) · [Apples modellicens](https://github.com/apple/ml-mobileclip/blob/main/LICENSE_MODELS).
+
+Genskab eksporten i en tom mappe på en Mac med Python 3.11. Brug de viste SHA-256-værdier til at kontrollere kilderne inden indlæsning. Den benyttede modelkonfiguration vælger `mobileclip2_b.ts`. Det ældre hjælpeaktiv `mobileclip_blt.ts` fra samme release har SHA-256 `a67804d1b0f07b8b9a20c1761ec0847f34660f5fa338ec70e8f3fce68ed95e54`.
+
+```sh
+python3.11 -m venv .venv
+. .venv/bin/activate
+python -m pip install ultralytics==8.4.123 torch==2.7.1 torchvision==0.22.1 coremltools==9.0 numpy==2.2.6 ftfy regex
+python -m pip install --no-deps git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40
+curl -fLO https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26s-seg.pt
+curl -fLO https://github.com/ultralytics/assets/releases/download/v8.4.0/mobileclip2_b.ts
+shasum -a 256 -c <<'HASHES'
+48f24206bc8680d60cbbfa296b0140da849669b9515058b72f5a945142df0654  yoloe-26s-seg.pt
+35d7f213e4d75f38514e4656ad3cb91158bd33e3805d8ac349f23b186f66982f  mobileclip2_b.ts
+HASHES
+python - <<'PYTHON'
+from ultralytics import YOLOE
+
+model = YOLOE("yoloe-26s-seg.pt")
+terms = ["radiator", "door", "window", "sink", "toilet", "light fixture", "electrical outlet", "cabinet"]
+model.set_classes(terms)
+model.export(format="coreml", imgsz=640, nms=False, device="cpu")
+PYTHON
+```
+
+Byggeressourcen er pakken `yoloe-26s-seg.mlpackage` under navnet `ios/UNBUILT/Models/BuildingParts.mlpackage`. En eksport får egne oprettelsesmetadata.
+
+## Test
+
+**Product → Test** kører Swift-test af Rust-broen, migration, billedanalyse og feltbesøgets brugerflade. På simulatoren opretter fotoimporttestene et vægfoto, et læsbart nærfoto og et billede uden fund i testtelefonens Fotos-bibliotek. De vælger billederne gennem iOS’ billedvælger, bekræfter et tekstforslag og genåbner originalerne efter genstart. UI-testene bruger et separat lokalt katalog og gendanner egne eksempler ved teststart.

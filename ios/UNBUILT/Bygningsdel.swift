@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-private struct PhotoSelection: Identifiable {
+struct PhotoSelection: Identifiable {
     let name: String
     let caption: String
     var id: String { name }
@@ -32,7 +32,7 @@ struct PartView: View {
                 if let image = part.photo { photo = PhotoSelection(name: image, caption: part.shortLocation) }
             } label: {
                 Color.clear.aspectRatio(1.25, contentMode: .fit)
-                    .overlay { DocPhoto(name: part.detailPhoto).aspectRatio(contentMode: .fill) }
+                    .overlay { DocPhoto(name: part.detailPhoto, box: part.detection?.detection.box).aspectRatio(contentMode: .fill) }
                     .clipShape(RoundedRectangle(cornerRadius: 9))
             }.disabled(part.photo == nil).accessibilityLabel("Åbn vægfoto")
                 .padding(.top, 12).padding(.bottom, 16)
@@ -42,13 +42,24 @@ struct PartView: View {
                 LineRow(title: "Type", value: part.kind, bold: true, source: part.typeSource, height: 71) { edit = true }
                 LineRow(title: "Tilstand", value: part.condition, bold: true, height: 50) { edit = true }
                 if !part.note.isEmpty { LineRow(title: "Note", value: part.note, bold: true) { edit = true } }
+                ForEach((book.photoJobs[room.id] ?? []).filter { $0.photo.partID == part.id && $0.task == PhotoAnalysis.ocrTask.task }) { job in
+                    NameplateResult(job: job, open: {
+                        photo = PhotoSelection(name: job.photo.assetPath, caption: "Mærkeplade · " + part.id)
+                    }, confirm: { text in
+                        book.updateRoom(pid, room.id) { stored in
+                            guard let i = stored.parts.firstIndex(where: { $0.id == part.id }) else { return }
+                            stored.parts[i].plateAnswer = text
+                            stored.parts[i].plateConfirmationPhotoID = job.photo.id
+                        }
+                    })
+                }
                 if part.platePhoto {
                     LineRow(title: "Nærfoto", value: "Mærkeplade", bold: true) {
                         photo = PhotoSelection(name: "plate", caption: "Mærkeplade · " + part.id)
                     }
                 }
                 if let answer = part.plateAnswer {
-                    LineRow(title: "Mærkeplade", value: answer, bold: true) { edit = true }
+                    LineRow(title: "Mærkeplade", value: answer, bold: true, source: "Angivet af registrant") { edit = true }
                 }
             }.padding(.horizontal, 6)
         } footer: { ActionButton("Ret") { edit = true } }
@@ -57,7 +68,9 @@ struct PartView: View {
                 book.updateRoom(pid, room.id) { stored in
                     guard let index = stored.parts.firstIndex(where: { $0.id == updated.id }) else { return }
                     if stored.parts[index].kind != updated.kind { stored.previousTypes.removeValue(forKey: updated.id) }
-                    stored.parts[index] = updated
+                    var revised = updated
+                    if updated.plateAnswer != stored.parts[index].plateAnswer { revised.plateConfirmationPhotoID = nil }
+                    stored.parts[index] = revised
                 }
             }
         }
@@ -72,7 +85,8 @@ struct ManualPartSheet: View {
     var body: some View {
         let part = Part(id: book.nextPartID(prefix: "M"), name: "", wall: "", position: "", kind: "Ukendt",
                         typeSource: "Angivet af registrant", width: nil, condition: "Ikke vurderet", photo: nil)
-        PartEditor(room: room.name, part: part, creating: true) { updated in
+        PartEditor(room: room.name, part: part, creating: true,
+                   wallPhotos: (book.photoJobs[room.id] ?? []).filter { $0.task == PhotoAnalysis.detectionTask.task }.map(\.photo)) { updated in
             book.updateRoom(pid, room.id) { $0.parts.append(updated) }
         }
     }
@@ -81,14 +95,16 @@ struct ManualPartSheet: View {
 struct PartEditor: View {
     let room: String
     let creating: Bool
+    let wallPhotos: [MotorPhoto]
     let save: (Part) -> Void
     @State private var draft: Part
     @State private var width: String
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: String?
-    init(room: String, part: Part, creating: Bool, save: @escaping (Part) -> Void) {
+    init(room: String, part: Part, creating: Bool, wallPhotos: [MotorPhoto] = [], save: @escaping (Part) -> Void) {
         self.room = room
         self.creating = creating
+        self.wallPhotos = wallPhotos
         self.save = save
         _draft = State(initialValue: part)
         _width = State(initialValue: part.width.map { $0.formatted(.number.locale(Locale(identifier: "da_DK")).grouping(.never)) } ?? "")
@@ -100,11 +116,13 @@ struct PartEditor: View {
                 field("Navn", $draft.name)
                 field("Væg", $draft.wall)
                 field("Placering", $draft.position)
-                if creating {
-                    Toggle("Brug vægfoto fra scanningen", isOn: Binding(
-                        get: { draft.photo != nil },
-                        set: { draft.photo = $0 ? "music-room" : nil }
-                    )).frame(minHeight: 44)
+                if creating && !wallPhotos.isEmpty {
+                    Picker("Vægfoto", selection: $draft.photo) {
+                        Text("Intet foto").tag(nil as String?)
+                        ForEach(Array(wallPhotos.enumerated()), id: \.element.id) { index, photo in
+                            Text("Vægfoto \(index + 1)").tag(Optional(photo.assetPath))
+                        }
+                    }
                 }
                 field("Bredde i cm", $width).keyboardType(.decimalPad)
                 if !width.isEmpty {
@@ -115,7 +133,7 @@ struct PartEditor: View {
                 field("Type", $draft.kind)
                 field("Tilstand", $draft.condition)
                 field("Note", $draft.note, axis: .vertical)
-                if draft.needsPlate || draft.plateAnswer != nil {
+                if !creating || draft.needsPlate {
                     field("Mærkeplade", Binding(get: { draft.plateAnswer ?? "" }, set: { draft.plateAnswer = $0.isEmpty ? nil : $0 }))
                     Button("Kan ikke aflæses") { draft.plateAnswer = "Kan ikke aflæses" }
                         .foregroundStyle(Palette.brown).frame(minHeight: 44)
@@ -154,47 +172,95 @@ struct PartEditor: View {
     }
 }
 
+private struct NameplateResult: View {
+    let job: PhotoJob
+    let open: () -> Void
+    let confirm: (String) -> Void
+    @Environment(FieldBook.self) private var book
+    var body: some View {
+        let text = book.lines(for: job).map(\.text).joined(separator: "\n")
+        LineRow(title: "Nærfoto", value: "Mærkeplade", bold: true) { open() }
+        if job.state == .done {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Tekstforslag · Apple Vision").font(.caption).foregroundStyle(Palette.secondary)
+                Text(text.isEmpty ? "Ingen tekst fundet" : text)
+                if !text.isEmpty {
+                    Button("Brug tekstforslag") { confirm(text) }
+                        .foregroundStyle(Palette.brown).frame(minHeight: 44)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+            Divider()
+        } else {
+            PhotoJobState(job: job)
+        }
+    }
+}
+
 struct CloseupView: View {
     let pid: UUID
     let rid: UUID
     let part: Part
     @Environment(FieldBook.self) private var book
     @Environment(\.dismiss) private var dismiss
-    @State private var captured = true
+    private struct SelectedPhoto {
+        let id = UUID()
+        let bytes: Data
+        let ext: String?
+        let metadata: PhotoCaptureMetadata
+        let preview: UIImage
+    }
+    @State private var selected: SelectedPhoto?
+    @State private var saving = false
+    @State private var error: String?
     var body: some View {
         VStack(spacing: 0) {
-            BackBar(light: true).overlay {
-                Text("Nærfoto").font(.headline).padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+            BackBar(light: true).overlay { Text("Nærfoto").font(.headline) }
+            Text("Mærkeplade · " + part.id).padding(.vertical, 11)
+            if let selected {
+                Image(uiImage: selected.preview).resizable().scaledToFit().frame(maxHeight: .infinity)
+                    .accessibilityLabel("Valgt nærfoto")
+            } else {
+                Spacer()
+                Image(systemName: "text.viewfinder").font(.system(size: 66)).foregroundStyle(.secondary)
+                Text("Fyld billedet med teksten på mærkepladen.")
+                    .multilineTextAlignment(.center).padding(20)
+                Spacer()
             }
-            Text("Mærkeplade · " + part.id).font(.body).padding(.vertical, 11)
-            GeometryReader { geo in
-                DocPhoto(name: "plate").aspectRatio(contentMode: .fill)
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipShape(RoundedRectangle(cornerRadius: 9))
-                    .accessibilityLabel("Nærfoto af mærkepladen på " + part.name)
-            }
-            VStack(spacing: 10) {
-                if captured {
-                    ActionButton("Brug foto", .camera) { finish(photo: true, unreadable: false) }
-                    ActionGroup {
-                        ActionButton("Tag om", .cameraOutline) { captured = false }
-                        ActionButton("Kan ikke aflæses", .cameraOutline) { finish(photo: false, unreadable: true) }
-                    }
+            VStack(spacing: 12) {
+                if let error { Text(error).font(.footnote) }
+                if selected != nil {
+                    ActionButton(saving ? "Læser mærkeplade …" : "Brug foto", .camera) { Task { await finish() } }
+                    ActionButton("Tag om", .cameraOutline) { selected = nil; error = nil }
                 } else {
-                    ActionButton("Tag foto", .camera) { captured = true }
+                    PhotoAcquisition { bytes, ext, source in
+                        guard let preview = UIImage(data: bytes) else { throw MotorError("Fotoet kunne ikke vises.") }
+                        selected = SelectedPhoto(bytes: bytes, ext: ext, metadata: PhotoCaptureMetadata(source: source), preview: preview)
+                    }
                 }
-            }.padding(.horizontal, 18).padding(.top, 20).padding(.bottom, 12)
+                ActionButton("Kan ikke aflæses", .cameraOutline) { Task { await finish(unreadable: true) } }
+            }.disabled(saving).padding(.horizontal, 18).padding(.vertical, 12)
         }.foregroundStyle(.white).background(Palette.tray.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar(.hidden, for: .navigationBar)
     }
-    private func finish(photo: Bool, unreadable: Bool) {
-        book.updateRoom(pid, rid) { room in
-            guard let index = room.parts.firstIndex(where: { $0.id == part.id }) else { return }
-            if photo { room.parts[index].platePhoto = true }
-            if unreadable { room.parts[index].plateAnswer = "Kan ikke aflæses" }
-        }
-        dismiss()
+
+    @MainActor private func finish(unreadable: Bool = false) async {
+        saving = true
+        defer { saving = false }
+        do {
+            if let selected {
+                try await book.ingest(selected.bytes, photoID: selected.id, projectID: pid, roomID: rid, partID: part.id,
+                                      fileExtension: selected.ext, metadata: selected.metadata)
+            }
+            if unreadable {
+                guard book.updateRoom(pid, rid, { room in
+                    if let index = room.parts.firstIndex(where: { $0.id == part.id }) {
+                        room.parts[index].plateAnswer = "Kan ikke aflæses"
+                        room.parts[index].plateConfirmationPhotoID = selected?.id
+                    }
+                }) else { return }
+            }
+            dismiss()
+        } catch { self.error = error.localizedDescription }
     }
 }
 
@@ -213,6 +279,7 @@ struct PhotoView: View {
 
 private struct ZoomPhoto: UIViewRepresentable {
     let name: String
+    @Environment(FieldBook.self) private var book
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> UIScrollView {
         let scroll = UIScrollView()
@@ -223,7 +290,11 @@ private struct ZoomPhoto: UIViewRepresentable {
         scroll.showsVerticalScrollIndicator = false
         scroll.backgroundColor = .black
         let image = context.coordinator.image
-        image.image = UIImage(named: name + ".jpg")
+        if name.hasPrefix("originals/"), let url = try? book.motor?.assetURL(for: name) {
+            image.image = UIImage(contentsOfFile: url.path)
+        } else {
+            image.image = UIImage(named: name + ".jpg")
+        }
         image.contentMode = .scaleAspectFit
         image.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(image)
@@ -254,6 +325,27 @@ private struct ZoomPhoto: UIViewRepresentable {
                 scroll.zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2,
                                        width: size.width, height: size.height), animated: true)
             }
+        }
+    }
+}
+
+struct PhotoJobState: View {
+    let job: PhotoJob
+    @Environment(FieldBook.self) private var book
+    @State private var error: String?
+    var body: some View {
+        if job.state == .retryable {
+            VStack(alignment: .leading) {
+                Text(error ?? job.error ?? "Analysen blev afbrudt.").font(.footnote)
+                Button("Prøv analysen igen") {
+                    Task {
+                        do { try await book.retryPhoto(job) }
+                        catch { self.error = error.localizedDescription }
+                    }
+                }.frame(minHeight: 44)
+            }
+        } else if job.state != .done {
+            ProgressView("Afventer analyse").font(.footnote)
         }
     }
 }

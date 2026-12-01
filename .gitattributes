@@ -1,0 +1,2 @@
+*.mlmodel binary
+**/*.mlpackage/**/weights/*.bin binary

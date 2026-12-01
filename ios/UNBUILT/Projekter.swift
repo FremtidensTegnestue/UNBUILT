@@ -92,40 +92,38 @@ struct ProjectView: View {
 }
 
 struct OfflineView: View {
-    @Environment(FieldBook.self) private var book
-    @State private var details: String?
-    @State private var preparing = false
+    @State private var ready = false
+    @State private var checking = false
+    @State private var error: String?
     var body: some View {
         Page {
             SheetHeading(title: "Offlineklargøring")
         } content: {
             Divider().padding(.top, 18)
-            LineRow(title: "Dansk tale", value: "Klar på telefonen", bold: true) {
-                details = "Dansk tale er vist som klar i prøveprojektet. Du kan skrive noter med tastaturet."
-            }
-            LineRow(title: "Billedforslag", value: book.imagePackReady ? "Klar på telefonen" : "Mangler", bold: true) {
-                details = "Eksempelpakken viser lokale billedforslag fra Musiklokale."
-            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Billedforslag").font(.headline)
+                Text("YOLOE genkender otte slags bygningsdele. Apple Vision læser tekst på mærkeplader. Begge kører på telefonen.")
+                if let error { Text(error).font(.footnote) }
+            }.padding(.vertical, 14)
         } footer: {
-            if book.imagePackReady {
+            if ready {
                 Label("Billedpakken er klar", systemImage: "checkmark").font(.headline).frame(minHeight: 52)
+            } else if checking {
+                ProgressView("Kontrollerer billedmodellen …")
             } else {
-                ActionButton(preparing ? "Klargør billedpakke …" : "Hent billedpakke") { preparing = true }
-                    .disabled(preparing)
+                ActionButton("Kontrollér billedmodel") { Task { await check() } }
             }
         }
-        .task(id: preparing) {
-            guard preparing else { return }
-            do {
-                try await Task.sleep(for: .milliseconds(650))
-                book.setImagePackReady(true)
-                preparing = false
-            } catch { }
-        }
-        .alert("Offlineklargøring", isPresented: Binding(get: { details != nil }, set: { if !$0 { details = nil } })) {
-            Button("Luk", role: .cancel) {}
-        } message: { Text(details ?? "") }
+        .task { await check() }
         .presentationBackground(Palette.paper).presentationCornerRadius(16)
+    }
+    private func check() async {
+        checking = true
+        defer { checking = false }
+        do {
+            try await PhotoAnalysis.shared.checkAvailability()
+            ready = true
+        } catch { self.error = error.localizedDescription }
     }
 }
 
