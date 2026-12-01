@@ -142,7 +142,8 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         guard !ended, case .normal = frame.camera.trackingState, let size = captureView?.bounds.size,
               size.width > 0, size.height > 0 else { return nil }
         return LivePartFrame(timestamp: frame.timestamp, camera: frame.camera.transform, viewport: size,
-                             displayTransform: frame.displayTransform(for: .portrait, viewportSize: size))
+                             displayTransform: frame.displayTransform(for: .portrait, viewportSize: size),
+                             pixels: frame.capturedImage)
     }
 
     private func updateLiveParts() {
@@ -155,10 +156,8 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         let scene = frame.sceneDepth, smoothed = frame.smoothedSceneDepth
         let surfaces = lastGeometry?.surfaces ?? []
         let evidence = Self.calibration(frame, epochID: epochID, geometryPath: "", visibleRect: stamp.visibleImageRect)
-        liveParts.refresh(stamp, analyze: {
-            try await PhotoAnalysis.shared.liveSegments(pixels) {
-                SpatialProjector(frame: evidence, depth: Self.snapshotDepth(scene, smoothed).depth, surfaces: surfaces)
-            }
+        liveParts.refresh(stamp, pixels: pixels, calibration: {
+            SpatialProjector(frame: evidence, depth: Self.snapshotDepth(scene, smoothed).depth, surfaces: surfaces)
         }, currentFrame: { [weak self] in
             guard let self, let current = arSession?.currentFrame else { return nil }
             return previewFrame(current)

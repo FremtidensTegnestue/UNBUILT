@@ -233,6 +233,109 @@ final class LivePartPreviewTests: XCTestCase {
     }
 }
 
+extension LivePartPreviewTests {
+    func testSpecialistKeepsFastMeasurementsAndRejectsLateSceneAndVisibilityReplies() async throws {
+        var time: TimeInterval = 10
+        let live = LivePartPreview(defaults: try settings(), now: { time })
+        let size = CGSize(width: 350, height: 484)
+        var pose = matrix_identity_float4x4
+        var hasCurrent = true
+        func stamp() -> LivePartFrame {
+            LivePartFrame(timestamp: time, camera: pose, viewport: size,
+                          displayTransform: CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 1, ty: 0))
+        }
+        let radiator = LivePartSegment(detection: Detection(index: 0, label: "radiator", confidence: 0.9,
+            box: CGRect(x: 0.05, y: 0.15, width: 0.45, height: 0.3)), mask: nil,
+            radiatorReading: .estimate(RadiatorFrontEstimate(widthCM: 65, heightCM: 76, depthMethod: "scene-depth")))
+        let handle = Detection(index: 300, label: "door handle", confidence: 0.8,
+                               box: CGRect(x: 0.68, y: 0.60, width: 0.18, height: 0.15))
+        var slow: CheckedContinuation<[Detection], Error>?
+        var primaryCalls = 0, specialistCalls = 0
+        var failPrimary = false
+        func tick(_ delta: Double) async throws {
+            time += delta
+            live.refresh(stamp(), analyze: {
+                primaryCalls += 1
+                if failPrimary { throw MotorError("Primærmodel utilgængelig") }
+                return [radiator]
+            }, supplement: {
+                specialistCalls += 1
+                return try await withCheckedThrowingContinuation { slow = $0 }
+            }, currentFrame: { hasCurrent ? stamp() : nil })
+            await Task.yield()
+        }
+        func has(_ caption: String) -> Bool { live.overlay.accessibilityValue?.contains(caption) == true }
+        let measure = radiator.caption
+        try await tick(0)
+        try await waitUntil { has(measure) }
+        XCTAssertEqual(specialistCalls, 0)
+        try await tick(0.35)
+        try await waitUntil { slow != nil }
+        // A cold specialist spans several AR expiry intervals. Fast results must continue.
+        for _ in 0..<8 { try await tick(0.3); XCTAssertTrue(has(measure)) }
+        XCTAssertEqual(specialistCalls, 1)
+        XCTAssertGreaterThan(primaryCalls, 3)
+        slow?.resume(throwing: MotorError("Midlertidig fejl"))
+        slow = nil
+        try await tick(0.3)
+        XCTAssertTrue(has(measure))
+        for _ in 0..<8 { try await tick(0.3) }
+        try await waitUntil { slow != nil }
+        hasCurrent = false
+        slow?.resume(returning: [handle])
+        slow = nil
+        try await Task.sleep(for: .milliseconds(10))
+        hasCurrent = true
+        XCTAssertFalse(has("Dørgreb"))
+        for _ in 0..<8 { try await tick(0.3) }
+        try await waitUntil { slow != nil }
+        slow?.resume(returning: [handle, handle])
+        slow = nil
+        try await waitUntil { has("Dørgreb") && has(measure) }
+        let settledCalls = specialistCalls
+        for _ in 0..<20 {
+            try await tick(0.3)
+            XCTAssertTrue(has("Dørgreb") && has(measure))
+            XCTAssertFalse(has("Dørgreb (2)"))
+        }
+        XCTAssertEqual(specialistCalls, settledCalls)
+
+        // Many little moves eventually leave the original field of view.
+        for _ in 0..<4 { pose.columns.3.x += 0.035; try await tick(0.1) }
+        XCTAssertFalse(has("Dørgreb"))
+        try await tick(0.4)
+        try await waitUntil { slow != nil }
+        pose.columns.3.x += 0.3
+        try await tick(0.1)
+        slow?.resume(returning: [handle])
+        slow = nil
+        try await tick(0.1)
+        XCTAssertFalse(has("Dørgreb"))
+
+        try await tick(0.4)
+        try await waitUntil { slow != nil }
+        live.setVisible(false)
+        live.setVisible(true)
+        slow?.resume(returning: [handle])
+        slow = nil
+        try await Task.sleep(for: .milliseconds(10))
+        XCTAssertNil(live.displayed)
+        failPrimary = true
+        try await tick(0.1)
+        try await tick(0.4)
+        try await waitUntil { slow != nil }
+        slow?.resume(returning: [handle])
+        slow = nil
+        try await waitUntil { has("Dørgreb") }
+        XCTAssertFalse(has(measure))
+        failPrimary = false
+        try await tick(0.4)
+        try await waitUntil { has("Dørgreb") && has(measure) }
+        live.invalidate()
+        XCTAssertNil(live.overlay.accessibilityValue)
+    }
+}
+
 /// Use one preview and one catalogue for the entire turn away and back.
 extension LivePartPreviewTests {
     private struct Keyframe {
@@ -715,13 +818,18 @@ final class PhotoViewfinderTests: XCTestCase {
         XCTAssertTrue(condition(), file: file, line: line)
     }
 
-    private func open(_ controller: CameraController) throws -> (UIWindow, UIButton) {
+    private func replayWindow(_ controller: UIViewController) throws -> UIWindow {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive })
         let window = UIWindow(windowScene: scene)
         window.rootViewController = controller
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
+        return window
+    }
+
+    private func open(_ controller: CameraController) throws -> (UIWindow, UIButton) {
+        let window = try replayWindow(controller)
         let shutter = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? UIButton }.first { $0.currentTitle == "Tag foto" })
         return (window, shutter)
     }
@@ -972,5 +1080,178 @@ final class PhotoViewfinderTests: XCTestCase {
         XCTAssertTrue(parts.allSatisfy { $0.detection?.photoID == id })
         XCTAssertTrue(parts.allSatisfy { $0.detection?.detection.lidarFrontEstimate == nil && $0.width == nil })
         XCTAssertEqual(book.photoJobs[roomID]?.count, 1)
+    }
+}
+
+extension PhotoViewfinderTests {
+    private func doorScene() throws -> (original: Data, image: UIImage, door: CMSampleBuffer, away: CMSampleBuffer) {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "christiansborg", withExtension: "jpg"))
+        let original = try Data(contentsOf: url)
+        let image = try XCTUnwrap(UIImage(data: original))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let white = UIGraphicsImageRenderer(size: image.size, format: format).image {
+            UIColor.white.setFill()
+            $0.fill(CGRect(origin: .zero, size: image.size))
+        }
+        return try (original, image, sample(XCTUnwrap(image.cgImage)), sample(XCTUnwrap(white.cgImage)))
+    }
+
+    private func replayPreview() throws -> LivePartPreview {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        return LivePartPreview(defaults: defaults)
+    }
+
+    private func seesOneHandle(_ live: LivePartPreview) -> Bool {
+        let captions = live.overlay.accessibilityValue?.components(separatedBy: ", ") ?? []
+        let all = live.overflow?.names ?? captions
+        return captions.contains("Dørgreb") && all.filter { $0.hasPrefix("Dørgreb") } == ["Dørgreb"]
+    }
+
+    private func assertNoCapture(_ motor: LocalMotor, roomID: UUID, file: StaticString = #filePath, line: UInt = #line) throws {
+        XCTAssertTrue(try motor.jobs(roomID: roomID).isEmpty, file: file, line: line)
+        XCTAssertTrue(try motor.observations(roomID: roomID).isEmpty, file: file, line: line)
+        let originals = motor.directory.appendingPathComponent("originals")
+        if FileManager.default.fileExists(atPath: originals.path) {
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: originals.path), [], file: file, line: line)
+        }
+    }
+
+    private func attachDoorReplay(_ name: String, image: UIImage, first: TimeInterval, warm: TimeInterval,
+                                  firstResult: String) {
+        let report = String(format: "%@ · %@ · første svar %@ · ét Dørgreb efter %.3f s · ét Dørgreb ved retur efter %.3f s. 0 originalfiler og 0 billedjob før udløser. ",
+                            name, UIDevice.current.name, firstResult, first, warm)
+            + "Foto: Dietmar Rabich / Wikimedia Commons, Kopenhagen (DK), Christiansborg -- 2017 -- 1485, CC BY-SA 4.0. Beskåret testfoto med søgerens etiketter."
+        print(report)
+        let attachment = XCTAttachment(image: image)
+        attachment.name = name + " – Dørgreb før udløser"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        let timing = XCTAttachment(string: report)
+        timing.name = name + " – svartid og fotokilde"
+        timing.lifetime = .keepAlways
+        add(timing)
+    }
+
+    func testChristiansborgPhotoCameraBeforeShutter() async throws {
+        let scene = try doorScene()
+        let live = try replayPreview()
+        let camera = ReplayPhotoCamera(original: scene.original)
+        let book = FieldBook(demoOnly: true), motor = try XCTUnwrap(book.motor)
+        let projectID = try XCTUnwrap(book.projects.last?.id), roomID = try XCTUnwrap(book.startRoom(projectID))
+        var bytes: Data?
+        let controller = CameraController(camera: camera, liveParts: live) { bytes = try? $0?.get() }
+        let (window, shutter) = try open(controller)
+        defer { window.isHidden = true }
+        try await waitFor { camera.receivedFrames && shutter.isEnabled }
+        let backing = UIImageView(image: scene.image)
+        backing.frame = controller.view.bounds
+        backing.contentMode = .scaleAspectFill
+        backing.clipsToBounds = true
+        controller.view.insertSubview(backing, belowSubview: live.overlay)
+
+        camera.point(at: scene.door)
+        let start = CACurrentMediaTime()
+        let stream = Task { try await camera.replay() }
+        defer { stream.cancel() }
+        try await waitFor({ live.displayed != nil }, timeout: 45)
+        let firstResult = String(format: "%.3f s (%@)", CACurrentMediaTime() - start, live.overlay.accessibilityValue ?? "")
+        try await waitFor({ self.seesOneHandle(live) }, timeout: 45)
+        let first = CACurrentMediaTime() - start
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let screenshot = UIGraphicsImageRenderer(bounds: controller.view.bounds, format: format).image { _ in
+            controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
+        }
+        backing.image = nil
+        backing.backgroundColor = .white
+        camera.point(at: scene.away)
+        try await waitFor { live.overlay.accessibilityValue?.contains("Dørgreb") != true }
+        XCTAssertEqual(camera.captures, 0)
+        try assertNoCapture(motor, roomID: roomID)
+
+        let warmStart = CACurrentMediaTime()
+        backing.image = scene.image
+        camera.point(at: scene.door)
+        try await waitFor({ self.seesOneHandle(live) }, timeout: 20)
+        let warm = CACurrentMediaTime() - warmStart
+        try assertNoCapture(motor, roomID: roomID)
+        attachDoorReplay("Fotokamera", image: screenshot, first: first, warm: warm, firstResult: firstResult)
+        shutter.sendActions(for: .touchUpInside)
+        try await waitFor { bytes != nil }
+        XCTAssertEqual(camera.captures, 1)
+        XCTAssertEqual(bytes, scene.original)
+        let photoID = UUID()
+        try await book.ingest(XCTUnwrap(bytes), photoID: photoID, projectID: projectID, roomID: roomID,
+                              metadata: PhotoCaptureMetadata(source: "Kamera"))
+        let jobs = try motor.jobs(roomID: roomID)
+        XCTAssertEqual(jobs.count, 1)
+        let job = try XCTUnwrap(jobs.first)
+        XCTAssertEqual(job.state, .done)
+        XCTAssertEqual(try Data(contentsOf: motor.assetURL(for: job.photo.assetPath)), scene.original)
+        let boxes = try XCTUnwrap(book.photoResults[job.id]?.result.decode([Detection].self))
+        XCTAssertEqual(boxes.filter { $0.name == "Dørgreb" }.count, 1)
+    }
+
+    func testChristiansborgTrackedRoomBeforeShutter() async throws {
+        let scene = try doorScene()
+        let door = try XCTUnwrap(CMSampleBufferGetImageBuffer(scene.door))
+        let away = try XCTUnwrap(CMSampleBufferGetImageBuffer(scene.away))
+        let live = try replayPreview()
+        let book = FieldBook(demoOnly: true), motor = try XCTUnwrap(book.motor)
+        let projectID = try XCTUnwrap(book.projects.last?.id), roomID = try XCTUnwrap(book.startRoom(projectID))
+        let controller = UIViewController()
+        let window = try replayWindow(controller)
+        defer { window.isHidden = true }
+        let width = min(350, controller.view.bounds.width)
+        let size = CGSize(width: width, height: 1.5 * width)
+        let imageView = UIImageView(image: scene.image)
+        imageView.backgroundColor = .white
+        imageView.frame.size = size
+        imageView.center = CGPoint(x: controller.view.bounds.midX, y: controller.view.bounds.midY)
+        controller.view.addSubview(imageView)
+        live.overlay.frame = imageView.bounds
+        imageView.addSubview(live.overlay)
+        let display = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 1, ty: 0)
+        let start = CACurrentMediaTime()
+        // RoomPlan supplies the pose, frame and projection. Replaying a fixed pose also tests
+        // replacing the subject without turning the phone. No ARSession is started.
+        let stream = Task { @MainActor in
+            var latest: LivePartFrame?
+            while !Task.isCancelled {
+                let pixels = imageView.image == nil ? away : door
+                let frame = LivePartFrame(timestamp: CACurrentMediaTime(), camera: matrix_identity_float4x4,
+                                          viewport: size, displayTransform: display, pixels: pixels)
+                latest = frame
+                live.refresh(frame, pixels: pixels, currentFrame: { latest })
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        defer { stream.cancel(); live.invalidate() }
+        try await waitFor({ live.displayed != nil }, timeout: 45)
+        let firstResult = String(format: "%.3f s (%@)", CACurrentMediaTime() - start, live.overlay.accessibilityValue ?? "")
+        try await waitFor({ self.seesOneHandle(live) }, timeout: 45)
+        let first = CACurrentMediaTime() - start
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let screenshot = UIGraphicsImageRenderer(size: size, format: format).image {
+            imageView.layer.render(in: $0.cgContext)
+        }
+        let holdUntil = CACurrentMediaTime() + 1.15
+        while CACurrentMediaTime() < holdUntil {
+            XCTAssertTrue(seesOneHandle(live), "Stationært greb skal blive stående gennem flere primærsvar.")
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        imageView.image = nil
+        try await waitFor { live.overlay.accessibilityValue?.contains("Dørgreb") != true }
+        try assertNoCapture(motor, roomID: roomID)
+        let warmStart = CACurrentMediaTime()
+        imageView.image = scene.image
+        try await waitFor({ self.seesOneHandle(live) }, timeout: 20)
+        try assertNoCapture(motor, roomID: roomID)
+        attachDoorReplay("RoomPlan-replay", image: screenshot, first: first, warm: CACurrentMediaTime() - warmStart,
+                         firstResult: firstResult)
     }
 }

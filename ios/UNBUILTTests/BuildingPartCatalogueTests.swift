@@ -154,6 +154,25 @@ final class BuildingPartCatalogueTests: XCTestCase {
         XCTAssertEqual(result.first?.mask, mask)
     }
 
+    func testSameDeskAndChairBackDoNotDuplicateTheFurniture() {
+        func part(_ index: Int, _ label: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Detection {
+            Detection(index: index, label: label, confidence: 0.8, box: CGRect(x: x, y: y, width: w, height: h))
+        }
+        let desk = part(0, "desk", 0, 0.3, 0.8, 0.5)
+        let table = part(300, "table", 0.05, 0.32, 0.72, 0.40)
+        let otherTable = part(301, "table", 0.6, 0.3, 0.35, 0.3)
+        let chair = part(302, "chair", 0.15, 0.15, 0.22, 0.7)
+        let back = part(303, "chair", 0.16, 0.16, 0.20, 0.22)
+        let beside = part(304, "chair", 0.37, 0.15, 0.22, 0.7)
+        let primaries = [desk, back].map { LivePartSegment(detection: $0, mask: nil) }
+        let result = PhotoAnalysis.combine(primaries, additional: [table, otherTable, chair, beside])
+        XCTAssertEqual(result.map(\.detection), [desk, back, otherTable, beside])
+        XCTAssertTrue(table.overlapsProposal(desk))
+        XCTAssertTrue(chair.overlapsProposal(back))
+        XCTAssertFalse(chair.overlapsProposal(part(305, "chair", 0.17, 0.48, 0.2, 0.22)))
+        XCTAssertFalse(chair.overlapsProposal(part(306, "chair", 0.17, 0.16, 0.11, 0.22)))
+    }
+
     func testOneFittingAndBackplateDoNotHideSeparateFittings() {
         for label in ["door handle", "light switch", "electrical outlet"] {
             let assembly = Detection(index: 300, label: label, confidence: 0.87,
@@ -173,7 +192,7 @@ final class BuildingPartCatalogueTests: XCTestCase {
         let room = Room(name: "Tidligere rum"), project = Project(name: "Test", rooms: [room])
         let current = PhotoAnalysis.detectionTask
         let oldRevisions = try XCTUnwrap(current.supersedes)
-        XCTAssertEqual(oldRevisions.count, 2)
+        XCTAssertEqual(oldRevisions, ["yoloe-26s+yolov8m-oiv7/1", PhotoAnalysis.previewRevision, "yoloe-26s-seg/1"])
         let earlier = PhotoTask(task: current.task, revision: try XCTUnwrap(oldRevisions.last))
         let recent = PhotoTask(task: current.task, revision: try XCTUnwrap(oldRevisions.first))
         let originalTasks = [earlier, recent, earlier]

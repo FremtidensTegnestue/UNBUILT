@@ -15,11 +15,11 @@ struct LivePartSegment {
 
 struct LivePartFrame {
     private enum Scene {
-        case tracked(simd_float4x4)
+        case tracked(simd_float4x4, [UInt8]?)
         case luminance([UInt8])
     }
 
-    let timestamp: TimeInterval
+    private(set) var timestamp: TimeInterval
     let viewport: CGSize
     let uprightToView: CGAffineTransform
     private let scene: Scene
@@ -29,10 +29,11 @@ struct LivePartFrame {
             .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
     }
 
-    init(timestamp: TimeInterval, camera: simd_float4x4, viewport: CGSize, displayTransform: CGAffineTransform) {
+    init(timestamp: TimeInterval, camera: simd_float4x4, viewport: CGSize, displayTransform: CGAffineTransform,
+         pixels: CVPixelBuffer? = nil) {
         self.timestamp = timestamp
         self.viewport = viewport
-        scene = .tracked(camera)
+        scene = .tracked(camera, pixels.flatMap(PhotoCameraFrames.luminance))
         // Undo the .right rotation before using ARKit's sensor-to-view transform.
         uprightToView = CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 1)
             .concatenating(displayTransform)
@@ -51,7 +52,9 @@ struct LivePartFrame {
         guard current.timestamp >= timestamp, current.viewport == viewport,
               current.uprightToView == uprightToView else { return false }
         switch (scene, current.scene) {
-        case let (.tracked(camera), .tracked(latest)):
+        case let (.tracked(camera, first), .tracked(latest, last)):
+            guard (first == nil) == (last == nil) else { return false }
+            if let first, let last, !Self.matchesLuminance(first, last) { return false }
             guard now - timestamp < 0.9,
                   simd_distance(camera.columns.3.xyz, latest.columns.3.xyz) < 0.10 else { return false }
             let rotation = simd_quatf(camera)
@@ -59,21 +62,33 @@ struct LivePartFrame {
             return abs(simd_dot(rotation.vector, currentRotation.vector)) > cos(5 * Float.pi / 360)
         case let (.luminance(first), .luminance(latest)):
             // A cold model may take time. Accept its answer while fresh frames still show the same subject.
-            guard now - current.timestamp < 0.65, first.count == latest.count, !first.isEmpty else { return false }
-            var difference = 0, changed = 0
-            for (a, b) in zip(first, latest) {
-                let delta = abs(Int(a) - Int(b))
-                difference += delta
-                if delta > 32 { changed += 1 }
-            }
-            return difference < first.count * 12 && changed * 12 < first.count
+            return now - current.timestamp < 0.65 && Self.matchesLuminance(first, latest)
         default:
             return false
         }
     }
+
+    private static func matchesLuminance(_ first: [UInt8], _ latest: [UInt8]) -> Bool {
+        guard first.count == latest.count, !first.isEmpty else { return false }
+        var difference = 0, changed = 0
+        for (a, b) in zip(first, latest) {
+            let delta = abs(Int(a) - Int(b))
+            difference += delta
+            if delta > 32 { changed += 1 }
+        }
+        return difference < first.count * 12 && changed * 12 < first.count
+    }
+
+    /// Renew freshness against the original pose and subject, so small steps cannot accumulate drift.
+    func revalidated(by current: Self, now: TimeInterval) -> Self? {
+        guard stillMatches(current, now: now) else { return nil }
+        var anchor = self
+        anchor.timestamp = current.timestamp
+        return anchor
+    }
 }
 
-/// A single preview prediction may run at a time. Nothing in this path can create a photo or a job.
+/// Each model has one in-flight request. Neither viewfinder pipeline writes photos or jobs.
 @MainActor
 final class LivePartPreview: ObservableObject {
     @Published private(set) var overflow: LiveFindings?
@@ -85,7 +100,13 @@ final class LivePartPreview: ObservableObject {
     private var work: Task<Void, Never>?
     private var pending: LivePartFrame?
     private(set) var displayed: LivePartFrame?
+    private var primaryFrame: LivePartFrame?
+    private var primary: [LivePartSegment] = []
     private var lastRequest = -Double.infinity
+    private var specialistWork: Task<Void, Never>?
+    private var sceneAnchor: LivePartFrame?
+    private var nextSpecialist = Double.infinity
+    private var additional: [Detection] = []
 
     init(defaults: UserDefaults = .standard, now: @escaping () -> TimeInterval = CACurrentMediaTime) {
         self.defaults = defaults
@@ -101,35 +122,94 @@ final class LivePartPreview: ObservableObject {
 
     func invalidate() {
         work?.cancel()
+        specialistWork?.cancel()
+        sceneAnchor = nil
         pending = nil
-        displayed = nil
+        primaryFrame = nil
+        primary = []
+        additional = []
+        lastRequest = -Double.infinity
+        nextSpecialist = .infinity
         clearDisplay()
     }
 
     private func clearDisplay() {
+        displayed = nil
         overlay.clear()
         if overflow != nil { overflow = nil }
     }
 
+    private func show(_ current: LivePartFrame) {
+        primaryFrame = primaryFrame?.revalidated(by: current, now: now())
+        if primaryFrame == nil { primary = [] }
+        guard primaryFrame != nil || !additional.isEmpty else {
+            clearDisplay()
+            return
+        }
+        displayed = current
+        let parts = PhotoAnalysis.combine(primary, additional: additional)
+        let findings = overlay.show(parts, frame: current)
+        if overflow != findings { overflow = findings }
+    }
+
+    func refresh(_ frame: LivePartFrame, pixels: CVPixelBuffer, calibration: (() -> SpatialProjector)? = nil,
+                 currentFrame: @escaping () -> LivePartFrame?) {
+        refresh(frame, analyze: { try await PhotoAnalysis.shared.liveSegments(pixels, calibration: calibration) },
+                supplement: { try await PhotoPartsInference.shared.liveDetections(pixels) }, currentFrame: currentFrame)
+    }
+
     func refresh(_ frame: LivePartFrame, analyze: @escaping @MainActor () async throws -> [LivePartSegment],
+                 supplement: (@MainActor () async throws -> [Detection])? = nil,
                  currentFrame: @escaping () -> LivePartFrame?) {
         guard isVisible else { return }
         let time = now()
-        if let displayed, !displayed.stillMatches(frame, now: time) {
-            self.displayed = nil
-            clearDisplay()
+        guard frame.stillMatches(frame, now: time) else { invalidate(); return }
+        if let anchor = sceneAnchor?.revalidated(by: frame, now: time) {
+            sceneAnchor = anchor
+        } else {
+            invalidate()
+            sceneAnchor = frame
+            nextSpecialist = frame.timestamp + 0.30
         }
-        if let pending, !pending.stillMatches(frame, now: time) { work?.cancel() }
-        guard work == nil, frame.timestamp - lastRequest >= 0.25, frame.stillMatches(frame, now: time) else { return }
-        lastRequest = frame.timestamp
-        pending = frame
-        work = Task { [weak self] in
-            defer { self?.work = nil; self?.pending = nil }
-            guard !Task.isCancelled, let parts = try? await analyze(), !Task.isCancelled,
-                  let self, isVisible, let current = currentFrame(), frame.stillMatches(current, now: now()) else { return }
-            displayed = frame
-            let findings = overlay.show(parts, frame: frame)
-            if overflow != findings { overflow = findings }
+        if let source = primaryFrame {
+            primaryFrame = source.revalidated(by: frame, now: time)
+            if primaryFrame == nil { show(frame) }
+        }
+        if let source = pending {
+            pending = source.revalidated(by: frame, now: time)
+            if pending == nil { work?.cancel() }
+        }
+        if work == nil, frame.timestamp - lastRequest >= 0.25 {
+            lastRequest = frame.timestamp
+            pending = frame
+            work = Task { [weak self] in
+                defer { self?.work = nil; self?.pending = nil }
+                guard !Task.isCancelled, let parts = try? await analyze(), !Task.isCancelled,
+                      let self, isVisible, let current = currentFrame(),
+                      sceneAnchor?.stillMatches(current, now: now()) == true,
+                      let source = pending?.revalidated(by: current, now: now()) else { return }
+                primary = parts
+                primaryFrame = source
+                show(current)
+            }
+        }
+
+        guard let supplement, specialistWork == nil, frame.timestamp >= nextSpecialist else { return }
+        // Keep this frame's pose/image as the anchor for its boxes until the scene changes.
+        sceneAnchor = frame
+        nextSpecialist = .infinity
+        specialistWork = Task { [weak self] in
+            defer { self?.specialistWork = nil }
+            guard !Task.isCancelled else { return }
+            let detections = try? await supplement()
+            guard !Task.isCancelled, let self, isVisible else { return }
+            guard let detections, let current = currentFrame(),
+                  sceneAnchor?.stillMatches(current, now: now()) == true else {
+                nextSpecialist = now() + 2
+                return
+            }
+            additional = detections
+            show(current)
         }
     }
 }

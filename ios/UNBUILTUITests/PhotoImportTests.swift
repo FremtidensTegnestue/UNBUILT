@@ -169,9 +169,13 @@ final class PhotoImportTests: XCTestCase {
         tap("Luk")
         tap("part-F-003")
         menu("Afvis forslag · F-003")
-        tap("Slet observation · F-003")
+        // The rejected row follows every remaining suggestion, so a busy photo can put it below the fold.
+        let deleteRejected = "Slet observation · F-003"
+        if !app.buttons[deleteRejected].isHittable { app.swipeUp() }
+        tap(deleteRejected)
         confirm("Slet observation")
         XCTAssertFalse(app.buttons["undo-reject-F-003"].exists)
+        if !app.buttons["part-F-002"].isHittable { app.swipeDown() }
         tap("part-F-002")
         tap("Åbn vægfoto")
         tap("Slet foto")

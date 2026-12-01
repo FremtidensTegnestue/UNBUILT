@@ -15,7 +15,7 @@ parser.add_argument("package", type=Path)
 parser.add_argument("images", type=Path, help="directory with the original validation <image_id>.jpg files")
 detector = parser.add_mutually_exclusive_group()
 detector.add_argument("--baseline", action="store_true", help="evaluate the original eight-class decoder")
-detector.add_argument("--supplement", type=Path, help="include the YOLOv8m Open Images detections used on saved photos")
+detector.add_argument("--supplement", type=Path, help="include the YOLOv8m Open Images detections used in the viewfinder and on saved photos")
 parser.add_argument("--references", type=Path, default=Path(__file__).with_name("open-images-validation.csv"),
                     help="pinned reference boxes, optionally including human-verified absent image/label pairs")
 args = parser.parse_args()
@@ -88,13 +88,18 @@ def iou(a, b):
 def overlaps_proposal(label, box, other_label, other_box):
     overlap = iou(box, other_box)
     if label != other_label:
-        return overlap >= 0.75
+        return overlap >= (0.60 if {label, other_label} == {"table", "desk"} else 0.75)
     if overlap >= 0.45:
         return True
-    if label not in {"door handle", "light switch", "electrical outlet"}:
+    small, large = sorted((box, other_box), key=area)
+    if intersection(small, large) / area(small) < 0.90:
         return False
-    smaller, larger = sorted((area(box), area(other_box)))
-    return intersection(box, other_box) / smaller >= 0.90 and smaller / larger >= 0.25
+    if label in {"door handle", "light switch", "electrical outlet"}:
+        return area(small) / area(large) >= 0.25
+    if label == "chair":
+        widths = (box[2] - box[0], other_box[2] - other_box[0])
+        return min(widths) / max(widths) >= 0.80 and abs(box[1] - other_box[1]) <= 0.25 * (small[3] - small[1])
+    return False
 
 
 by_image = {r["image_id"]: None for r in references}

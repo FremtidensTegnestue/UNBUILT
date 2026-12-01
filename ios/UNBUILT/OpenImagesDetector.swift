@@ -1,3 +1,4 @@
+import CoreImage
 import CoreGraphics
 import CoreML
 import Foundation
@@ -6,6 +7,21 @@ import Foundation
 struct DetectorFrame {
     let input: MLFeatureValue
     let content: CGRect
+
+    private static let cameraContext = CIContext(options: [.cacheIntermediates: false])
+
+    /// Both viewfinders deliver landscape rear-camera buffers. Rotate and downsample once per prediction.
+    init(camera buffer: CVPixelBuffer) throws {
+        try Task.checkCancellation()
+        let upright = CIImage(cvPixelBuffer: buffer).oriented(.right)
+        let scale = 640 / max(upright.extent.width, upright.extent.height)
+        let small = upright.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let bounds = CGRect(x: 0, y: 0, width: small.extent.width.rounded(), height: small.extent.height.rounded())
+        guard let image = Self.cameraContext.createCGImage(small, from: bounds) else {
+            throw MotorError("Kamerabilledet kunne ikke læses.")
+        }
+        try self.init(image)
+    }
 
     init(_ image: CGImage) throws {
         let size = CGSize(width: image.width, height: image.height)
@@ -34,6 +50,40 @@ struct DetectorFrame {
                          width: (right - left) / content.width, height: (bottom - top) / content.height)
         let box = raw.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
         return box.isNull || box.isEmpty ? nil : box
+    }
+}
+
+/// Share one specialist model with saved-photo jobs. A cold load or prediction in the
+/// viewfinder runs off the main actor and independently of the fast segmentation actor.
+final class PhotoPartsInference: @unchecked Sendable {
+    static let shared = PhotoPartsInference()
+    private let lock = NSLock()
+    private var detector: OpenImagesDetector?
+
+    private func load() throws -> OpenImagesDetector {
+        if let detector { return detector }
+        let model = try PhotoAnalysis.loadModel("PhotoParts", revision: OpenImagesDetector.revision)
+        let loaded = try OpenImagesDetector(model)
+        detector = loaded
+        return loaded
+    }
+
+    func checkAvailability() throws {
+        _ = try lock.withLock { try load() }
+    }
+
+    func detections(_ frame: DetectorFrame) throws -> [Detection] {
+        try lock.withLock { try load().detections(frame) }
+    }
+
+    func liveDetections(_ buffer: CVPixelBuffer) async throws -> [Detection] {
+        let frame = try DetectorFrame(camera: buffer)
+        return try lock.withLock {
+            try Task.checkCancellation()
+            let detector = try load()
+            try Task.checkCancellation()
+            return try detector.detections(frame)
+        }
     }
 }
 
@@ -106,14 +156,20 @@ extension Detection {
         let area = overlap.width * overlap.height
         let first = box.width * box.height, second = other.box.width * other.box.height
         let iou = area / (first + second - area)
-        guard label == other.label else { return iou >= 0.75 }
+        if label != other.label {
+            let tableAndDesk = (label == "table" && other.label == "desk") || (label == "desk" && other.label == "table")
+            return iou >= (tableAndDesk ? 0.60 : 0.75)
+        }
         if iou >= 0.45 { return true }
-
-        // A fitting and its backplate may be returned as two boxes for one handle or switch.
+        let smaller = first <= second ? box : other.box
+        guard area / min(first, second) >= 0.90 else { return false }
         switch label {
         case "door handle", "light switch", "electrical outlet":
-            let small = min(first, second)
-            return area / small >= 0.90 && small / max(first, second) >= 0.25
+            return min(first, second) / max(first, second) >= 0.25
+        case "chair":
+            // A chair back often shares the full chair's width and upper edge.
+            return min(box.width, other.box.width) / max(box.width, other.box.width) >= 0.80
+                && abs(box.minY - other.box.minY) <= 0.25 * smaller.height
         default:
             return false
         }

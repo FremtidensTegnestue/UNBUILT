@@ -1,6 +1,6 @@
 # Afprøvning af 84 genbrugstyper
 
-På gemte originalfotos kører YOLOE-26s-seg og YOLOv8m-OIV7 på telefonen. I søgeren leverer YOLOE alene forslag og masker. Modellerne foreslår synlige dele. Vi tæller et fund, når den foreslåede type er korrekt, og dens boks overlapper referenceboksen med en intersection over union (IoU) på mindst 0,50. [Katalog med 84 typer](../UNBUILT/Models/BuildingParts.tsv) · [Modeller og eksport](../README.md#model-kilder-og-eksport)
+På gemte originalfotos kører YOLOE-26s-seg og YOLOv8m-OIV7 på telefonen. I fotokameraet og i RoomPlan leverer YOLOE den hurtige genkendelse med masker. Ved stabilt sigte kan YOLOv8m-OIV7 supplere med stiplede bokse. Modellerne foreslår synlige dele. Vi tæller et fund, når den foreslåede type er korrekt, og dens boks overlapper referenceboksen med en intersection over union (IoU) på mindst 0,50. [Katalog med 84 typer](../UNBUILT/Models/BuildingParts.tsv) · [Modeller og eksport](../README.md#model-kilder-og-eksport)
 
 ## 356 uafhængige testfotos
 
@@ -36,17 +36,21 @@ python ios/ModelSources/evaluate_building_parts.py "$baseline/ios/UNBUILT/Models
 
 ## Fotos i iOS-testen
 
-`BuildingPartCatalogueTests/testRealPhotosReachPreviewFieldBookSearchAndExport` bruger de samme seks testfotos som videobuffere og som originaler i feltbogen. XCTest-bilaget *Lokale modelresultater på Wikimedia-fotos* angiver samtlige fund og scorer for hver indgang. Testen kontrollerer placering og masker på vandhane, ovn og flere separate urinaler samt de danske navne, del-ID’er, søgning og dokumentation i eksporten. Musiklokalets separate kameratest kontrollerer to radiatorer, dør, kameraskift og manuel udløsning. Genbesøgstesten bruger tre billedudsnit med kendte kamerastillinger og simuleret dybde til at kontrollere radiatorens identitet og mål på tværs af to gemte originaler.
+`BuildingPartCatalogueTests/testRealPhotosReachPreviewFieldBookSearchAndExport` bruger de samme seks testfotos i den hurtige genkendelse som videobuffere og som originaler i feltbogen. XCTest-bilaget *Lokale modelresultater på Wikimedia-fotos* angiver samtlige fund og scorer for hver indgang. Testen kontrollerer placering og masker på vandhane, ovn og flere separate urinaler samt de danske navne, del-ID’er, søgning og dokumentation i eksporten. Musiklokalets separate kameratest kontrollerer to radiatorer, dør, kameraskift og manuel udløsning. Genbesøgstesten bruger tre billedudsnit med kendte kamerastillinger og simuleret dybde til at kontrollere radiatorens identitet og mål på tværs af to gemte originaler.
+
+De to Christiansborg-replays i `PhotoViewfinderTests` bruger en 640 × 960-version af fotoet nedenfor og begge medfølgende Core ML-modeller. På en iPhone 17-simulator med iOS 26.5 viste fotokameraet ét **Dørgreb** efter 0,75 s og igen efter 0,62 s ved retur fra et andet motiv. Med fast kamerastilling i RoomPlan-replayet var tiderne 0,48 s og 0,61 s. De første hurtige forslag kom efter henholdsvis 0,46 s og 0,15 s. Begge søgere havde nul originalfiler og billedjob før udløsning. **Tag foto** gav én original med ét dørgreb. Tiderne gælder denne CPU-kørsel med videobuffere og simuleret kamerastilling. [Kør replayet fra Xcode](../README.md#test)
+
+Se det stiplede forslag **Dørgreb** og den hurtige models fejlforslag **Akustikpanel** i søgerens to XCTest-bilag. Begge viser et beskåret foto med appens etiketter. [Fotokamera før udløser](../../billeder/live-doergreb-foto.webp) · [RoomPlan-søger ved fast kamerastilling](../../billeder/live-doergreb-rumscan.webp). Foto af Dietmar Rabich / Wikimedia Commons, *Kopenhagen (DK), Christiansborg -- 2017 -- 1485*. De to bearbejdede billeder deles under samme licens som originalen. [Originalfoto](https://commons.wikimedia.org/w/index.php?oldid=1271783014) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
 På iOS-simulatoren gav de gemte originaler disse resultater med begge modeller. Eksakt score og antal kan variere med billedskalering og enhed.
 
 | Foto | Fund i gemt original | Sammenholdt med motivet |
 | --- | --- | --- |
 | Køkken | Vandhane 0,85, ovn 0,64, vask 0,57, skab 0,54 og bordplade 0,45 | Alle fem ses på fotoet. Skabsboksen omfatter flere overskabe. Ovnens front blev også markeret i søgeren. |
-| Toiletter | Fem urinaler 0,68–0,84 samt røgalarm 0,55 | Alle fem urinaler har hver sin boks. Røgalarmen kunne ikke bekræftes på billedet og kom kun med på den gemte original. |
+| Toiletter | Fem urinaler 0,68–0,84 samt røgalarm 0,55 | Alle fem urinaler har hver sin boks. Røgalarmen kunne ikke bekræftes på billedet og indgik kun i den gemte originals resultat i sammenligningen med den hurtige genkendelse. |
 | Tag | Tagsten 0,55 og tre vinduer 0,48–0,62 | Modellen fandt gavlvinduet og tagvinduet. Et mørkt felt på taget fik også vinduesetiket. Solpanelerne blev overset. |
 | Brandslukker | Ingen | Modellen overså slukkeren bag glas i det røde skab. |
-| Dørgreb, Christiansborg | Dørgreb 0,88 og dør 0,57 | Ét messinggreb på et langskilt bliver til én registrering. Søgeren foreslog akustikpanel på dette foto. |
+| Dørgreb, Christiansborg | Dørgreb 0,88 og dør 0,57 | Ét messinggreb på et langskilt bliver til én registrering. Søgerens hurtige genkendelse foreslog fejlagtigt akustikpanel på trædøren. Den supplerende genkendelse viste ét dørgreb. |
 | Træpalle | Bænk 0,68 og bræt 0,48 | Pallen består af brædder. Hele pallen blev fejlagtigt foreslået som bænk. |
 
 I musiklokalets testfoto identificerede modellen fortsat døren og to adskilte radiatorer. Den foreslog også skrivebord ved klaveret. Et overblik over gemte forslag kan derfor indeholde flere forslag end de dele, en registrant vil bekræfte.

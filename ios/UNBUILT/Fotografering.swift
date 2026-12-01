@@ -131,11 +131,17 @@ final class PhotoCameraFrames: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
         let time = CACurrentMediaTime()
         guard time - lastSample >= 0.09, let pixels = CMSampleBufferGetImageBuffer(sample),
-              CVPixelBufferGetPlaneCount(pixels) == 2,
-              CVPixelBufferLockBaseAddress(pixels, .readOnly) == kCVReturnSuccess else { return }
-        defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
-        guard let plane = CVPixelBufferGetBaseAddressOfPlane(pixels, 0) else { return }
+              let luminance = Self.luminance(of: pixels) else { return }
         lastSample = time
+        let frame = Frame(pixels: pixels, luminance: luminance, timestamp: time)
+        lock.withLock { latest = frame }
+    }
+
+    static func luminance(of pixels: CVPixelBuffer) -> [UInt8]? {
+        guard CVPixelBufferGetPlaneCount(pixels) == 2,
+              CVPixelBufferLockBaseAddress(pixels, .readOnly) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+        guard let plane = CVPixelBufferGetBaseAddressOfPlane(pixels, 0) else { return nil }
         let luma = plane.assumingMemoryBound(to: UInt8.self)
         let width = CVPixelBufferGetWidthOfPlane(pixels, 0), height = CVPixelBufferGetHeightOfPlane(pixels, 0)
         let stride = CVPixelBufferGetBytesPerRowOfPlane(pixels, 0)
@@ -148,8 +154,7 @@ final class PhotoCameraFrames: NSObject, AVCaptureVideoDataOutputSampleBufferDel
                 grid.append(luma[y * stride + x])
             }
         }
-        let frame = Frame(pixels: pixels, luminance: grid, timestamp: time)
-        lock.withLock { latest = frame }
+        return grid
     }
 }
 
@@ -434,8 +439,7 @@ final class CameraController: UIViewController {
             while !Task.isCancelled {
                 guard let self else { return }
                 if let frame = feed.current(), let stamp = self.stamp(frame) {
-                    liveParts.refresh(stamp, analyze: { try await PhotoAnalysis.shared.liveSegments(frame.pixels) },
-                                      currentFrame: { [weak self] in
+                    liveParts.refresh(stamp, pixels: frame.pixels, currentFrame: { [weak self] in
                         guard let self, self.receiver === feed, let current = feed.current() else { return nil }
                         return self.stamp(current)
                     })

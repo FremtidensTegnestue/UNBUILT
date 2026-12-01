@@ -1,5 +1,4 @@
 import Accelerate
-import CoreImage
 import CoreML
 import CryptoKit
 import ImageIO
@@ -126,16 +125,15 @@ enum OriginalImage {
 actor PhotoAnalysis {
     static let shared = PhotoAnalysis()
     static let previewRevision = "yoloe-26s-seg/2"
-    static let detectionTask = PhotoTask(task: "detect.building-parts", revision: "yoloe-26s+yolov8m-oiv7/1",
-                                         supersedes: [previewRevision, "yoloe-26s-seg/1"])
+    static let detectionTask = PhotoTask(task: "detect.building-parts", revision: "yoloe-26s+yolov8m-oiv7/2",
+                                         supersedes: ["yoloe-26s+yolov8m-oiv7/1", previewRevision, "yoloe-26s-seg/1"])
     static let ocrTask = PhotoTask(task: "read.nameplate", revision: "apple-vision/3")
     static let detectionsSchema = "building-part-boxes/1"
     static let textSchema = "nameplate-lines/1"
     private var detector: MLModel?
-    private var photoDetector: OpenImagesDetector?
     private var surfaceModel: MLModel?
 
-    private func loadModel(_ resource: String, revision: String) throws -> MLModel {
+    static func loadModel(_ resource: String, revision: String) throws -> MLModel {
         guard let url = Bundle.main.url(forResource: resource, withExtension: "mlmodelc") else {
             throw MotorError("Billedmodellen mangler på telefonen.")
         }
@@ -157,17 +155,9 @@ actor PhotoAnalysis {
 
     private func loadDetector() throws -> MLModel {
         if let detector { return detector }
-        let model = try loadModel("BuildingParts", revision: Self.previewRevision)
+        let model = try Self.loadModel("BuildingParts", revision: Self.previewRevision)
         detector = model
         return model
-    }
-
-    private func loadPhotoDetector() throws -> OpenImagesDetector {
-        if let photoDetector { return photoDetector }
-        let model = try loadModel("PhotoParts", revision: OpenImagesDetector.revision)
-        let loaded = try OpenImagesDetector(model)
-        photoDetector = loaded
-        return loaded
     }
 
     private func loadSurfaceModel() throws -> MLModel {
@@ -179,7 +169,7 @@ actor PhotoAnalysis {
 
     func checkAvailability() throws {
         _ = try loadDetector()
-        _ = try loadPhotoDetector()
+        try PhotoPartsInference.shared.checkAvailability()
         _ = try loadSurfaceModel()
     }
 
@@ -220,7 +210,7 @@ actor PhotoAnalysis {
     private func detections(_ url: URL, projector: SpatialProjector?) throws -> [Detection] {
         let frame = try DetectorFrame(OriginalImage.thumbnail(url, maxSize: 640))
         let primary = try analyze(frame, preview: false, measureRadiators: projector?.depth != nil)
-        let additional = try loadPhotoDetector().detections(frame)
+        let additional = try PhotoPartsInference.shared.detections(frame)
         let segments = Self.combine(primary, additional: additional)
         return segments.map { segment in
             guard let projector else { return segment.detection }
@@ -231,21 +221,10 @@ actor PhotoAnalysis {
     }
 
     static let previewMaskLimit = 12
-    private let cameraContext = CIContext(options: [.cacheIntermediates: false])
-
-    /// The portrait-locked rear camera provides landscape sensor pixels. Keep one sensor buffer
-    /// only while processing, and render at model resolution instead of copying a full AR frame.
     func liveSegments(_ buffer: CVPixelBuffer, calibration: (() -> SpatialProjector)? = nil) throws -> [LivePartSegment] {
+        let frame = try DetectorFrame(camera: buffer)
         try Task.checkCancellation()
-        let upright = CIImage(cvPixelBuffer: buffer).oriented(.right)
-        let scale = 640 / max(upright.extent.width, upright.extent.height)
-        let small = upright.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-        let bounds = CGRect(x: 0, y: 0, width: small.extent.width.rounded(), height: small.extent.height.rounded())
-        guard let image = cameraContext.createCGImage(small, from: bounds) else {
-            throw MotorError("Kamerabilledet kunne ikke læses.")
-        }
-        try Task.checkCancellation()
-        var segments = try analyze(DetectorFrame(image), preview: true, measureRadiators: calibration != nil)
+        var segments = try analyze(frame, preview: true, measureRadiators: calibration != nil)
         let radiatorIndices = segments.indices.prefix(Self.previewMaskLimit).filter { segments[$0].detection.label == "radiator" }
         if let calibration, !radiatorIndices.isEmpty {
             try Task.checkCancellation()
