@@ -1,4 +1,5 @@
 mod capture;
+mod deletion;
 mod export;
 mod identity;
 mod store;
@@ -86,9 +87,19 @@ pub unsafe extern "C" fn unbuilt_capture(
             return Err("Empty original".into());
         }
         let input = std::slice::from_raw_parts(bytes, length);
-        let capture = serde_json::from_str(string(request)?)?;
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct CaptureRequest {
+            #[serde(flatten)]
+            capture: capture::Capture,
+            expected_revision: Option<i64>,
+        }
+        let request: CaptureRequest = serde_json::from_str(string(request)?)?;
         let mut db = motor.0.lock().map_err(|_| "Motor lock failed")?;
-        let result = capture::save(&mut db, &capture, input)?;
+        if let Some(expected) = request.expected_revision {
+            store::check_revision(&db, expected)?;
+        }
+        let result = capture::save(&mut db, &request.capture, input)?;
         Ok(owned(serde_json::to_string(&result)?))
     })
 }

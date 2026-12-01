@@ -30,6 +30,8 @@ targets:
           - $(SRCROOT)/../motor/src/identity.rs
           - $(SRCROOT)/../motor/src/store.rs
           - $(SRCROOT)/../motor/src/jobs_v2.sql
+          - $(SRCROOT)/../motor/src/deletion.rs
+          - $(SRCROOT)/../motor/src/deletion_v3.sql
           - $(SRCROOT)/../motor/src/schema.sql
         outputFiles:
           - $(DERIVED_FILE_DIR)/libunbuilt_motor.a

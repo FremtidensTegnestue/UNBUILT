@@ -1,6 +1,6 @@
 //! Freeze one catalogue revision and its room evidence in a single read transaction.
 //! The private staging ZIP already contains the original bytes before Swift renders its reports.
-use crate::store::{self, Result};
+use crate::store::{self, safe_component, Result};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -69,14 +69,6 @@ fn spatial(
     }
     paths.insert(path.to_owned());
     Ok(())
-}
-
-fn safe_component(s: &str) -> bool {
-    !s.is_empty()
-        && s != "."
-        && s != ".."
-        && !s.contains(['/', '\\', ':'])
-        && !s.chars().any(char::is_control)
 }
 
 fn field<'a>(value: &'a Value, key: &str) -> Result<&'a str> {

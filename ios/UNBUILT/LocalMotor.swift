@@ -56,6 +56,46 @@ struct PhotoObservation: Codable, Equatable, Identifiable {
     var id: Int64 { job.id }
 }
 
+struct CatalogueDeletion: Encodable {
+    var roomIDs: [UUID] = []
+    var rooms: [RoomEvidenceDeletion] = []
+
+    enum CodingKeys: String, CodingKey { case roomIDs = "roomIds", rooms }
+}
+
+struct RoomEvidenceDeletion: Encodable {
+    let roomID: UUID
+    var photoIDs: [UUID] = []
+    var sourceIDs: [String] = []
+    var detections: [DetectionDeletion] = []
+
+    enum CodingKeys: String, CodingKey {
+        case roomID = "roomId", photoIDs = "photoIds", sourceIDs = "sourceIds", detections
+    }
+}
+
+struct DetectionDeletion: Encodable {
+    let photoID: UUID
+    let jobID: Int64
+    let index: Int
+
+    enum CodingKeys: String, CodingKey { case photoID = "photoId", jobID = "jobId", index }
+}
+
+extension DetectionDeletion {
+    init?(_ reference: DetectionReference, observations: [PhotoObservation]) {
+        // Old catalogues gained a job ID when first matched during projection, in job ID order.
+        let jobID = reference.jobID ?? observations.sorted { $0.id < $1.id }.first { observation in
+            guard observation.job.photo.id == reference.photoID,
+                  observation.result.schema == PhotoAnalysis.detectionsSchema,
+                  let boxes = try? observation.result.decode([Detection].self) else { return false }
+            return boxes.contains { $0.index == reference.detection.index && reference.detection.matchesLegacyBox($0) }
+        }?.id
+        guard let jobID else { return nil }
+        self.init(photoID: reference.photoID, jobID: jobID, index: reference.detection.index)
+    }
+}
+
 struct StoredCatalogue: Decodable {
     let projects: [Project]
     let imagePackReady: Bool
@@ -117,8 +157,10 @@ final class LocalMotor: @unchecked Sendable {
 
     func loadCatalogue() throws -> StoredCatalogue? { try send(Request(op: "loadCatalogue")) }
 
-    func saveCatalogue(_ projects: [Project], imagePackReady: Bool, expectedRevision: Int64) throws -> Int64 {
-        try send(Request(op: "saveCatalogue", expectedRevision: expectedRevision, imagePackReady: imagePackReady, projects: projects))
+    func saveCatalogue(_ projects: [Project], imagePackReady: Bool, expectedRevision: Int64,
+                       deleting: CatalogueDeletion? = nil) throws -> Int64 {
+        try send(Request(op: "saveCatalogue", expectedRevision: expectedRevision, imagePackReady: imagePackReady,
+                         projects: projects, deleting: deleting))
     }
 
     /// Persists untouched original bytes, their file reference, and all requested jobs.
@@ -126,10 +168,10 @@ final class LocalMotor: @unchecked Sendable {
     @discardableResult
     func captureOriginal(_ bytes: Data, photoID: UUID, roomID: UUID, partID: String? = nil,
                          fileExtension: String, contentType: String, metadata: MotorPayload? = nil,
-                         tasks: [PhotoTask]) throws -> [PhotoJob] {
+                         tasks: [PhotoTask], expectedRevision: Int64? = nil) throws -> [PhotoJob] {
         let photo = MotorPhoto(photoID: photoID, roomID: roomID, assetPath: "originals/\(photoID.uuidString).\(fileExtension)",
                               partID: partID, metadata: metadata, contentType: contentType)
-        let request = CaptureRequest(photo: photo, tasks: tasks)
+        let request = CaptureRequest(photo: photo, tasks: tasks, expectedRevision: expectedRevision)
         let encoded = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
         var error: UnsafeMutablePointer<CChar>?
         let output = bytes.withUnsafeBytes { buffer in
@@ -141,6 +183,7 @@ final class LocalMotor: @unchecked Sendable {
     private struct CaptureRequest: Encodable {
         let photo: MotorPhoto
         let tasks: [PhotoTask]
+        let expectedRevision: Int64?
     }
 
     @discardableResult
@@ -204,6 +247,7 @@ final class LocalMotor: @unchecked Sendable {
         var expectedRevision: Int64? = nil
         var imagePackReady: Bool? = nil
         var projects: [Project]? = nil
+        var deleting: CatalogueDeletion? = nil
         var photo: MotorPhoto? = nil
         var task: String? = nil
         var revision: String? = nil

@@ -45,6 +45,7 @@ pub enum Command {
         expected_revision: i64,
         image_pack_ready: bool,
         projects: Vec<Value>,
+        deleting: Option<crate::deletion::Deletion>,
     },
     Enqueue {
         photo: Photo,
@@ -105,17 +106,21 @@ pub fn open(path: &str) -> Result<Connection> {
             }
             tx.execute_batch(include_str!("schema.sql"))?;
         }
-        1 | 2 => (),
+        1..=3 => (),
         _ => return Err(format!("Unsupported database version {version}").into()),
     }
     if version < 2 {
         tx.execute_batch(include_str!("jobs_v2.sql"))?;
+    }
+    if version < 3 {
+        tx.execute_batch(include_str!("deletion_v3.sql"))?;
     }
     tx.execute(
         "UPDATE jobs SET state='pending', error=NULL WHERE state='running'",
         [],
     )?;
     tx.commit()?;
+    crate::deletion::retry_files(&db)?;
     crate::capture::recover(&mut db)?;
     Ok(db)
 }
@@ -172,6 +177,14 @@ fn observation(db: &Connection, id: i64) -> Result<Value> {
     Ok(json!({ "job":job(db, id)?, "result":serde_json::from_str::<Value>(&result)? }))
 }
 
+pub(super) fn safe_component(s: &str) -> bool {
+    !s.is_empty()
+        && s != "."
+        && s != ".."
+        && !s.contains(['/', '\\', ':'])
+        && !s.chars().any(char::is_control)
+}
+
 pub fn validate_photo(photo: &Photo) -> Result<()> {
     if photo.photo_id.trim().is_empty()
         || photo.room_id.trim().is_empty()
@@ -202,6 +215,15 @@ pub fn verify_registration(db: &Connection, photo: &Photo) -> Result<bool> {
     Ok(registered)
 }
 
+pub(super) fn register(db: &Connection, photo: &Photo) -> Result<()> {
+    validate_photo(photo)?;
+    crate::deletion::ensure_available(db, photo)?;
+    verify_registration(db, photo)?;
+    db.execute("INSERT INTO photos(id,room,asset,part,metadata,content_type) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(id) DO NOTHING",
+        params![photo.photo_id, photo.room_id, photo.asset_path, photo.part_id, photo.metadata.to_string(), photo.content_type])?;
+    Ok(())
+}
+
 pub fn enqueue(
     db: &Connection,
     photo: &Photo,
@@ -209,13 +231,10 @@ pub fn enqueue(
     revision: &str,
     input: &Value,
 ) -> Result<Value> {
-    validate_photo(photo)?;
     if task.trim().is_empty() || revision.trim().is_empty() {
         return Err("Missing task or revision".into());
     }
-    verify_registration(db, photo)?;
-    db.execute("INSERT INTO photos(id,room,asset,part,metadata,content_type) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(id) DO NOTHING",
-        params![photo.photo_id, photo.room_id, photo.asset_path, photo.part_id, photo.metadata.to_string(), photo.content_type])?;
+    register(db, photo)?;
     db.execute("INSERT INTO jobs(photo,task,revision,input,state) VALUES(?1,?2,?3,?4,'pending') ON CONFLICT(photo,task,revision,input) DO NOTHING",
         params![photo.photo_id, task, revision, input.to_string()])?;
     let id = db.query_row(
@@ -226,8 +245,31 @@ pub fn enqueue(
     job(db, id)
 }
 
+pub(super) fn check_revision(db: &Connection, expected: i64) -> Result<()> {
+    let revision: i64 = db
+        .query_row("SELECT revision FROM catalogue WHERE id=1", [], |r| {
+            r.get(0)
+        })
+        .optional()?
+        .unwrap_or(0);
+    if revision != expected {
+        return Err("Catalogue changed since loading".into());
+    }
+    Ok(())
+}
+
 pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
     use Command::*;
+    let deleting_files = matches!(
+        command,
+        SaveCatalogue {
+            deleting: Some(_),
+            ..
+        }
+    );
+    if matches!(command, SaveCatalogue { .. } | Enqueue { .. }) {
+        crate::deletion::retry_files(db)?;
+    }
     let tx = db.transaction()?;
     let output = match command {
         ResolveIdentity {
@@ -266,27 +308,24 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
             expected_revision,
             image_pack_ready,
             projects,
+            deleting,
         } => {
-            let revision: i64 = tx
-                .query_row("SELECT revision FROM catalogue WHERE id=1", [], |r| {
-                    r.get(0)
-                })
-                .optional()?
-                .unwrap_or(0);
-            if revision != expected_revision {
-                return Err("Catalogue changed since loading".into());
+            check_revision(&tx, expected_revision)?;
+            if let Some(deleting) = deleting {
+                deleting.apply(&tx, &projects)?;
             }
+            crate::deletion::check_rooms(&tx, &projects)?;
             tx.execute(
                 "INSERT INTO catalogue(id,revision,projects,image_pack) VALUES(1,?1,?2,?3)
                  ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,
                      projects=excluded.projects,image_pack=excluded.image_pack",
                 params![
-                    revision + 1,
+                    expected_revision + 1,
                     serde_json::to_string(&projects)?,
                     image_pack_ready
                 ],
             )?;
-            json!(revision + 1)
+            json!(expected_revision + 1)
         }
         Enqueue {
             photo,
@@ -379,6 +418,10 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
         }
     };
     tx.commit()?;
+    // The edit is already durable. A failed unlink remains queued for the next save or open.
+    if deleting_files {
+        let _ = crate::deletion::retry_files(db);
+    }
     Ok(output)
 }
 

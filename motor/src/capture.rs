@@ -12,19 +12,19 @@ use std::{
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 pub struct Task {
-    task: String,
+    pub(super) task: String,
     revision: String,
     #[serde(default)]
-    input: Value,
+    pub(super) input: Value,
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 pub struct Capture {
-    photo: Photo,
-    tasks: Vec<Task>,
+    pub(super) photo: Photo,
+    pub(super) tasks: Vec<Task>,
 }
 
-fn root(db: &Connection) -> Result<&Path> {
+pub(super) fn root(db: &Connection) -> Result<&Path> {
     Ok(db
         .path()
         .and_then(|path| Path::new(path).parent())
@@ -54,14 +54,6 @@ fn filename(db: &Connection, capture: &Capture) -> Result<PathBuf> {
     {
         return Err("Missing original format or invalid filename".into());
     }
-    if capture.tasks.is_empty()
-        || capture
-            .tasks
-            .iter()
-            .any(|t| t.task.trim().is_empty() || t.revision.trim().is_empty())
-    {
-        return Err("Missing analysis task or revision".into());
-    }
     Ok(root(db)?.join(&photo.asset_path))
 }
 
@@ -78,6 +70,16 @@ pub(super) fn stage(db: &mut Connection, capture: &Capture, bytes: &[u8]) -> Res
     if bytes.is_empty() {
         return Err("Empty original".into());
     }
+    if capture.tasks.is_empty()
+        || capture
+            .tasks
+            .iter()
+            .any(|t| t.task.trim().is_empty() || t.revision.trim().is_empty())
+    {
+        return Err("Missing analysis task or revision".into());
+    }
+    crate::deletion::retry_files(db)?;
+    crate::deletion::ensure_available(db, &capture.photo)?;
     let path = filename(db, capture)?;
     let registered = store::verify_registration(db, &capture.photo)?;
     if !already_published(&path, bytes)? && registered {
@@ -131,6 +133,10 @@ pub(super) fn publish(db: &Connection, capture: &Capture, bytes: &[u8]) -> Resul
 fn finish(db: &mut Connection, capture: &Capture) -> Result<Vec<Value>> {
     let tx = db.transaction()?;
     let mut jobs = Vec::new();
+    if capture.tasks.is_empty() {
+        // A deletion removed the staged crop job while retaining the shared wall original.
+        store::register(&tx, &capture.photo)?;
+    }
     for task in &capture.tasks {
         jobs.push(store::enqueue(
             &tx,

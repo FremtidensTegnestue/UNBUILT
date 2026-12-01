@@ -345,3 +345,479 @@ fn legacy_jobs_keep_ids_and_gain_independent_crop_inputs() -> Result<()> {
     std::fs::remove_file(path)?;
     Ok(())
 }
+
+struct DeletionFixture(std::path::PathBuf);
+
+impl DeletionFixture {
+    fn new() -> Result<Self> {
+        let root = std::env::temp_dir().join(format!(
+            "unbuilt-delete-{}-{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
+        ));
+        std::fs::create_dir(&root)?;
+        Ok(Self(root))
+    }
+
+    fn open(&self) -> Result<Connection> {
+        open(self.0.join("catalogue.sqlite").to_str().unwrap())
+    }
+
+    fn write(&self, path: &str, data: &[u8]) -> Result<()> {
+        let target = self.0.join(path);
+        std::fs::create_dir_all(target.parent().unwrap())?;
+        Ok(std::fs::write(target, data)?)
+    }
+}
+
+impl Drop for DeletionFixture {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn capture_request(room: &str, photo: &str, part: Option<&str>, tasks: Value) -> Value {
+    json!({"photo":{"photoId":photo,"roomId":room,"partId":part,"assetPath":format!("originals/{photo}.jpg"),
+                    "contentType":"public.jpeg"},"tasks":tasks})
+}
+
+fn save_capture(db: &mut Connection, request: &Value) -> Result<Vec<Value>> {
+    super::capture::save(db, &serde_json::from_value(request.clone())?, b"original")
+}
+
+fn save_edit(
+    db: &mut Connection,
+    revision: i64,
+    projects: &Value,
+    deleting: Value,
+) -> Result<Value> {
+    call(
+        db,
+        json!({"op":"saveCatalogue","expectedRevision":revision,"imagePackReady":true,
+                    "projects":projects,"deleting":deleting}),
+    )
+}
+
+fn complete_next(db: &mut Connection, task: &str, result: &Value) -> Result<Value> {
+    let claim = call(db, json!({"op":"claim","task":task}))?;
+    assert!(!claim.is_null());
+    call(
+        db,
+        json!({"op":"complete","id":claim["id"],"attempt":claim["attempt"],"result":result}),
+    )
+}
+
+#[test]
+fn photo_removal_is_transactional_and_preserves_surviving_evidence() -> Result<()> {
+    let fixture = DeletionFixture::new()?;
+    let mut db = fixture.open()?;
+    let before =
+        json!([{"id":"P","rooms":[{"id":"room","parts":["copy","survivor"]},{"id":"elsewhere"}]}]);
+    let after = json!([{"id":"P","rooms":[{"id":"room","parts":["survivor"]},{"id":"elsewhere"}]}]);
+    save_edit(&mut db, 0, &before, Value::Null)?;
+    let tasks = json!([{"task":"vision","revision":"1"}]);
+    let mut photo = capture_request("room", "first", None, tasks.clone());
+    let frame = json!({"epochID":"epoch","geometryPath":"spatial/room/epoch/room.json",
+                       "depthPath":"spatial/room/epoch/first.depth.json"});
+    photo["photo"]["metadata"] = json!({"schema":"field-photo/1","json":json!({"spatial":{
+        "schema":"arkit-keyframe/1","json":frame.to_string()}}).to_string()});
+    save_capture(&mut db, &photo)?;
+    save_capture(
+        &mut db,
+        &capture_request("room", "second", None, tasks.clone()),
+    )?;
+    save_capture(
+        &mut db,
+        &capture_request("elsewhere", "foreign", None, tasks),
+    )?;
+    complete_next(&mut db, "vision", &json!({"schema":"old","json":"[]"}))?;
+    for name in [
+        "room.json",
+        "first.room.json",
+        "first.depth.json",
+        "second.depth.json",
+    ] {
+        fixture.write(&format!("spatial/room/epoch/{name}"), name.as_bytes())?;
+    }
+    let delete = json!({"rooms":[{"roomId":"room","photoIds":["first","foreign"]}]});
+    assert!(save_edit(&mut db, 0, &after, delete.clone()).is_err());
+    // Simulate the final catalogue write failing after evidence and unlink intents were prepared.
+    db.execute_batch("CREATE TRIGGER broken BEFORE UPDATE ON catalogue BEGIN SELECT RAISE(FAIL,'disk failure'); END;")?;
+    assert!(save_edit(&mut db, 1, &after, delete.clone()).is_err());
+    assert_eq!(
+        call(&mut db, json!({"op":"loadCatalogue"}))?["projects"],
+        before
+    );
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM pending_removals", [], |r| r
+            .get::<_, usize>(0))?,
+        0
+    );
+    assert_eq!(
+        std::fs::read(fixture.0.join("originals/first.jpg"))?,
+        b"original"
+    );
+    assert_eq!(
+        call(&mut db, json!({"op":"observations","roomId":"room"}))?
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    db.execute_batch("DROP TRIGGER broken")?;
+    assert_eq!(save_edit(&mut db, 1, &after, delete)?, 2);
+    drop(db);
+    let mut db = fixture.open()?;
+    assert_eq!(
+        call(&mut db, json!({"op":"loadCatalogue"}))?["projects"],
+        after
+    );
+    for file in [
+        "originals/first.jpg",
+        "spatial/room/epoch/first.room.json",
+        "spatial/room/epoch/first.depth.json",
+    ] {
+        assert!(!fixture.0.join(file).exists(), "{file}");
+    }
+    for file in [
+        "originals/second.jpg",
+        "originals/foreign.jpg",
+        "spatial/room/epoch/room.json",
+        "spatial/room/epoch/second.depth.json",
+    ] {
+        assert!(fixture.0.join(file).is_file(), "{file}");
+    }
+    let jobs = call(&mut db, json!({"op":"jobs","roomId":"room"}))?;
+    assert_eq!(jobs.as_array().unwrap().len(), 1);
+    assert_eq!(jobs[0]["photo"]["photoId"], "second");
+    assert_eq!(
+        call(&mut db, json!({"op":"observations","roomId":"room"}))?,
+        json!([])
+    );
+    Ok(())
+}
+
+#[test]
+fn part_removal_filters_exactly_the_selected_sources_and_detection_jobs() -> Result<()> {
+    let fixture = DeletionFixture::new()?;
+    let mut db = fixture.open()?;
+    let projects = json!([{"id":"p","rooms":[{"id":"r"},{"id":"s"}]}]);
+    save_edit(&mut db, 0, &projects, Value::Null)?;
+    let crop = |source: &str| {
+        json!({"task":"segment.visible-surface","revision":"1","input":{
+        "schema":"surface-crop/1","json":json!({"sourceID":source,"crop":{"x":14}}).to_string()}})
+    };
+    let wall = capture_request(
+        "r",
+        "wall",
+        None,
+        json!([
+            {"task":"detect.building-parts","revision":"1"},
+            {"task":"detect.building-parts","revision":"2"},crop("F-001"),crop("F-002")
+        ]),
+    );
+    let jobs = save_capture(&mut db, &wall)?;
+    let keep_box = json!({"index":27,"name":"door","unrecognizedField":["keep",42]});
+    let boxes = json!({"schema":"building-part-boxes/1","json":json!([
+        {"index":8,"name":"window"},keep_box
+    ]).to_string()});
+    let mut precise = boxes.clone();
+    let sibling_json = r#"{"index":27, "precise":0.12345678901234567890123456789, "name":"door", "unrecognizedField":["keep",42]}"#;
+    precise["json"] = json!(format!(r#"[{{"index":8,"name":"window"}},{sibling_json}]"#));
+    let first = complete_next(&mut db, "detect.building-parts", &precise)?;
+    let second = complete_next(&mut db, "detect.building-parts", &boxes)?;
+    complete_next(
+        &mut db,
+        "segment.visible-surface",
+        &json!({"sourceID":"F-001"}),
+    )?;
+    let other_surface = complete_next(
+        &mut db,
+        "segment.visible-surface",
+        &json!({"sourceID":"F-002"}),
+    )?;
+    let ocr = json!([{"task":"ocr","revision":"1"}]);
+    save_capture(
+        &mut db,
+        &capture_request("r", "detail", Some("alias"), ocr.clone()),
+    )?;
+    save_capture(
+        &mut db,
+        &capture_request("r", "sibling", Some("F-002"), ocr.clone()),
+    )?;
+    save_capture(&mut db, &capture_request("s", "other", Some("F-001"), ocr))?;
+    complete_next(&mut db, "ocr", &json!({"lines":["gone"]}))?;
+    let foreign_jobs = call(&mut db, json!({"op":"jobs","roomId":"s"}))?;
+    let scope = json!({"rooms":[{"roomId":"r","sourceIds":["F-001","alias"], "detections":[
+        {"photoId":"wall","jobId":first["job"]["id"],"index":8},
+        {"photoId":"unrelated","jobId":second["job"]["id"],"index":27}]}]});
+    save_edit(&mut db, 1, &projects, scope)?;
+    drop(db);
+    let mut db = fixture.open()?;
+    let kept = call(&mut db, json!({"op":"observations","roomId":"r"}))?;
+    assert_eq!(kept.as_array().unwrap().len(), 3);
+    assert_eq!(kept[0]["result"]["json"], format!("[{sibling_json}]"));
+    assert_eq!(kept[1], second);
+    assert_eq!(kept[2], other_surface);
+    let duplicate = call(
+        &mut db,
+        json!({"op":"complete","id":jobs[0]["id"],"attempt":1,"result":boxes}),
+    )?;
+    assert_eq!(duplicate, kept[0]);
+    let remaining = call(&mut db, json!({"op":"jobs","roomId":"r"}))?;
+    assert_eq!(remaining.as_array().unwrap().len(), 4);
+    assert_eq!(remaining[3]["photo"]["photoId"], "sibling");
+    assert!(!fixture.0.join("originals/detail.jpg").exists());
+    for name in ["wall", "sibling", "other"] {
+        assert_eq!(
+            std::fs::read(fixture.0.join(format!("originals/{name}.jpg")))?,
+            b"original"
+        );
+    }
+    assert_eq!(
+        call(&mut db, json!({"op":"jobs","roomId":"s"}))?,
+        foreign_jobs
+    );
+    Ok(())
+}
+
+#[test]
+fn deleting_project_rooms_removes_pending_captures_and_late_claims_cannot_repopulate_them(
+) -> Result<()> {
+    let fixture = DeletionFixture::new()?;
+    let mut db = fixture.open()?;
+    let survivor = json!({"id":"keep","rooms":[{"id":"elsewhere"}]});
+    let projects = json!([{"id":"gone","rooms":[{"id":"a"},{"id":"b"}]}, survivor]);
+    save_edit(&mut db, 0, &projects, Value::Null)?;
+    let task = json!([{"task":"work","revision":"1"}]);
+    let original = capture_request("a", "live", None, task.clone());
+    save_capture(&mut db, &original)?;
+    let running = call(&mut db, json!({"op":"claim","task":"work"}))?;
+    assert_eq!(running["state"], "running");
+    for (room, photo) in [("b", "staged"), ("elsewhere", "unrelated")] {
+        let capture = serde_json::from_value(capture_request(room, photo, None, task.clone()))?;
+        super::capture::stage(&mut db, &capture, b"staged")?;
+        super::capture::publish(&db, &capture, b"staged")?;
+        fixture.write(&format!("spatial/{room}/epoch/room.json"), b"geometry")?;
+    }
+    fixture.write("originals/.staged.partial", b"interrupted")?;
+    fixture.write("spatial/a/e/unknown-frame.depth.json", b"orphaned keyframe")?;
+    fixture.write("fixture.jpg", b"bundled")?;
+    assert_eq!(
+        save_edit(&mut db, 1, &json!([survivor]), json!({"roomIds":["a","b"]}))?,
+        2
+    );
+    drop(db);
+    let mut db = fixture.open()?;
+    assert_eq!(
+        call(&mut db, json!({"op":"loadCatalogue"}))?["projects"],
+        json!([survivor])
+    );
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM incoming", [], |r| r
+            .get::<_, usize>(0))?,
+        0
+    );
+    assert_eq!(
+        db.query_row(
+            "SELECT count(*) FROM photos WHERE room IN ('a','b')",
+            [],
+            |r| r.get::<_, usize>(0)
+        )?,
+        0
+    );
+    for name in ["live.jpg", "staged.jpg", ".staged.partial"] {
+        assert!(!fixture.0.join("originals").join(name).exists());
+    }
+    for room in ["a", "b"] {
+        assert!(!fixture.0.join("spatial").join(room).exists());
+    }
+    assert_eq!(
+        std::fs::read(fixture.0.join("spatial/elsewhere/epoch/room.json"))?,
+        b"geometry"
+    );
+    assert_eq!(std::fs::read(fixture.0.join("fixture.jpg"))?, b"bundled");
+    assert_eq!(
+        std::fs::read(fixture.0.join("originals/unrelated.jpg"))?,
+        b"staged"
+    );
+    // A user can reuse a display name, original ID or even the same room ID without reviving an old claim.
+    save_edit(&mut db, 2, &projects, Value::Null)?;
+    save_capture(&mut db, &original)?;
+    let other = complete_next(&mut db, "work", &json!("elsewhere"))?;
+    assert_eq!(other["job"]["photo"]["photoId"], "unrelated");
+    let new = call(&mut db, json!({"op":"claim","task":"work"}))?;
+    assert_eq!(new["photo"]["photoId"], "live");
+    assert!(new["id"].as_i64() > running["id"].as_i64());
+    assert_eq!(new["attempt"], running["attempt"]);
+    assert!(call(
+        &mut db,
+        json!({"op":"complete","id":running["id"],"attempt":1,"result":"old"})
+    )
+    .is_err());
+    assert!(call(
+        &mut db,
+        json!({"op":"fail","id":running["id"],"attempt":1,"error":"old"})
+    )
+    .is_err());
+    assert_eq!(
+        call(&mut db, json!({"op":"jobs","roomId":"a"}))?[0]["state"],
+        "running"
+    );
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
+            r.get::<_, usize>(0)
+        })?,
+        0
+    );
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn deferred_unlink_never_crosses_a_symlink_and_replays_on_open() -> Result<()> {
+    use std::{fs, os::unix::fs::symlink};
+    let fixture = DeletionFixture::new()?;
+    let outside = DeletionFixture::new()?;
+    let mut db = fixture.open()?;
+    let projects = json!([{"id":"p","rooms":[{"id":"r"}]}]);
+    save_edit(&mut db, 0, &projects, Value::Null)?;
+    let photo = capture_request("r", "one", None, json!([{"task":"ocr","revision":"1"}]));
+    save_capture(&mut db, &photo)?;
+    outside.write("one.jpg", b"external original")?;
+    let originals = fixture.0.join("originals");
+    let parked = fixture.0.join("parked");
+    fs::rename(&originals, &parked)?;
+    symlink(&outside.0, &originals)?;
+    let delete = json!({"rooms":[{"roomId":"r","photoIds":["one"]}]});
+    assert_eq!(save_edit(&mut db, 1, &projects, delete)?, 2);
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM pending_removals", [], |r| r
+            .get::<_, usize>(0))?,
+        1
+    );
+    assert!(save_capture(&mut db, &photo).is_err());
+    assert_eq!(fs::read(outside.0.join("one.jpg"))?, b"external original");
+    drop(db);
+    fs::remove_file(&originals)?;
+    fs::rename(parked, &originals)?;
+    let mut db = fixture.open()?;
+    assert!(!originals.join("one.jpg").exists());
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM pending_removals", [], |r| r
+            .get::<_, usize>(0))?,
+        0
+    );
+    save_capture(&mut db, &photo)?;
+    drop(db);
+    let _db = fixture.open()?;
+    assert_eq!(fs::read(originals.join("one.jpg"))?, b"original");
+    assert_eq!(fs::read(outside.0.join("one.jpg"))?, b"external original");
+    Ok(())
+}
+
+#[test]
+fn staged_and_published_surface_only_photos_follow_remaining_owners_on_reopen() -> Result<()> {
+    let fixture = DeletionFixture::new()?;
+    let mut db = fixture.open()?;
+    let projects =
+        json!([{"id":"p","rooms":[{"id":"r","parts":[{"photo":"originals/shared.jpg"}]}]}]);
+    save_edit(&mut db, 0, &projects, Value::Null)?;
+    let crop = |source: &str| {
+        json!({"task":"segment.visible-surface","revision":"1","input":{
+        "schema":"surface-crop/1","json":json!({"sourceID":source}).to_string()}})
+    };
+    for photo in ["shared", "staged-only", "two-crops"] {
+        let tasks = if photo == "two-crops" {
+            json!([crop("F-001"), crop("F-002")])
+        } else {
+            json!([crop("F-001")])
+        };
+        let request = serde_json::from_value(capture_request("r", photo, None, tasks))?;
+        super::capture::stage(&mut db, &request, b"staged")?;
+        super::capture::publish(&db, &request, b"staged")?;
+    }
+    save_capture(
+        &mut db,
+        &capture_request("r", "surface-only", None, json!([crop("F-001")])),
+    )?;
+    save_edit(
+        &mut db,
+        1,
+        &projects,
+        json!({"rooms":[{"roomId":"r","sourceIds":["F-001"]}]}),
+    )?;
+    drop(db);
+    let mut db = fixture.open()?;
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM incoming", [], |r| r
+            .get::<_, usize>(0))?,
+        0
+    );
+    let retained = db
+        .prepare("SELECT id FROM photos ORDER BY id")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<Vec<String>>>()?;
+    assert_eq!(retained, ["shared", "two-crops"]);
+    assert!(!fixture.0.join("originals/staged-only.jpg").exists());
+    assert!(!fixture.0.join("originals/surface-only.jpg").exists());
+    assert_eq!(
+        std::fs::read(fixture.0.join("originals/shared.jpg"))?,
+        b"staged"
+    );
+    assert_eq!(
+        std::fs::read(fixture.0.join("originals/two-crops.jpg"))?,
+        b"staged"
+    );
+    let jobs = call(&mut db, json!({"op":"jobs","roomId":"r"}))?;
+    assert_eq!(jobs.as_array().unwrap().len(), 1);
+    assert_eq!(jobs[0]["photo"]["photoId"], "two-crops");
+    assert_eq!(
+        serde_json::from_str::<Value>(jobs[0]["input"]["json"].as_str().unwrap())?["sourceID"],
+        "F-002"
+    );
+    Ok(())
+}
+
+#[test]
+fn guarded_capture_rejects_an_outdated_destination_before_publishing_bytes() -> Result<()> {
+    use std::{
+        ffi::{CStr, CString},
+        ptr,
+    };
+    let fixture = DeletionFixture::new()?;
+    {
+        let mut db = fixture.open()?;
+        save_edit(
+            &mut db,
+            0,
+            &json!([{"id":"p","rooms":[{"id":"r"}]}]),
+            Value::Null,
+        )?;
+        save_edit(&mut db, 1, &json!([]), json!({"roomIds":["r"]}))?;
+    }
+    let path = CString::new(fixture.0.join("catalogue.sqlite").to_str().unwrap())?;
+    let mut request = capture_request("r", "late", None, json!([{"task":"vision","revision":"1"}]));
+    request["expectedRevision"] = json!(1);
+    let request = CString::new(request.to_string())?;
+    // Exercise the same JSON contract and mutex as the native bridge.
+    unsafe {
+        let mut err = ptr::null_mut();
+        let motor = super::unbuilt_open(path.as_ptr(), &mut err);
+        assert!(!motor.is_null());
+        let reply = super::unbuilt_capture(motor, request.as_ptr(), b"photo".as_ptr(), 5, &mut err);
+        assert!(reply.is_null());
+        assert!(!err.is_null());
+        assert!(CStr::from_ptr(err).to_str()?.contains("Catalogue changed"));
+        super::unbuilt_free(err);
+        super::unbuilt_close(motor);
+    }
+    let db = fixture.open()?;
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM incoming", [], |r| r
+            .get::<_, usize>(0))?,
+        0
+    );
+    assert!(!fixture.0.join("originals/late.jpg").exists());
+    Ok(())
+}
