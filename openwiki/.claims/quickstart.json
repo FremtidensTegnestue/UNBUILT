@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:493668022cce8a1fd3b8354054dbadd209623fb62b23df9c2fba4684398f63b3",
+  "pageVersion": "sha256:4cbd06d57cd71848372a203672d0c3f6001e445af6c7306ab8cba94d39ec8675",
   "claims": [
     {
       "id": "claim_1bafb50769c74c3faf98ce54ce1646b2",
@@ -73,10 +73,20 @@
           "version": "repo-lines-v1:sha256:a3cf329bad86966a827456cbcc7e8350a2f94725490e7fdcfb88a4d497833913:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU0MmRjYmYyZjgwZjhmYWZmZjcxYzBmNGM0NjcxMjM5YWJlNWFmYzY3YWFiNmMxNzU3ZjI1ZThmNzRiN2Q3OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjAzYmY3ZmY5NGFhOGYzNTg4MGIwMWQ1YjU5ODI3ZWY5YWM3OTYyMzc0NGMzZmQzNGM3M2U4YjhjMjA5Mzg1YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTc5OTE5NzEwYjM2NjJjMWJhOTQwZDA2Mjg2NmYxNjAwNmY5ODY3YTVkM2YwZmZhMzM5ZjYxMmJmOTgzOTdiNSJ9"
         }
       ]
+    },
+    {
+      "id": "claim_49babb77c72b4a918f7bb0c30c6de3b1",
+      "statement": "Feltbesøget i musiklokalet er illustreret sammen med supplerende opgaver i et galleri med 15 skærme.",
+      "evidence": [
+        {
+          "resource": "repo://mockups/index.html#L16-L115",
+          "version": "repo-lines-v1:sha256:60088383bee5a974cfa1e857884f815349f8d25658d07c82cb7a98979ee8c53b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2NGVlZDE0Mjk0OTQwZGY0N2JhMWJmODViNzczMTRiNmFjZjJjMjBmZTMyYjcxMDJjMDZkM2I3MzM4OTNlY2E3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhNzVmOThkZDA2MTQ0MGE2M2ZhMGE3NjFkNmYzYjNkNjdkOTFiMTk1OTgwZTMzOTUzZGU5YzRmYjkyNmI1NGE3IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI2YjEwMmRhNzI3NzJhZWU5ZGU1ZWNhNTQyMTkzNGFlZmUyNzNhZDc2MGVmYTkxOTE0NmViYzcxYjYyYTRhM2JiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyOWU0NjlhNDg2NWQ3MjVmMzFmN2NkNjUxODVhOWYxYzQzMDY5YThhYzEyZGJlZmY3MTlkYTJlZTZkM2I4MTBkIn0"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T10:00:16.174Z"
+    "at": "2026-12-01T11:19:03.255Z"
   }
 }

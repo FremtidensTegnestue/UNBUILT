@@ -12,12 +12,14 @@ sources:
     resource: repo://kilder/primaerkilder.md
   - id: openwiki-source-21c275f24cef3be88c8805ae
     resource: repo://kilder/produktretning-december-2026.md
+  - id: openwiki-source-b649006d7b60d27cf9cb42f2
+    resource: repo://mockups/index.html
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-generated: { by: "codex", at: "2026-12-01T10:00:16.174Z" }
+generated: { by: "codex", at: "2026-12-01T11:19:03.255Z" }
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T10:00:16.174Z
+    at: 2026-12-01T11:19:03.255Z
 ---
 
 <a id="start-her"></a>
@@ -36,6 +38,7 @@ Wikiens emne er konceptet, som kaldes **ReMaterial** i de to originalnoter. Loka
 | --- | --- |
 | vælge hvilken hjælp på iPhone der først skal afprøves i marken | [Produktretning for december 2026](koncept/produktretning-december-2026.md) |
 | forstå, hvem en registrering skal hjælpe, og hvor den faglige vurdering begynder | [Formål og målgruppe](koncept/formaal.md) |
+| se feltbesøget i musiklokalet og åbne hver af de 15 skærme | [Skærmmockups](feltarbejde/skaermmockups.md) |
 | følge en dør fra første rumscanning til brugerens kontrol | [Registrering i bygningen](feltarbejde/registrering.md) |
 | finde felter i et materialepas eller indholdet af en projekt-ZIP | [Materialepas og eksport](feltarbejde/materialepas-og-eksport.md) |
 | se, hvad der tænkes at køre på telefonen og hvornår | [Lokal arkitektur](teknik/lokal-arkitektur.md) |

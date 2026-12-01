@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:e906dad3d97f2842985396c1be296b841fb3427f3413fb4ef3ac699be6073cd3",
+  "claims": [
+    {
+      "id": "claim_f100d94a4c404803a6ac15de1900be49",
+      "statement": "Feltbesøgets fem skærme følger projektvalg, rumscanning og gennemgang til kontrol af den enkelte bygningsdel. Rumgennemgangen skelner R-014 ved døren fra R-015 under vinduet.",
+      "evidence": [
+        {
+          "resource": "repo://mockups/index.html#L16-L50",
+          "version": "repo-lines-v1:sha256:854c408f8df858fedc03bbfc38460106f6bf7cf750c1ba674d74ca107517cf0a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZWVkMTQyOTQ5NDBkZjQ3YmExYmY4NWI3NzMxNGI2YWNmMmMyMGZlMzJiNzEwMmMwNmQzYjczMzg5M2VjYTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3NWY5OGRkMDYxNDQwYTYzZmEwYTc2MWQ2ZjNiM2Q2N2Q5MWIxOTU5ODBlMzM5NTNkZTljNGZiOTI2YjU0YTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiMTAyZGE3Mjc3MmFlZTlkZTVlY2E1NDIxOTM0YWVmZTI3M2FkNzYwZWZhOTE5MTQ2ZWJjNzFiNjJhNGEzYmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIzNDM4NTA3MzBlNTg3OWE5NmEyNTI3MTgyY2Q3ZjAzY2NiODc1MDE5NjI4MWE4YjVjMmNiNWVkNWNkODFjYzkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ef33ff5c59554e15a82659a7543837e4",
+      "statement": "Ti supplerende skærme viser blandt andet projektsøgning, fotos, dubletkontrol, deling af musiklokalets ZIP og offlineklargøring.",
+      "evidence": [
+        {
+          "resource": "repo://mockups/index.html#L53-L115",
+          "version": "repo-lines-v1:sha256:2b3a4ee259de296097ff87a35bd0cb439b016c905c1fbfb8088612b19afcadb7:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NmU1YWNiZTY1YjRmN2ZhZTc1OTkzMzFhOTU2MDNjZmM2OWVkNTg0OWM0ZTRjMjU0ODE0OWZmZmRkMDY4N2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3NWY5OGRkMDYxNDQwYTYzZmEwYTc2MWQ2ZjNiM2Q2N2Q5MWIxOTU5ODBlMzM5NTNkZTljNGZiOTI2YjU0YTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ4ZTJlMzIwNjdmOWRlZDM4ZDI5Y2MyYjJmNjFiNDE5ODRmMDcxNjg3ODUzZDgzN2ZmMTk5ODUzZGUzYzM3MDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5ZTQ2OWE0ODY1ZDcyNWYzMWY3Y2Q2NTE4NWE5ZjFjNDMwNjlhOGFjMTJkYmVmZjcxOWRhMmVlNmQzYjgxMGQifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T11:19:03.255Z"
+  }
+}

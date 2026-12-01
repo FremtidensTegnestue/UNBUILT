@@ -15,19 +15,26 @@
       "completedBy": "codex",
       "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
     },
+    "/openwiki/feltarbejde/skaermmockups.md": {
+      "pageVersion": "sha256:e906dad3d97f2842985396c1be296b841fb3427f3413fb4ef3ac699be6073cd3",
+      "completedBy": "codex",
+      "completedRunId": "33b4b935-e621-4225-822b-d232757413a6",
+      "gitHead": "c86728d26511deec018590147fbd5271372e27ac",
+      "sourceFingerprint": "sha256:99f26140e48dd837adfbc6e46faf19d29d26b7ae932d71d555159fc900b7b489"
+    },
     "/openwiki/koncept/formaal.md": {
+      "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
+      "sourceFingerprint": "sha256:756928bff642b26b5019f6a336e80c3cd6a17a263a922233b4c4b024d5c79e38",
       "pageVersion": "sha256:770880f5b9dd31547985e6644c977ce65eb8faced821d55ab733fefb9968c463",
       "completedBy": "codex",
-      "completedRunId": "1f76180e-c768-408c-813f-a3fc905642e3",
-      "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
-      "sourceFingerprint": "sha256:756928bff642b26b5019f6a336e80c3cd6a17a263a922233b4c4b024d5c79e38"
+      "completedRunId": "1f76180e-c768-408c-813f-a3fc905642e3"
     },
     "/openwiki/koncept/produktretning-december-2026.md": {
+      "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
+      "sourceFingerprint": "sha256:756928bff642b26b5019f6a336e80c3cd6a17a263a922233b4c4b024d5c79e38",
       "pageVersion": "sha256:2c6733e8645c1dc501686569302e7fc91355b6d277bb6af898d052ad0e5d79fd",
       "completedBy": "codex",
-      "completedRunId": "1f76180e-c768-408c-813f-a3fc905642e3",
-      "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
-      "sourceFingerprint": "sha256:756928bff642b26b5019f6a336e80c3cd6a17a263a922233b4c4b024d5c79e38"
+      "completedRunId": "1f76180e-c768-408c-813f-a3fc905642e3"
     },
     "/openwiki/landskab/eksisterende-loesninger.md": {
       "gitHead": "5e7f9302a9d05f2120539e647d2959219ba07532",
@@ -44,18 +51,18 @@
       "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
     },
     "/openwiki/quickstart.md": {
-      "pageVersion": "sha256:493668022cce8a1fd3b8354054dbadd209623fb62b23df9c2fba4684398f63b3",
+      "pageVersion": "sha256:4cbd06d57cd71848372a203672d0c3f6001e445af6c7306ab8cba94d39ec8675",
       "completedBy": "codex",
-      "completedRunId": "1f76180e-c768-408c-813f-a3fc905642e3",
-      "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
-      "sourceFingerprint": "sha256:756928bff642b26b5019f6a336e80c3cd6a17a263a922233b4c4b024d5c79e38"
+      "completedRunId": "33b4b935-e621-4225-822b-d232757413a6",
+      "gitHead": "c86728d26511deec018590147fbd5271372e27ac",
+      "sourceFingerprint": "sha256:99f26140e48dd837adfbc6e46faf19d29d26b7ae932d71d555159fc900b7b489"
     },
     "/openwiki/teknik/arkitekturdiagram.md": {
+      "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
+      "sourceFingerprint": "sha256:756928bff642b26b5019f6a336e80c3cd6a17a263a922233b4c4b024d5c79e38",
       "pageVersion": "sha256:3f91add8fca9fd4d31e44e4154cf304edd27732f6525b7a37ce0f89d588901b1",
       "completedBy": "codex",
-      "completedRunId": "1f76180e-c768-408c-813f-a3fc905642e3",
-      "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
-      "sourceFingerprint": "sha256:756928bff642b26b5019f6a336e80c3cd6a17a263a922233b4c4b024d5c79e38"
+      "completedRunId": "1f76180e-c768-408c-813f-a3fc905642e3"
     },
     "/openwiki/teknik/lokal-arkitektur.md": {
       "gitHead": "81317e6abb65f69a3acfc56e7115da2d00ed4f53",
