@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # Filer
 
-- [UNBUILT by Fremtidens Tegnestue](quickstart.md) - Start her for at finde UNBUILTs produktidé, arbejdsgang, tekniske muligheder, kilder og åbne feltafprøvninger.
+- [UNBUILT by Fremtidens Tegnestue](quickstart.md) - Start her for at finde iPhone-motorens tilstandsdiagram, feltarbejdets kilder og UNBUILTs oprindelige produktidé og feltforsøg.
 
 # Mapper
 

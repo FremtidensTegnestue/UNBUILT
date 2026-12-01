@@ -23,18 +23,18 @@
       "completedRunId": "33b4b935-e621-4225-822b-d232757413a6"
     },
     "/openwiki/koncept/formaal.md": {
-      "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
-      "sourceFingerprint": "sha256:756928bff642b26b5019f6a336e80c3cd6a17a263a922233b4c4b024d5c79e38",
-      "pageVersion": "sha256:770880f5b9dd31547985e6644c977ce65eb8faced821d55ab733fefb9968c463",
+      "pageVersion": "sha256:442f2b31ab6854ca82438ed83b813fc61237192577f20c05447c9f8ef31cf672",
       "completedBy": "codex",
-      "completedRunId": "1f76180e-c768-408c-813f-a3fc905642e3"
+      "completedRunId": "9750d275-47b0-4acc-ab50-7d7f714d1f68",
+      "gitHead": "b1b0aa899f194d87076a25cb3e0e8e631fc1fc38",
+      "sourceFingerprint": "sha256:69465b28f08640fab33b83cff987041d10574d2d8ee92814ee35512ba1439f98"
     },
     "/openwiki/koncept/produktretning-december-2026.md": {
-      "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
-      "sourceFingerprint": "sha256:756928bff642b26b5019f6a336e80c3cd6a17a263a922233b4c4b024d5c79e38",
-      "pageVersion": "sha256:2c6733e8645c1dc501686569302e7fc91355b6d277bb6af898d052ad0e5d79fd",
+      "pageVersion": "sha256:23aaeb26f81b88ea2c20997c23d8b215d620bb631c8cdb699f080cc097d8718f",
       "completedBy": "codex",
-      "completedRunId": "1f76180e-c768-408c-813f-a3fc905642e3"
+      "completedRunId": "9750d275-47b0-4acc-ab50-7d7f714d1f68",
+      "gitHead": "b1b0aa899f194d87076a25cb3e0e8e631fc1fc38",
+      "sourceFingerprint": "sha256:69465b28f08640fab33b83cff987041d10574d2d8ee92814ee35512ba1439f98"
     },
     "/openwiki/landskab/eksisterende-loesninger.md": {
       "gitHead": "5e7f9302a9d05f2120539e647d2959219ba07532",
@@ -51,25 +51,25 @@
       "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
     },
     "/openwiki/quickstart.md": {
-      "gitHead": "c86728d26511deec018590147fbd5271372e27ac",
-      "sourceFingerprint": "sha256:99f26140e48dd837adfbc6e46faf19d29d26b7ae932d71d555159fc900b7b489",
-      "pageVersion": "sha256:4cbd06d57cd71848372a203672d0c3f6001e445af6c7306ab8cba94d39ec8675",
+      "pageVersion": "sha256:b55d7c7a232d9fcec737d9ae15b1648b6ad740e4c0351e74c32fcea120966ca3",
       "completedBy": "codex",
-      "completedRunId": "33b4b935-e621-4225-822b-d232757413a6"
+      "completedRunId": "9750d275-47b0-4acc-ab50-7d7f714d1f68",
+      "gitHead": "b1b0aa899f194d87076a25cb3e0e8e631fc1fc38",
+      "sourceFingerprint": "sha256:69465b28f08640fab33b83cff987041d10574d2d8ee92814ee35512ba1439f98"
     },
     "/openwiki/teknik/arkitekturdiagram.md": {
-      "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
-      "sourceFingerprint": "sha256:756928bff642b26b5019f6a336e80c3cd6a17a263a922233b4c4b024d5c79e38",
-      "pageVersion": "sha256:3f91add8fca9fd4d31e44e4154cf304edd27732f6525b7a37ce0f89d588901b1",
+      "pageVersion": "sha256:70905249514695cc42f262f597841b8d994e12eadb3a514cebe2a2240a3c7806",
       "completedBy": "codex",
-      "completedRunId": "1f76180e-c768-408c-813f-a3fc905642e3"
+      "completedRunId": "9750d275-47b0-4acc-ab50-7d7f714d1f68",
+      "gitHead": "b1b0aa899f194d87076a25cb3e0e8e631fc1fc38",
+      "sourceFingerprint": "sha256:69465b28f08640fab33b83cff987041d10574d2d8ee92814ee35512ba1439f98"
     },
     "/openwiki/teknik/lokal-arkitektur.md": {
+      "gitHead": "7d1c5403a7657cdb2c27ee4da7e015f2d5ed93a7",
+      "sourceFingerprint": "sha256:8abc961bd77cd8eabf9b7d0bf85699c62958d76f00555a573c9b2258cd1c856a",
       "pageVersion": "sha256:0978bcc74343467205cd47a5b9261c83e710533def85c5a2edf61222181202a3",
       "completedBy": "codex",
-      "completedRunId": "75dcd29c-d37e-479b-9e03-732c8b38749d",
-      "gitHead": "7d1c5403a7657cdb2c27ee4da7e015f2d5ed93a7",
-      "sourceFingerprint": "sha256:8abc961bd77cd8eabf9b7d0bf85699c62958d76f00555a573c9b2258cd1c856a"
+      "completedRunId": "75dcd29c-d37e-479b-9e03-732c8b38749d"
     },
     "/openwiki/teknik/modelkoersel-paa-iphone.md": {
       "gitHead": "24d6ad51294a9d68619b7d74ae62d59aedf343a2",

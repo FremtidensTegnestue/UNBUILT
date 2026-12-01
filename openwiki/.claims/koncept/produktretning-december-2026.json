@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2c6733e8645c1dc501686569302e7fc91355b6d277bb6af898d052ad0e5d79fd",
+  "pageVersion": "sha256:23aaeb26f81b88ea2c20997c23d8b215d620bb631c8cdb699f080cc097d8718f",
   "claims": [
     {
       "id": "claim_e54b8a1d2a8a423199c1f05d3a1d2e7a",
@@ -64,17 +64,25 @@
     },
     {
       "id": "claim_7f0df49a56fa49e4b5093b01c51fef12",
-      "statement": "Den planlagte Om-side og eksportens læsbare rumoversigt skal kreditere UNBUILT by Fremtidens Tegnestue, og oversigten skal angive registranten særskilt.",
+      "statement": "Om-siden og eksportens oversigt krediterer UNBUILT by Fremtidens Tegnestue. Oversigten viser registrantens navn eller »Ikke angivet«.",
       "evidence": [
         {
-          "resource": "repo://README.md#L7-L7",
-          "version": "repo-lines-v1:sha256:e0c7b7985e0633f82abd570c2f7ae64f6999509e3f448d44081f123409e578fa:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTBjN2I3OTg1ZTA2MzNmODJhYmQ1NzBjMmY3YWU2NGY2OTk5NTA5ZTNmNDQ4ZDQ0MDgxZjEyMzQwOWU1NzhmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTBjN2I3OTg1ZTA2MzNmODJhYmQ1NzBjMmY3YWU2NGY2OTk5NTA5ZTNmNDQ4ZDQ0MDgxZjEyMzQwOWU1NzhmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTc5OTE5NzEwYjM2NjJjMWJhOTQwZDA2Mjg2NmYxNjAwNmY5ODY3YTVkM2YwZmZhMzM5ZjYxMmJmOTgzOTdiNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2FmYzIwMzAxZjM2ZWMwZTQ0MTg5ZTEwNTRlNzYwMDNmZmVjODhkNWJjZmRlNDkyNzI0N2M1YzViMmMzYTNiZSJ9"
+          "resource": "repo://ios/UNBUILT/ExportPackage.swift#L119-L122",
+          "version": "repo-lines-v1:sha256:c7939b22b3fcf4440467884e8bc6d598bb3de6e044d75c639b62a24c5fd8403b:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTNlM2QwOWRhOWU0ZjEwYzRmMTMzZDMwMDg0M2RkOWI4ZTJlMzdhYWM0MDU1YTU1Y2Y5MzkxZmQ5Y2ZmOGI3OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzY5N2YwYmFhNzhlZTFhNzEyM2Q0NmMwNzFjZmRhZTliY2Q4YmVjMDYzYjA1ZjczZTVhMTg0ZDU5YzdhZjNjOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGZmMjlhMDI2Mzk0ZjAyNzM4MDU4OTNmODQ5MjM3OTU0ODhiZjBhN2EyNWJjYWZjY2NkZTUyNDBiMWNjY2M5YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGY5OWFhMGIyZmE3NDIzNTk4YTgyN2IzNWE3NjExMzk1MDk3ZTk5ZjQzMTc0NzdjYmY0MjZhYWVmZDQ0ZTY2MCJ9"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/ExportPackage.swift#L299-L307",
+          "version": "repo-lines-v1:sha256:b0049755375ba1747c33911657ba597a3b9f072169c5c9dd214b48118babb5a6:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTgzNTBhMGIyNDNlZDQzNzlmOTcyZGNlNzI2MGExN2UxYjdkZWZlM2U0NWE2OTgwNDI0YTU4ODU1MDEzNGMzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWFiNjEyMDk5MTYzZmE5ZjNjZjdhNzdmODRmN2U2NWQ2M2QwOTk2NmM2ZTIxNDU4MjFlOGRhNjBmZDhmNjI2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTQwNzgzOWQ1N2M0NTM4MDk0ZTFjOGNhMzZkZTQ4NTk4MGE1MTIwN2E1MTBhYTcwMzU2NzY4MzNlMzZmNzI4YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTY0N2M5MWZjM2NkYzA5MDM4ZjQwOGNhYjIzNmIyZjVjZjUwMWQwOWU4ZGJjNmQ4YmUwMjI5NDNjNzQ1NmE5NSJ9"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/Projekter.swift#L130-L140",
+          "version": "repo-lines-v1:sha256:a4fd314b0c941e49fd5322671303a025ffd9ab0ce17dfcbc23763d306f58d8f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkMTZmOThkZmZjZDdiNGJlNmMzNTYzMDZlMjVkMTM1NWFmYjcyYjgxZmUyN2FjODY4OTRmM2NlM2ExNmRkZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkNmY0ZDNjMDA3NGY4NWI1NmViNjRkZTRlMjczMGM0YTJhNmRlYjA0YmI0YTRjY2YwZmYzZDU4OTIzOTkwYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5NDNjY2Y0NDM3ZDJkYTBlNDgzNzk4YTI0ODg4MWYyNmU2MjA4MzllYzQyNjQ4NzY2MDc0Y2RiMzNlYmIxY2EifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T10:00:16.174Z"
+    "at": "2026-12-01T13:51:51.963Z"
   }
 }

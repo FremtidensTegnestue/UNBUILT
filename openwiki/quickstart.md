@@ -1,9 +1,13 @@
 ---
 type: overview
 title: UNBUILT by Fremtidens Tegnestue
-description: Start her for at finde UNBUILTs produktidé, arbejdsgang, tekniske muligheder, kilder og åbne feltafprøvninger.
+description: Start her for at finde iPhone-motorens tilstandsdiagram, feltarbejdets kilder og UNBUILTs oprindelige produktidé og feltforsøg.
 tags: [overview, material-mapping, circular-construction]
 sources:
+  - id: openwiki-source-9461736e61f914d3571f1143
+    resource: repo://ios/UNBUILT/ExportPackage.swift
+  - id: openwiki-source-935d3d59c129a8adb10574cc
+    resource: repo://ios/UNBUILT/Rum.swift
   - id: openwiki-source-01c266091cf87667b8bdccd9
     resource: repo://kilder/koncept-og-arkitektur.md
   - id: openwiki-source-53d02112684669d76984e806
@@ -16,10 +20,10 @@ sources:
     resource: repo://mockups/index.html
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-generated: { by: "codex", at: "2026-12-01T11:19:03.255Z" }
+generated: { by: "codex", at: "2026-12-01T13:51:51.963Z" }
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T11:19:03.255Z
+    at: 2026-12-01T13:51:51.963Z
 ---
 
 <a id="start-her"></a>
@@ -28,9 +32,9 @@ verified:
 
 Fremtidens Tegnestue bygger UNBUILT. [Læs om tegnestuen](https://fremtidenstegnestue.dk/om).
 
-UNBUILT er et forslag til en gratis, åben iPhone-app, der skal hjælpe med at finde bygningsdele til muligt genbrug. Målet for december 2026 er, at registranten går én tur gennem rummet, retter de få tvivlsspørgsmål ved døren og afleverer en oversigt, som en kollega kan bruge til at finde hver del. To ens radiatorer på forskellige vægge skal kunne genfindes hver for sig. [Produktretning og feltprøve](koncept/produktretning-december-2026.md)
+Med iPhone-appen kan registranten gemme originalfotos i et rum, gennemgå forslag til dele og aflevere et lokalt ZIP-arkiv. Motorens tilstandsdiagram følger arbejdet fra det første foto til det delpas, en kollega kan åbne. [Se motorens tilstande](teknik/arkitekturdiagram.md#motorens-tilstande)
 
-Wikiens emne er konceptet, som kaldes **ReMaterial** i de to originalnoter. Lokalt feltarbejde uden konto og analyse på telefonen er produktmål. Noterne beskriver fiktive eksempelregistreringer og dokumentationsstudier. Der foreligger endnu ingen afprøvning af den samlede scanner på en iPhone 16 Pro. [Konceptskitse](../kilder/koncept-og-arkitektur.md#L243-L277) · [Afgrænsning](../kilder/koncept-og-arkitektur.md#L590-L620)
+I de to originalnoter kaldes konceptet **ReMaterial**. Målet var en gratis, åben app til lokalt feltarbejde uden konto. Decemberforslaget beskriver en tur gennem rummet, hvor to ens radiatorer på forskellige vægge skal kunne genfindes hver for sig. Originalnoterne bruger fiktive eksempelregistreringer og lader afprøvning på en fysisk iPhone 16 Pro stå åben. [Konceptskitse](../kilder/koncept-og-arkitektur.md#L243-L277) · [Afgrænsning](../kilder/koncept-og-arkitektur.md#L590-L620) · [Produktretning og feltprøve](koncept/produktretning-december-2026.md)
 
 ## Find dit spørgsmål
 
@@ -42,7 +46,7 @@ Wikiens emne er konceptet, som kaldes **ReMaterial** i de to originalnoter. Loka
 | følge en dør fra første rumscanning til brugerens kontrol | [Registrering i bygningen](feltarbejde/registrering.md) |
 | finde felter i et materialepas eller indholdet af en projekt-ZIP | [Materialepas og eksport](feltarbejde/materialepas-og-eksport.md) |
 | se, hvad der tænkes at køre på telefonen og hvornår | [Lokal arkitektur](teknik/lokal-arkitektur.md) |
-| se arkitekturdiagrammet og følge kaldene fra rumscan til aflevering | [Komponenter, sekvensdiagrammer og byggerækkefølge](teknik/arkitekturdiagram.md) |
+| følge gemte fotos, analysefejl, dubletter og aflevering i den aktuelle app | [Motorens tilstandsdiagram](teknik/arkitekturdiagram.md#motorens-tilstande) |
 | undersøge kandidater til genkendelse, tracking og danske beskrivelser | [Modeller og licenser](teknik/modeller-og-licenser.md) |
 | følge et objekt gennem ARKit, Vision, lokal modelkørsel og offline aflevering | [Fra kamerabillede til materialepas på iPhone](teknik/modelkoersel-paa-iphone.md) |
 | kontrollere checkpoint, rettigheder, eksportbegrænsninger og benchmarktal for en bestemt kandidat | [Hele den tekniske modelresearch](../kilder/modelresearch.md) |

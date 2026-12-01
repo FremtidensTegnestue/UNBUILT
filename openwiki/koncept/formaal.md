@@ -5,7 +5,7 @@ description: UNBUILTs målgrupper, produktmål og faglige anvendelsesgrænser ve
 tags: [product-vision, reuse, screening]
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T10:00:16.174Z
+    at: 2026-12-01T13:51:51.963Z
 sources:
   - id: openwiki-source-01c266091cf87667b8bdccd9
     resource: repo://kilder/koncept-og-arkitektur.md

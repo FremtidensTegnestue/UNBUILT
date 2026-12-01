@@ -4,21 +4,23 @@ title: Produktretning for december 2026
 description: Den foreslåede rumgennemgang på iPhone, fem teknologispor og feltprøven, der skal vise, om to fagpersoner når hurtigere frem til en korrekt aflevering.
 tags: [product-direction, fieldwork, accessibility, on-device, evaluation]
 sources:
+  - id: openwiki-source-9461736e61f914d3571f1143
+    resource: repo://ios/UNBUILT/ExportPackage.swift
+  - id: openwiki-source-3fc05ced41bf9f7695ba9224
+    resource: repo://ios/UNBUILT/Projekter.swift
   - id: openwiki-source-21c275f24cef3be88c8805ae
     resource: repo://kilder/produktretning-december-2026.md
-  - id: openwiki-source-23775c3de52f3ab95a13cb8b
-    resource: repo://README.md
-generated: { by: "codex", at: "2026-12-01T10:00:16.174Z" }
+generated: { by: "codex", at: "2026-12-01T13:51:51.963Z" }
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T10:00:16.174Z
+    at: 2026-12-01T13:51:51.963Z
 ---
 
 # Produktretning for december 2026
 
 **1. december 2026.** En registrant går forbi to ens radiatorer, vender sig ved døren og ser den første igen. En god aflevering indeholder præcis to radiatorer. En kollega kan finde begge, se bulen på den ene og læse, at mærkepladen på den anden var malet over. Hvor meget arbejde kan telefonen spare de to personer tilsammen? Det er endnu et åbent produktspørgsmål. [Beslutningsnotat med primærkilder og feltprotokol](../../kilder/produktretning-december-2026.md)
 
-I den planlagte app skal **UNBUILT by Fremtidens Tegnestue** stå på Om-siden og i den rumoversigt, kollegaen får med eksporten. Oversigten skal også angive, hvem der registrerede delene. [Projektets kreditering](../../README.md)
+**UNBUILT by Fremtidens Tegnestue** står på Om-siden og i den oversigt, kollegaen får med eksporten. Oversigten viser registrantens navn, hvis det er udfyldt, og ellers »Ikke angivet«. [Om-siden](../../ios/UNBUILT/Projekter.swift#L130-L140) · [Eksportens kreditering](../../ios/UNBUILT/ExportPackage.swift#L299-L307)
 
 ## Hvad møder registranten?
 
