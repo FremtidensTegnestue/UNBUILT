@@ -22,6 +22,7 @@ struct Detection: Codable, Hashable {
     let confidence: Double
     /// Coordinates relative to the upright original, with the origin at the top left.
     let box: CGRect
+    var modelRevision: String?
     var spatial: SpatialLocation?
     var viewRay: DetectionRay?
     var projectionVersion: Int?
@@ -42,6 +43,15 @@ struct Detection: Codable, Hashable {
         hasher.combine(box.minY)
         hasher.combine(box.width)
         hasher.combine(box.height)
+    }
+
+    var typeSource: String {
+        guard let modelRevision else { return "Billedforslag · YOLOE" } // Original YOLOE observations
+        switch modelRevision.split(separator: "/").first {
+        case "yoloe-26s-seg": return "Billedforslag · YOLOE"
+        case "yolov8m-oiv7": return "Billedforslag · YOLOv8"
+        default: return "Billedforslag"
+        }
     }
 
     var name: String { BuildingPartCatalogue.shared?.names[label] ?? label }
@@ -115,16 +125,18 @@ enum OriginalImage {
 
 actor PhotoAnalysis {
     static let shared = PhotoAnalysis()
-    static let detectionTask = PhotoTask(task: "detect.building-parts", revision: "yoloe-26s-seg/2", supersedes: "yoloe-26s-seg/1")
+    static let previewRevision = "yoloe-26s-seg/2"
+    static let detectionTask = PhotoTask(task: "detect.building-parts", revision: "yoloe-26s+yolov8m-oiv7/1",
+                                         supersedes: [previewRevision, "yoloe-26s-seg/1"])
     static let ocrTask = PhotoTask(task: "read.nameplate", revision: "apple-vision/3")
     static let detectionsSchema = "building-part-boxes/1"
     static let textSchema = "nameplate-lines/1"
     private var detector: MLModel?
+    private var photoDetector: OpenImagesDetector?
     private var surfaceModel: MLModel?
 
-    private func loadDetector() throws -> MLModel {
-        if let detector { return detector }
-        guard let url = Bundle.main.url(forResource: "BuildingParts", withExtension: "mlmodelc") else {
+    private func loadModel(_ resource: String, revision: String) throws -> MLModel {
+        guard let url = Bundle.main.url(forResource: resource, withExtension: "mlmodelc") else {
             throw MotorError("Billedmodellen mangler på telefonen.")
         }
         let configuration = MLModelConfiguration()
@@ -137,11 +149,25 @@ actor PhotoAnalysis {
         guard let catalogue = BuildingPartCatalogue.shared,
               let metadata = model.modelDescription.metadata[.creatorDefinedKey] as? [String: String],
               metadata["unbuilt.catalogue.sha256"] == catalogue.checksum,
-              metadata["unbuilt.revision"] == Self.detectionTask.revision else {
+              metadata["unbuilt.revision"] == revision else {
             throw MotorError("Billedmodel og typekatalog passer ikke sammen.")
         }
+        return model
+    }
+
+    private func loadDetector() throws -> MLModel {
+        if let detector { return detector }
+        let model = try loadModel("BuildingParts", revision: Self.previewRevision)
         detector = model
         return model
+    }
+
+    private func loadPhotoDetector() throws -> OpenImagesDetector {
+        if let photoDetector { return photoDetector }
+        let model = try loadModel("PhotoParts", revision: OpenImagesDetector.revision)
+        let loaded = try OpenImagesDetector(model)
+        photoDetector = loaded
+        return loaded
     }
 
     private func loadSurfaceModel() throws -> MLModel {
@@ -153,6 +179,7 @@ actor PhotoAnalysis {
 
     func checkAvailability() throws {
         _ = try loadDetector()
+        _ = try loadPhotoDetector()
         _ = try loadSurfaceModel()
     }
 
@@ -191,8 +218,10 @@ actor PhotoAnalysis {
     }
 
     private func detections(_ url: URL, projector: SpatialProjector?) throws -> [Detection] {
-        let segments = try analyze(OriginalImage.thumbnail(url, maxSize: 640), preview: false,
-                                   measureRadiators: projector?.depth != nil)
+        let frame = try DetectorFrame(OriginalImage.thumbnail(url, maxSize: 640))
+        let primary = try analyze(frame, preview: false, measureRadiators: projector?.depth != nil)
+        let additional = try loadPhotoDetector().detections(frame)
+        let segments = Self.combine(primary, additional: additional)
         return segments.map { segment in
             guard let projector else { return segment.detection }
             var item = projector.calibrated(segment.detection)
@@ -216,7 +245,7 @@ actor PhotoAnalysis {
             throw MotorError("Kamerabilledet kunne ikke læses.")
         }
         try Task.checkCancellation()
-        var segments = try analyze(image, preview: true, measureRadiators: calibration != nil)
+        var segments = try analyze(DetectorFrame(image), preview: true, measureRadiators: calibration != nil)
         let radiatorIndices = segments.indices.prefix(Self.previewMaskLimit).filter { segments[$0].detection.label == "radiator" }
         if let calibration, !radiatorIndices.isEmpty {
             try Task.checkCancellation()
@@ -228,27 +257,10 @@ actor PhotoAnalysis {
         return segments
     }
 
-    private func analyze(_ image: CGImage, preview: Bool, measureRadiators: Bool) throws -> [LivePartSegment] {
+    private func analyze(_ frame: DetectorFrame, preview: Bool, measureRadiators: Bool) throws -> [LivePartSegment] {
         let model = try loadDetector()
         guard let labels = BuildingPartCatalogue.shared?.labels else { throw MotorError("Typekataloget mangler.") }
-        let size = CGSize(width: image.width, height: image.height)
-        let side = 640
-        let scale = CGFloat(side) / max(size.width, size.height)
-        let fitted = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
-        let left = floor((CGFloat(side) - fitted.width) / 2)
-        let top = floor((CGFloat(side) - fitted.height) / 2)
-        guard let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8,
-                                      bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
-            throw MotorError("Kunne ikke forberede fotoet.")
-        }
-        context.setFillColor(gray: 114.0 / 255, alpha: 1)
-        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
-        context.draw(image, in: CGRect(origin: CGPoint(x: left, y: CGFloat(side) - top - fitted.height), size: fitted))
-        guard let frame = context.makeImage() else { throw MotorError("Kunne ikke læse billedrammen.") }
-        let input = try MLFeatureValue(cgImage: frame, pixelsWide: side, pixelsHigh: side,
-                                       pixelFormatType: kCVPixelFormatType_32BGRA, options: nil)
-        let result = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": input]))
+        let result = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": frame.input]))
         let arrays = result.featureNames.compactMap { result.featureValue(for: $0)?.multiArrayValue }
         guard let rows = arrays.first(where: { $0.shape.map(\.intValue) == [1, 300, 38] }) else {
             throw MotorError("Billedmodellen gav et ukendt resultat.")
@@ -265,11 +277,9 @@ actor PhotoAnalysis {
             // YOLOE ranks (proposal, class) pairs by score. Two labels can share the
             // exact same four coordinates and mask coefficients; keep the winning label.
             guard proposals.insert(SIMD4(x, y, right, bottom)).inserted else { continue }
-            let raw = CGRect(x: (x - left) / fitted.width, y: (y - top) / fitted.height,
-                             width: (right - x) / fitted.width, height: (bottom - y) / fitted.height)
-            let box = raw.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
-            guard !box.isEmpty, !box.isNull else { continue }
-            detections.append(Detection(index: row, label: labels[label], confidence: score, box: box))
+            guard let box = frame.originalBox(left: x, top: y, right: right, bottom: bottom) else { continue }
+            detections.append(Detection(index: row, label: labels[label], confidence: score,
+                                        box: box, modelRevision: Self.previewRevision))
         }
         guard preview || (measureRadiators && detections.contains { $0.label == "radiator" }) else {
             return detections.map { LivePartSegment(detection: $0, mask: nil) }
@@ -277,7 +287,6 @@ actor PhotoAnalysis {
         guard let prototypes = arrays.first(where: { $0.shape.map(\.intValue) == [1, 32, 160, 160] && $0.dataType == .float32 }) else {
             return detections.map { LivePartSegment(detection: $0, mask: nil) }
         }
-        let content = CGRect(origin: CGPoint(x: left, y: top), size: fitted)
         return try prototypes.withUnsafeBytes { bytes in
             let values = bytes.bindMemory(to: Float.self)
             let strides = prototypes.strides.map(\.intValue)
@@ -288,7 +297,7 @@ actor PhotoAnalysis {
                 if !preview && !measure { return LivePartSegment(detection: detection, mask: nil) }
                 let row = NSNumber(value: detection.index)
                 let coefficients = (6..<38).map { rows[[0, row, NSNumber(value: $0)]].floatValue }
-                let mask = Self.mask(box: detection.box, content: content, values: values,
+                let mask = Self.mask(box: detection.box, content: frame.content, values: values,
                                      strides: strides, coefficients: coefficients)
                 return LivePartSegment(detection: detection, mask: mask.isEmpty ? nil : mask)
             }

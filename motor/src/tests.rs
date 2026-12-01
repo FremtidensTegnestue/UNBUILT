@@ -125,7 +125,7 @@ fn replay_capture_bytes_and_all_jobs_at_both_handoff_boundaries() -> Result<()> 
         let db_path = db_path.to_str().unwrap();
         let mut db = open(db_path)?;
         let photo = json!({"photoId":"a234","roomId":"r","assetPath":"originals/a234.heic","partId":"R-014","contentType":"public.heic","metadata":{"registration":"1","camera":[1,2,3]}});
-        let request = json!({"photo":photo,"tasks":[{"task":"ocr","revision":"1"},{"task":"detection","revision":"1"}]});
+        let request = json!({"photo":photo,"tasks":[{"task":"ocr","revision":"1"},{"task":"detection","revision":"1","supersedes":"0"}]});
         let original: &[u8] = &[0, 255, 1, 7, 0];
         let input: Capture = serde_json::from_value(request.clone())?;
         let file = dir.join("originals/a234.heic");

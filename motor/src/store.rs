@@ -17,6 +17,15 @@ pub struct Photo {
     pub metadata: Value,
 }
 
+// Earlier app versions staged a single predecessor. Both forms are valid JSON inputs to
+// SQLite's json_each, including when recovering a capture interrupted during an upgrade.
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+#[serde(untagged)]
+pub enum PriorRevisions {
+    One(String),
+    Multiple(Vec<String>),
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Command {
@@ -57,7 +66,7 @@ pub enum Command {
     Claim {
         task: String,
         revision: Option<String>,
-        supersedes: Option<String>,
+        supersedes: Option<PriorRevisions>,
     },
     Fail {
         id: i64,
@@ -357,9 +366,10 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
             if let Some(id) = id {
                 tx.execute(
                     "UPDATE jobs SET state='running',attempt=attempt+1,executed_revision=
-                     CASE WHEN COALESCE(executed_revision,revision)=?2 AND ?3 IS NOT NULL THEN ?3
+                     CASE WHEN COALESCE(executed_revision,revision) IN (SELECT value FROM json_each(?2))
+                               AND ?3 IS NOT NULL THEN ?3
                           ELSE executed_revision END WHERE id=?1",
-                    params![id, supersedes, revision],
+                    params![id, serde_json::to_string(&supersedes)?, revision],
                 )?;
                 job(&tx, id)?
             } else {

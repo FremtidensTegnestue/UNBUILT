@@ -17,7 +17,7 @@ UNBUILT er en feltbog til iPhone. Mens du står foran en bygningsdel, samler du 
 
 **Kameraforhåndsvisningen** viser, hvordan YOLOE markerer døren og begge radiatorer på et testfoto fra musiklokalet. **I feltbogen** har radiatoren ved døren fået ID’et R-014. På dens kort står der, at bredden på 81 cm er målt med målebånd. Telefonskærmene er fra appen på en iPhone 17 Pro-simulator.
 
-Kameraet og de gemte fotos kan give forslag blandt 84 typer, fra dørgreb og vandhaner til inventar og solpaneler. I en stikprøve fandt appens nye model 24 af 52 på forhånd markerede genstande. Et billede af en brandslukker bag glas gav ingen fund, selv om typen står i kataloget. [Alle genbrugstyper](ios/UNBUILT/Models/BuildingParts.tsv) · [Testfotos og resultater](ios/ModelSources/validering.md)
+Kameraet og gemte rumfotos kan give forslag blandt 84 typer, fra dørgreb og vandhaner til inventar og solpaneler. På gemte originaler supplerer en ekstra lokal model søgerens fund. På 356 testfotos steg antallet af genfundne referencegenstande fra 82 til 103 af 191. Falske forslag optrådte på 31 af 258 kontrollerede fraværende typer mod 23 før. En brandslukker bag glas blev stadig overset. [Alle genbrugstyper](ios/UNBUILT/Models/BuildingParts.tsv) · [Testfotos og resultater](ios/ModelSources/validering.md)
 
 På en iPhone med LiDAR tegner RoomPlan vægge og åbninger op, mens du går. Appens lokale billedmodel lægger farve over de bygningsdele, den genkender i kamerabilledet. Drejer du dig mod døren, skifter forslagene med motivet. Tryk på **Tag billede**, når du vil gemme et vægfoto med kameraets placering. Du kan også afslutte opmålingen uden at tage fotos.
 

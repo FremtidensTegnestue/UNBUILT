@@ -53,7 +53,7 @@ enum ArchiveNavigation {
 
     private struct DetectionEvidence: Encodable {
         let photoID: UUID, jobID: Int64?, boxIndex: Int, modelLabel: String, confidence: Double
-        let box: [String: CGFloat], analysis: Job?
+        let box: [String: CGFloat], analysis: Job?, modelRevision: String?
         let lidarFrontEstimate: RadiatorFrontEstimate?
     }
 
@@ -97,7 +97,7 @@ enum ArchiveNavigation {
         switch part.typeSource {
         case "Bekræftet af registrant": return "human_confirmed"
         case "Angivet af registrant": return "human_reported"
-        case "Billedforslag · YOLOE", "Rumforslag · RoomPlan": return "machine_proposal"
+        case "Billedforslag", "Billedforslag · YOLOE", "Billedforslag · YOLOv8", "Rumforslag · RoomPlan": return "machine_proposal"
         default: return "provenance_unverified"
         }
     }
@@ -115,7 +115,7 @@ enum ArchiveNavigation {
             return DetectionEvidence(photoID: ref.photoID, jobID: ref.jobID, boxIndex: item.index,
                                      modelLabel: item.label, confidence: item.confidence,
                                      box: ["x": box.minX, "y": box.minY, "width": box.width, "height": box.height],
-                                     analysis: ref.jobID.flatMap { jobs[$0] }, lidarFrontEstimate: item.lidarFrontEstimate)
+                                     analysis: ref.jobID.flatMap { jobs[$0] }, modelRevision: item.modelRevision, lidarFrontEstimate: item.lidarFrontEstimate)
         }
         let condition = part.condition == "Ikke vurderet" || part.condition.isEmpty ? nil : part.condition
         let type = typeStatus(part)

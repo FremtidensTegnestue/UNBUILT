@@ -52,7 +52,7 @@ final class BuildingPartCatalogueTests: XCTestCase {
                          ("urinal", "Urinal", CGPoint(x: 0.42, y: 0.47))]
         ]
         var observations: [String] = []
-        for name in ["kitchen", "washroom", "solar-roof", "extinguisher", "pallet"] {
+        for name in ["kitchen", "washroom", "solar-roof", "extinguisher", "pallet", "christiansborg"] {
             let url = try fixture(name), id = UUID()
             let priorJobs = try motor.jobs(roomID: roomID)
             let live = try await preview(url)
@@ -79,6 +79,22 @@ final class BuildingPartCatalogueTests: XCTestCase {
                 XCTAssertEqual(SearchFilters(target.name).hit(part, in: room)?.part.id, part.id)
                 XCTAssertEqual(part.typeSource, "Billedforslag · YOLOE")
             }
+            XCTAssertEqual(Set(boxes.map(\.index)).count, boxes.count)
+            if name == "kitchen" {
+                let cabinet = try XCTUnwrap(saved.first { $0.detection?.detection.label == "cabinet" &&
+                    $0.detection?.detection.box.contains(CGPoint(x: 0.70, y: 0.40)) == true })
+                XCTAssertEqual(cabinet.typeSource, "Billedforslag · YOLOv8")
+                XCTAssertEqual(cabinet.detection?.detection.modelRevision, OpenImagesDetector.revision)
+                XCTAssertGreaterThanOrEqual(try XCTUnwrap(cabinet.detection?.detection.index), 300)
+                XCTAssertEqual(SearchFilters("Skab").hit(cabinet, in: room)?.part.id, cabinet.id)
+            }
+            if name == "christiansborg" {
+                let handles = saved.filter { $0.detection?.detection.label == "door handle" }
+                XCTAssertEqual(handles.count, 1)
+                let handle = try XCTUnwrap(handles.first?.detection?.detection)
+                XCTAssertEqual(handle.typeSource, "Billedforslag · YOLOv8")
+                XCTAssertTrue(handle.box.contains(CGPoint(x: 0.47, y: 0.40)))
+            }
             func describe(_ items: [Detection]) -> String {
                 items.map { "\($0.label) \(String(format: "%.2f", $0.confidence))" }.joined(separator: ", ")
             }
@@ -96,7 +112,7 @@ final class BuildingPartCatalogueTests: XCTestCase {
         var fixtures: [String: ExportFixture] = [:]
         let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
         let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: roomID)
-        for target in ["Vandhane", "Ovn", "Urinal"] {
+        for target in ["Vandhane", "Ovn", "Urinal", "Skab"] {
             XCTAssertTrue(reports.html.contains(target))
             XCTAssertTrue(reports.csv.contains(target))
             let source = try XCTUnwrap(manifest.rooms.first?.parts.flatMap(\.sources).first { $0.kind == target })
@@ -106,7 +122,48 @@ final class BuildingPartCatalogueTests: XCTestCase {
             let record = try XCTUnwrap((json["sources"] as? [[String: Any]])?.first)
             let detection = try XCTUnwrap(record["detection"] as? [String: Any])
             XCTAssertEqual(detection["modelLabel"] as? String, source.detection?.detection.label)
+            XCTAssertEqual(detection["modelRevision"] as? String, target == "Skab" ? OpenImagesDetector.revision : PhotoAnalysis.previewRevision)
+            XCTAssertEqual((record["type"] as? [String: Any])?["status"] as? String, "machine_proposal")
             XCTAssertEqual((detection["analysis"] as? [String: Any])?["modelRevision"] as? String, PhotoAnalysis.detectionTask.revision)
+        }
+    }
+
+    func testSourceNamesSurviveModelUpgradesAndLegacyPhotos() {
+        var detection = Detection(index: 1, label: "door", confidence: 0.9, box: .zero)
+        XCTAssertEqual(detection.typeSource, "Billedforslag · YOLOE")
+        detection.modelRevision = "yolov8m-oiv7/2"
+        XCTAssertEqual(detection.typeSource, "Billedforslag · YOLOv8")
+        detection.modelRevision = "unknown-detector/1"
+        XCTAssertEqual(detection.typeSource, "Billedforslag")
+    }
+
+    func testFusionPreservesFirstModelEvidenceAndNestedParts() throws {
+        let door = Detection(index: 4, label: "door", confidence: 0.7,
+                             box: CGRect(x: 0.1, y: 0.1, width: 0.6, height: 0.8))
+        let mask = CGPath(rect: door.box, transform: nil)
+        let primary = LivePartSegment(detection: door, mask: mask)
+        let duplicate = Detection(index: 300, label: "door", confidence: 0.9,
+                                  box: door.box.insetBy(dx: 0.06, dy: 0.06))
+        let competing = Detection(index: 301, label: "cabinet", confidence: 0.8, box: door.box)
+        let handle = Detection(index: 302, label: "door handle", confidence: 0.5,
+                               box: CGRect(x: 0.12, y: 0.4, width: 0.06, height: 0.02))
+        let otherDoor = Detection(index: 303, label: "door", confidence: 0.5,
+                                  box: CGRect(x: 0.75, y: 0.1, width: 0.2, height: 0.3))
+        let result = PhotoAnalysis.combine([primary], additional: [duplicate, competing, handle, otherDoor])
+        XCTAssertEqual(result.map(\.detection), [door, handle, otherDoor])
+        XCTAssertEqual(result.first?.mask, mask)
+    }
+
+    func testOneFittingAndBackplateDoNotHideSeparateFittings() {
+        for label in ["door handle", "light switch", "electrical outlet"] {
+            let assembly = Detection(index: 300, label: label, confidence: 0.87,
+                                     box: CGRect(x: 0.1, y: 0.1, width: 0.4, height: 0.6))
+            let fitting = Detection(index: 301, label: label, confidence: 0.47,
+                                    box: CGRect(x: 0.1, y: 0.2, width: 0.4, height: 0.2))
+            let separate = Detection(index: 302, label: label, confidence: 0.43,
+                                     box: CGRect(x: 0.6, y: 0.2, width: 0.3, height: 0.2))
+            XCTAssertEqual(PhotoAnalysis.combine([], additional: [assembly, fitting, separate]).map(\.detection),
+                           [assembly, separate])
         }
     }
 
@@ -115,7 +172,11 @@ final class BuildingPartCatalogueTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let room = Room(name: "Tidligere rum"), project = Project(name: "Test", rooms: [room])
         let current = PhotoAnalysis.detectionTask
-        let legacy = PhotoTask(task: current.task, revision: try XCTUnwrap(current.supersedes))
+        let oldRevisions = try XCTUnwrap(current.supersedes)
+        XCTAssertEqual(oldRevisions.count, 2)
+        let earlier = PhotoTask(task: current.task, revision: try XCTUnwrap(oldRevisions.last))
+        let recent = PhotoTask(task: current.task, revision: try XCTUnwrap(oldRevisions.first))
+        let originalTasks = [earlier, recent, earlier]
         let ids = (0..<3).map { _ in UUID() }, bytes = try Data(contentsOf: fixture("kitchen"))
         let metadata = PhotoCaptureMetadata(source: "Filer")
         let payload = try MotorPayload(schema: "field-photo/1", value: metadata)
@@ -123,24 +184,27 @@ final class BuildingPartCatalogueTests: XCTestCase {
         do {
             let motor = try LocalMotor(directory: directory)
             _ = try motor.saveCatalogue([project], imagePackReady: true, expectedRevision: 0)
-            for id in ids {
+            for (id, task) in zip(ids, originalTasks) {
                 let jobs = try motor.captureOriginal(bytes, photoID: id, roomID: room.id, fileExtension: "jpeg",
-                                                     contentType: "public.jpeg", metadata: payload, tasks: [legacy])
+                                                     contentType: "public.jpeg", metadata: payload, tasks: [task])
                 jobIDs.append(try XCTUnwrap(jobs.first?.id))
             }
-            let old = try XCTUnwrap(motor.claim(task: legacy.task))
+            let old = try XCTUnwrap(motor.claim(task: current.task))
             let prior = Detection(index: 7, label: "sink", confidence: 0.8, box: CGRect(x: 0.3, y: 0.7, width: 0.3, height: 0.1))
             try motor.complete(old, result: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [prior]))
-            let retry = try XCTUnwrap(motor.claim(task: legacy.task))
+            let retry = try XCTUnwrap(motor.claim(task: current.task))
             try motor.fail(retry, error: "Afbrudt")
-            _ = try XCTUnwrap(motor.claim(task: legacy.task)) // interrupted before completion
+            let interrupted = try XCTUnwrap(motor.claim(task: current.task, revision: recent.revision,
+                                                       supersedes: [earlier.revision]))
+            XCTAssertEqual(interrupted.requestedRevision, earlier.revision)
+            XCTAssertEqual(interrupted.revision, recent.revision) // interrupted during an earlier upgrade
         }
         let book = FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
         let motor = try XCTUnwrap(book.motor)
         let recovered = try XCTUnwrap(motor.claim(task: current.task, revision: current.revision, supersedes: current.supersedes))
         XCTAssertEqual(recovered.id, jobIDs[2])
         XCTAssertEqual(recovered.revision, current.revision)
-        XCTAssertEqual(recovered.requestedRevision, legacy.revision)
+        XCTAssertEqual(recovered.requestedRevision, earlier.revision)
         let failed = try motor.fail(recovered, error: "Udskudt")
         XCTAssertEqual(failed.revision, current.revision)
         try motor.retry(failed.id)
@@ -153,8 +217,8 @@ final class BuildingPartCatalogueTests: XCTestCase {
         try await book.retryPhoto(retry)
         let jobs = try XCTUnwrap(book.photoJobs[room.id])
         XCTAssertEqual(jobs.map(\.id), jobIDs)
-        XCTAssertEqual(jobs.map(\.requestedRevision), Array(repeating: legacy.revision, count: 3))
-        XCTAssertEqual(jobs.map(\.revision), [legacy.revision, current.revision, current.revision])
+        XCTAssertEqual(jobs.map(\.requestedRevision), originalTasks.map(\.revision))
+        XCTAssertEqual(jobs.map(\.revision), [earlier.revision, current.revision, current.revision])
         XCTAssertEqual(jobs.map(\.attempt), [1, 2, 3])
         XCTAssertTrue(jobs.allSatisfy { $0.state == .done })
         let sources = try XCTUnwrap(book.room(project.id, room.id)?.allSources)

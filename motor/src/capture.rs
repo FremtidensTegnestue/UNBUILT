@@ -15,7 +15,7 @@ pub struct Task {
     pub(super) task: String,
     revision: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    supersedes: Option<String>,
+    supersedes: Option<store::PriorRevisions>,
     #[serde(default)]
     pub(super) input: Value,
 }
@@ -145,8 +145,9 @@ fn finish(db: &mut Connection, capture: &Capture) -> Result<Vec<Value>> {
         let original_revision = if let Some(prior) = &task.supersedes {
             tx.query_row(
                 "SELECT revision FROM jobs
-                 WHERE photo=?1 AND task=?2 AND revision IN (?3,?4) AND input=?5 ORDER BY id LIMIT 1",
-                params![capture.photo.photo_id, task.task, task.revision, prior, task.input.to_string()],
+                 WHERE photo=?1 AND task=?2 AND (revision=?3 OR revision IN (SELECT value FROM json_each(?4)))
+                   AND input=?5 ORDER BY id LIMIT 1",
+                params![capture.photo.photo_id, task.task, task.revision, serde_json::to_string(prior)?, task.input.to_string()],
                 |row| row.get::<_, String>(0),
             ).optional()?
         } else {

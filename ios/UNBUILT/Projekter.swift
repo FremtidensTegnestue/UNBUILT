@@ -119,7 +119,7 @@ struct OfflineView: View {
             Divider().padding(.top, 18)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Billedforslag").font(.headline)
-                Text("YOLOE foreslår synlige bygningsdele og inventar, f.eks. dørgreb, køleskabe og stole. Apple Vision læser mærkeplader, og DMS46 foreslår synlige overflader i et valgt fotoudsnit. Alle tre kører på telefonen.")
+                Text("YOLOE markerer bygningsdele og inventar i søgeren. Når du gemmer et rumfoto, søger YOLOv8 også efter dele, for eksempel dørgreb og lyskontakter. Apple Vision læser mærkeplader, og DMS46 foreslår overflader i et valgt fotoudsnit. Analysen kører på telefonen.")
                 if let error { Text(error).font(.footnote) }
             }.padding(.vertical, 14)
         } footer: {

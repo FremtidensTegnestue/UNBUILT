@@ -13,7 +13,9 @@
 		075ABCCBF45E9E2BD3350E6F /* UNBUILTApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A5ACE965166DF7127E62CFB /* UNBUILTApp.swift */; };
 		0ABDAFBFBD89F900B6577D28 /* SpatialEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68BCCD74660BF5417E766745 /* SpatialEvidence.swift */; };
 		0F977E05F6458AA3A61044DF /* ExportPackage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95C268F6657168C53D3148DC /* ExportPackage.swift */; };
+		103B2B14EB4CDF6120656E95 /* OpenImagesDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB74B2E34800CECEE41A589B /* OpenImagesDetector.swift */; };
 		1265462359E2E5688B0673FF /* Feltbog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A43BAEFC0154B448276E1503 /* Feltbog.swift */; };
+		14FFBC893126FA7EC5C843F8 /* PhotoParts.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = CC1B7E990A7B9AF07A118A43 /* PhotoParts.mlpackage */; };
 		1C924589B0442919E1C350BC /* Rum.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF59BC74C47A8FA027B4702 /* Rum.swift */; };
 		1D5A3B3C227CC62211A6F7E9 /* Aflevering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087327B301D2B7AD2F6B0FA3 /* Aflevering.swift */; };
 		2C490EECF811E6D59C35B02B /* BuildingParts.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = 8A38BEB71F4C5C3F9BBDFF96 /* BuildingParts.mlpackage */; };
@@ -29,6 +31,7 @@
 		5AA61452028C187B064FDE0F /* radiator-window-detail.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 1CDAD8428E8F87F776C764BA /* radiator-window-detail.jpg */; };
 		678A5F629EB542FC9441D84B /* ExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DD51C14FED7792D3C57534E /* ExportTests.swift */; };
 		6A0B5ED6DE467A09418AAA2F /* skolestue.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 9BABE8C18E67697B27B18AFF /* skolestue.jpg */; };
+		76C5517DBB8C1DFFDD25C246 /* christiansborg.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 72FE5EF45348F56EBEA32C07 /* christiansborg.jpg */; };
 		773799B3B66FD3B2FCF65805 /* kitchen.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 5E1E928C9FA9ECE869169059 /* kitchen.jpg */; };
 		7ACF5AA6E7B6BD57796A105F /* DMS46.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = 5808142C6AD3CF0A4ABEC473 /* DMS46.mlpackage */; };
 		7DF7EA913108B5ACA60E3D3F /* radiator-door-compare.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 25A95A15203E87547B6D27FA /* radiator-door-compare.jpg */; };
@@ -115,6 +118,7 @@
 		63AA5DDC2D347602DDAB42E5 /* SpatialCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpatialCaptureTests.swift; sourceTree = "<group>"; };
 		68BCCD74660BF5417E766745 /* SpatialEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpatialEvidence.swift; sourceTree = "<group>"; };
 		69DF9EFF1C933BD83AA3C791 /* FieldBookDeletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldBookDeletion.swift; sourceTree = "<group>"; };
+		72FE5EF45348F56EBEA32C07 /* christiansborg.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = christiansborg.jpg; sourceTree = "<group>"; };
 		7C127500961813E1831C130E /* radiator-door.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-door.jpg"; sourceTree = "<group>"; };
 		7E8E74A8B14BE7C2C554D216 /* PhotoPartReviewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPartReviewSheet.swift; sourceTree = "<group>"; };
 		8175AD91400E1E274B690678 /* Fotografering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fotografering.swift; sourceTree = "<group>"; };
@@ -131,9 +135,11 @@
 		B3087CE5402D8783807C423B /* extinguisher.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = extinguisher.jpg; sourceTree = "<group>"; };
 		B348128645797BA130DFA612 /* UNBUILTTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = UNBUILTTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B96BE0A18CF5B97464F8FC1B /* PhotoPartReviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPartReviewTests.swift; sourceTree = "<group>"; };
+		BB74B2E34800CECEE41A589B /* OpenImagesDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenImagesDetector.swift; sourceTree = "<group>"; };
 		C1111BE91DB1412A2E0DAE9F /* RoomScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScanner.swift; sourceTree = "<group>"; };
 		C130F5C6BD88734C0834991A /* RadiatorFrontTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadiatorFrontTests.swift; sourceTree = "<group>"; };
 		CB0A4D423D6732FDDD018FAB /* Projekter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Projekter.swift; sourceTree = "<group>"; };
+		CC1B7E990A7B9AF07A118A43 /* PhotoParts.mlpackage */ = {isa = PBXFileReference; path = PhotoParts.mlpackage; sourceTree = "<group>"; };
 		D58FC8730E196D6260D473B8 /* Startside.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Startside.swift; sourceTree = "<group>"; };
 		D90D85974BE4C26CCB990E61 /* LocalMotor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMotor.swift; sourceTree = "<group>"; };
 		DAF59BC74C47A8FA027B4702 /* Rum.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rum.swift; sourceTree = "<group>"; };
@@ -162,6 +168,7 @@
 				8175AD91400E1E274B690678 /* Fotografering.swift */,
 				5C832ACD4B4A894E32ACDCFF /* LivePartPreview.swift */,
 				D90D85974BE4C26CCB990E61 /* LocalMotor.swift */,
+				BB74B2E34800CECEE41A589B /* OpenImagesDetector.swift */,
 				1F23B78F87414C9119DCDBF4 /* PartIdentity.swift */,
 				ED4A8FC17D4079B98D19A43E /* PhotoAnalysis.swift */,
 				F2E3CC81618E61AF91E84D07 /* PhotoPartReview.swift */,
@@ -194,6 +201,7 @@
 		7C474A384029D014B452592D /* DetectorPhotos */ = {
 			isa = PBXGroup;
 			children = (
+				72FE5EF45348F56EBEA32C07 /* christiansborg.jpg */,
 				B3087CE5402D8783807C423B /* extinguisher.jpg */,
 				5E1E928C9FA9ECE869169059 /* kitchen.jpg */,
 				15C866AFB4560C0CD215B66D /* pallet.jpg */,
@@ -221,6 +229,7 @@
 				F172DD5F6405EA5D02BC0E53 /* DMS46-ACKNOWLEDGMENTS.txt */,
 				460FD98DAB068331BB0D1112 /* DMS46-LICENSE.txt */,
 				5808142C6AD3CF0A4ABEC473 /* DMS46.mlpackage */,
+				CC1B7E990A7B9AF07A118A43 /* PhotoParts.mlpackage */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -398,6 +407,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				76C5517DBB8C1DFFDD25C246 /* christiansborg.jpg in Resources */,
 				9711D9257F0525798244D907 /* extinguisher.jpg in Resources */,
 				773799B3B66FD3B2FCF65805 /* kitchen.jpg in Resources */,
 				8C4AB333C7104AA4BB2466AF /* pallet.jpg in Resources */,
@@ -469,10 +479,12 @@
 				A31F3E57A7D8FC8756C802C8 /* Fotografering.swift in Sources */,
 				DC8E1CBCD07684D7DDED9210 /* LivePartPreview.swift in Sources */,
 				345983811D10F8E87ECA13CF /* LocalMotor.swift in Sources */,
+				103B2B14EB4CDF6120656E95 /* OpenImagesDetector.swift in Sources */,
 				B0F4B9D1C4A845B049AA8F0D /* PartIdentity.swift in Sources */,
 				F04278F62F809F450C59079E /* PhotoAnalysis.swift in Sources */,
 				C838FF2D8A7317B3A79F1420 /* PhotoPartReview.swift in Sources */,
 				B39B4B17A798E9F9091AB2DA /* PhotoPartReviewSheet.swift in Sources */,
+				14FFBC893126FA7EC5C843F8 /* PhotoParts.mlpackage in Sources */,
 				0121A52B1C9BB1493E96173B /* Projekter.swift in Sources */,
 				B099F27F321F2E9EB375BDEE /* RadiatorFront.swift in Sources */,
 				3B8BA50C6F9629482E7D38BB /* RoomScanner.swift in Sources */,

@@ -1,0 +1,450 @@
+model_label,image_id,reference,xmin,ymin,xmax,ymax
+bathtub,e487bc7ede4c21d3,present,0,0.45870206,1,1
+bathtub,9786143f704f76ae,present,0.042035397,0.6637168,0.45575222,0.80088496
+bathtub,36fa67224cf5faaa,present,0.028125,0.38125,0.95,0.92291665
+bathtub,56f8acab0199fd59,present,0.2801252,0.6125,0.7292645,0.9166667
+bathtub,853579ce99af4480,present,0.3703125,0.35416666,0.9984375,0.75416666
+bathtub,3678595f2ad4c14d,present,0.15193799,0.075789474,0.88372093,0.5452632
+bathtub,9526a7f097f44677,present,0.0044182623,0.23725055,0.98674524,0.93126386
+bathtub,fefd50f7323ff059,present,0.08125,0.029166667,0.915625,0.95625
+bathtub,ead5ec887d5c02a7,absent,,,,
+bathtub,4afe952d531fb84a,absent,,,,
+bathtub,83dc488a5b3dc577,absent,,,,
+bathtub,8872b7b84675a3c3,absent,,,,
+bathtub,6f54a0595482a2da,absent,,,,
+bathtub,6bb3c263f0451b66,absent,,,,
+bathtub,b90f41d44dd5b5d5,absent,,,,
+bathtub,bdc4fdbed2bd2000,absent,,,,
+bathtub,ccfe0aca9965c819,absent,,,,
+bathtub,abcc1aee8d01eda7,absent,,,,
+bench,6548502f406f8b22,absent,,,,
+bench,9913109725073094,absent,,,,
+bench,a6de12a16610a54f,absent,,,,
+bench,68bccb04e68da1cb,absent,,,,
+bench,ac6efa17e8f9a1e1,absent,,,,
+bench,c9c88c278dd4cae3,absent,,,,
+bench,30217745d33a5a14,absent,,,,
+bench,910f13cfb3f35994,absent,,,,
+bench,fed9574a3e423266,absent,,,,
+bench,6307b72ed51f60d6,absent,,,,
+ceiling fan,fcf2f654640cc301,present,0.5611193,0.053097345,0.8615611,0.28318584
+ceiling fan,5dbb5b2b36b61fde,present,0.153125,0.29583332,0.815625,0.80833334
+ceiling fan,2b73bc86d0458f54,present,0.14333333,0,0.905,0.9749373
+ceiling fan,6eca46665c8fc83d,present,0.2234375,0.17708333,0.771875,0.47083333
+ceiling fan,76a48d818d14d2fc,present,0.6939971,0.28285077,0.8169839,0.4521158
+ceiling fan,4a26d9f47eb4dfce,present,0.042772863,0,0.9823009,0.83849555
+ceiling fan,bf1e4030d88a0b1d,present,0.1796875,0.24791667,0.83125,0.62708336
+ceiling fan,e494778decc1e452,present,0.31268436,0,0.81268436,0.4800885
+ceiling fan,da16efc635aa3bad,absent,,,,
+ceiling fan,8e871c969c22cf64,absent,,,,
+ceiling fan,7f02556d49f0aa56,absent,,,,
+ceiling fan,021e451d1123a033,absent,,,,
+ceiling fan,6c7f5770c1b85678,absent,,,,
+ceiling fan,5c8e893105bb0fc0,absent,,,,
+ceiling fan,0f746985983c4b14,absent,,,,
+ceiling fan,edd0d41bd3f9e46d,absent,,,,
+ceiling fan,88a1b3ce21198f61,absent,,,,
+ceiling fan,3f78cba5c767a122,absent,,,,
+chair,68c23383812b22ed,present,0.53244835,0.25884956,0.73156345,0.5973451
+chair,546ee3b6736b94ec,present,0.095729016,0.082039915,0.46980855,1
+chair,4cb2a637842fb80f,present,0.22123894,0.08702065,0.82300884,0.9262537
+chair,52ba874d24e0ef86,present,0.39823008,0.51106197,0.5103245,0.6946903
+chair,e1963f5e5265fab6,present,0.35346097,0.5199115,0.6730486,1
+chair,f6e8d0a4d5d34558,present,0.1,0.4046875,0.69166666,0.94375
+chair,5788e44e8dce4138,present,0,0.6191336,0.22924188,0.9566787
+chair,858839f98b7e4e9a,present,0.005899705,0.71902657,0.19174041,0.99557525
+chair,472e52d1012b8d83,absent,,,,
+chair,117e1bc184d38694,absent,,,,
+chair,2a045fed4aba4b7e,absent,,,,
+chair,3709914f553c258d,absent,,,,
+chair,6ddbe788ef2aa7eb,absent,,,,
+chair,30743d9607a78558,absent,,,,
+chair,9874930b8d717184,absent,,,,
+chair,40bc03bdddd567c3,absent,,,,
+chair,c94074cc7712414c,absent,,,,
+chair,52442005e485a5d2,absent,,,,
+countertop,5f2675ea5a0b89ba,present,0,0.61504424,0.75958705,0.7477876
+countertop,262dd05d50281235,present,0.28023598,0.4579646,0.5457227,0.579646
+countertop,daa62fa745f83a8e,present,0,0.63898915,0.8122744,0.99819493
+countertop,a3df3fb46ba8d5f2,present,0,0.61290324,1,1
+countertop,6ad78bbc4b44e3c6,present,0.175,0.4984375,1,0.653125
+countertop,4449c20306c63d9a,present,0.44117647,0.54988915,0.7897059,0.72727275
+countertop,8aebc2901c169043,present,0,0.5375,1,1
+countertop,a04ea00ec294969f,present,0.534375,0.7083333,0.715625,0.85625
+countertop,445fa31c34b2126f,absent,,,,
+countertop,4afe952d531fb84a,absent,,,,
+countertop,a9ad526ab1e05df5,absent,,,,
+countertop,b4712091a42c8ea4,absent,,,,
+countertop,0d905c8dc6f85366,absent,,,,
+countertop,68f42c5bd9fec4a7,absent,,,,
+countertop,83dc488a5b3dc577,absent,,,,
+countertop,d99eb63b2abc0391,absent,,,,
+countertop,7e4a1755f6424afb,absent,,,,
+countertop,510ca5058180ccc0,absent,,,,
+curtain,7fdddd6f33760286,present,0.290625,0.36666667,0.6328125,0.79791665
+curtain,2a045fed4aba4b7e,present,0.27083334,0.1328125,0.5104167,0.653125
+curtain,350fd7b2f46c1043,present,0.28318584,0.061946902,0.9174041,0.5287611
+curtain,12cc240b8f3bd455,present,0.38125,0,0.7359375,0.5208333
+curtain,246af41baae227de,present,0.18953069,0.25631768,0.38989168,0.6119134
+curtain,00d480139b4eff48,present,0.4437781,0,0.64767617,0.6434783
+curtain,46c0d9150e908fa5,present,0.017857144,0.10364964,0.8504464,0.69635034
+curtain,88386e33fd1f4291,present,0.30874786,0,1,1
+curtain,8fb72c7820201238,absent,,,,
+curtain,20db3215e6d7db4d,absent,,,,
+curtain,a415428833bae9c2,absent,,,,
+curtain,d8138f7143ef2878,absent,,,,
+curtain,a78676a6d1f281ff,absent,,,,
+curtain,87890bb19846608c,absent,,,,
+curtain,18992e1b224efa1b,absent,,,,
+curtain,b93974cbcd342e51,absent,,,,
+curtain,be8dda1829e90302,absent,,,,
+curtain,d3d02580c922733f,absent,,,,
+desk,545b3d107b6c6139,present,0.1296875,0.8,0.4078125,1
+desk,0dbc0e0e399c1f90,present,0.1875,0.43958333,0.7640625,0.94166666
+desk,903229d2a3f2f41c,present,0.55899704,0.34292036,0.79941005,0.50442475
+desk,dabdbedf43ac5327,present,0.1265625,0.23333333,0.8515625,1
+desk,3da8d61c1402ad41,present,0.24447717,0.34734514,0.79970545,0.9734513
+desk,18b4ed30f44419b5,present,0.0875,0.48958334,0.915625,1
+desk,d310cf5dff31038f,present,0.4939759,0.48701298,0.6325301,0.65800864
+desk,bbcb898efe855f6f,present,0.57093424,0.2773585,0.766436,0.45849058
+desk,06e2247ed9a6026c,absent,,,,
+desk,52ba874d24e0ef86,absent,,,,
+desk,82dc3f24bc38b3c0,absent,,,,
+desk,b47b55d0f6a7836f,absent,,,,
+desk,f6e8d0a4d5d34558,absent,,,,
+desk,dbd4d1ab95f7dcbb,absent,,,,
+desk,4f2c8c4c528abe2e,absent,,,,
+desk,6fe40a8bf07e3919,absent,,,,
+desk,60b2b8b8be1dcd0e,absent,,,,
+desk,1c41c14373db2201,absent,,,,
+dishwasher,d8e0c7825be12b2c,present,0.3484375,0.21041666,0.6703125,0.46458334
+dishwasher,71b3bea110ee810c,present,0.059375,0.325,0.2890625,0.69166666
+dishwasher,445fa31c34b2126f,absent,,,,
+dishwasher,6ad78bbc4b44e3c6,absent,,,,
+dishwasher,126b61892259c81b,absent,,,,
+dishwasher,4e5670ec1484e9c4,absent,,,,
+dishwasher,8926f7f6295f09b0,absent,,,,
+dishwasher,5a2f9d9453c6ec46,absent,,,,
+dishwasher,9e88730f29b1944b,absent,,,,
+dishwasher,1664c338a8380c25,absent,,,,
+dishwasher,5c9147ef37dd25d6,absent,,,,
+dishwasher,60dca0a045efd251,absent,,,,
+door,165434de037c5f57,present,0.0328125,0.072916664,0.2984375,0.97083336
+door,262dd05d50281235,present,0.8067847,0.07743363,0.9705015,0.7765487
+door,4663a37552b224c8,present,0.22916667,0.0734375,0.7083333,0.959375
+door,275cfd4ecf1eeba3,present,0.6357616,0.26269317,0.8907285,0.8984547
+door,008d986cbf37ca04,present,0.3515625,0.39791667,0.4296875,0.7708333
+door,baf6012655ce01a9,present,0.072207086,0.12440191,0.28882834,0.93301433
+door,e2084096fae52dcd,present,0.32743362,0.16150442,0.40265486,0.6216814
+door,e92b905f16ae6f56,present,0.13537906,0.16606498,0.5830325,0.9602888
+door,2bf43743f521a07e,absent,,,,
+door,3f890dba7a50c475,absent,,,,
+door,4e69197e9ff6755e,absent,,,,
+door,287074735167dca3,absent,,,,
+door,56687ab1c990c97b,absent,,,,
+door,8d5ad3659915d9d3,absent,,,,
+door,52ba874d24e0ef86,absent,,,,
+door,9f36d5501297b9c0,absent,,,,
+door,2c826597a0622678,absent,,,,
+door,82ae72b4699e1ebf,absent,,,,
+door handle,439951d2c42e7e9c,present,0.25896415,0.009819968,0.73505974,0.99018
+door handle,a951cde01e1f753b,present,0.2920354,0.24483776,0.82743365,0.7359882
+door handle,0fa37a0fd092a160,present,0.27603304,0.5719921,0.59669423,0.96252465
+door handle,fc84ded08db0f5e8,present,0.1632184,0.21954674,0.737931,1
+door handle,265682a2d842e275,present,0.28539824,0.50737464,0.45575222,0.9454277
+door handle,776d133d4151e144,present,0.2859375,0.07083333,0.621875,0.8541667
+door handle,e222df89a3e294fd,present,0.17509025,0.2797834,0.3267148,0.6101083
+door handle,6da0053eaad6ce80,present,0.3590786,0.3325301,0.7669377,0.6385542
+door handle,9f36d5501297b9c0,absent,,,,
+door handle,aa51976e75f89c18,absent,,,,
+door handle,1c4639c713159bae,absent,,,,
+door handle,ce55bb81ea8736e6,absent,,,,
+door handle,858232cc1ae9c45b,absent,,,,
+door handle,81e52d12b96163b2,absent,,,,
+door handle,93ab0b0e6509f1f3,absent,,,,
+door handle,9249e484e1c8afe3,absent,,,,
+door handle,4aec5b5fb3571ac2,absent,,,,
+door handle,2e2f6fce2c6297ec,absent,,,,
+faucet,8926f7f6295f09b0,present,0.09228188,0.40466926,0.3104027,0.5175097
+faucet,492e307bd849d9fa,present,0.3796875,0.43958333,0.590625,0.8520833
+faucet,7053ad0ed8118c44,present,0.1953125,0.11875,0.4515625,0.57916665
+faucet,1bb9354b5ab7b139,present,0.30752212,0.46460176,0.5154867,0.5707965
+faucet,bb97440530d7fa1d,present,0.28846154,0.06828194,0.81213015,0.94052863
+faucet,4aec5b5fb3571ac2,present,0.2375,0,0.4734375,0.325
+faucet,2e54acad63b47b13,present,0.8063063,0.05,1,0.20434782
+faucet,eb860406ae9b661b,present,0.093541205,0.55636895,0.2182628,0.7218155
+faucet,d0026045b7c45491,absent,,,,
+faucet,003b53edf0d0773c,absent,,,,
+faucet,9786143f704f76ae,absent,,,,
+faucet,265682a2d842e275,absent,,,,
+faucet,6bb3c263f0451b66,absent,,,,
+faucet,e222df89a3e294fd,absent,,,,
+faucet,48951524197b04b3,absent,,,,
+faucet,853579ce99af4480,absent,,,,
+faucet,dd9a56a804c03f61,absent,,,,
+faucet,b12dfd0e4ca9b801,absent,,,,
+ladder,117e1bc184d38694,present,0.31666666,0.0921875,0.68333334,1
+ladder,5b199515982533b0,present,0.3234375,0.25,0.5015625,0.6625
+ladder,1dd640c244772274,present,0.20913108,0.29933482,0.90132546,0.5077605
+ladder,52442005e485a5d2,present,0.35837245,0.1,0.6150235,0.96875
+ladder,cdc7d715c5908429,present,0.5859375,0.41666666,0.828125,0.97291666
+ladder,60f314037165d536,present,0.079166666,0.1859375,0.33958334,0.8296875
+ladder,2e8b6e483e76d075,present,0.15,0.425,0.2609375,0.7583333
+ladder,491c5b38a5b03aa9,present,0.3421875,0.31875,0.846875,0.91041666
+ladder,03fa9b3bec860271,absent,,,,
+ladder,ab92403b4eb6e5bd,absent,,,,
+ladder,764e31f02b51f15d,absent,,,,
+ladder,49ca0ff367b76436,absent,,,,
+ladder,c5ca8ecfa1e469f3,absent,,,,
+ladder,078414757a3dbefb,absent,,,,
+ladder,f426154ac47a6631,absent,,,,
+ladder,a00b8df6a37181bd,absent,,,,
+ladder,7673615dd07a3fcf,absent,,,,
+ladder,995895bf214484c6,absent,,,,
+light switch,5bd75ade0f5c4efc,present,0.102874435,0.64008623,0.24508321,0.8426724
+light switch,803f1fb3af0e2309,present,0.17870036,0.19494584,0.8140794,0.8285199
+light switch,459aec88e0d72c16,present,0.196875,0.1,0.5484375,0.81875
+light switch,96775cf3e05cb256,present,0.112676054,0.103125,0.8362676,0.8125
+light switch,86fefbf7e8fa875f,present,0.09375,0.14583333,0.9109375,0.82708335
+light switch,46e2a1338f323843,absent,,,,
+light switch,ac5e72efe248e3fd,absent,,,,
+light switch,66a0b49d3b16ba5d,absent,,,,
+light switch,58f354b1c615ba5b,absent,,,,
+light switch,e7193940869ad5a8,absent,,,,
+light switch,43851692459b925f,absent,,,,
+light switch,14a2984274ef81df,absent,,,,
+light switch,85df7e892bb1fc73,absent,,,,
+microwave oven,5f2675ea5a0b89ba,present,0.5383481,0.30752212,0.69911504,0.46902654
+microwave oven,445fa31c34b2126f,present,0.54375,0.1875,0.72083336,0.3328125
+microwave oven,daa62fa745f83a8e,present,0.28519857,0.3032491,0.6173285,0.48736462
+microwave oven,b4712091a42c8ea4,present,0.1234375,0.21085595,0.9359375,0.84133613
+microwave oven,0d905c8dc6f85366,present,0.0203125,0.039583333,0.9453125,0.81666666
+microwave oven,6ad78bbc4b44e3c6,present,0.65625,0.41875,0.87291664,0.5125
+microwave oven,5a2f9d9453c6ec46,present,0.390625,0.175,0.571875,0.31041667
+microwave oven,1664c338a8380c25,present,0.5109375,0.05,0.7875,0.325
+microwave oven,86b12a1ce788541d,absent,,,,
+microwave oven,6d4c13ed56dff3b6,absent,,,,
+microwave oven,bd3607a4b241c06d,absent,,,,
+microwave oven,3c9b5332b452c51a,absent,,,,
+microwave oven,e461e568de435325,absent,,,,
+microwave oven,efd77755937ff82b,absent,,,,
+microwave oven,c7cf6354c15bd26a,absent,,,,
+microwave oven,1cf3197242e16924,absent,,,,
+microwave oven,ed47757457c3b029,absent,,,,
+microwave oven,f49e7fd1555d4516,absent,,,,
+mirror,82660e16ff8b11ea,present,0.12536873,0.055309735,0.859882,0.82743365
+mirror,68a52a77ee7cc031,present,0.17285945,0.35151514,0.6090469,0.75353533
+mirror,3148a96e7b323e9b,present,0.2140625,0.104166664,0.9515625,0.75208336
+mirror,89f019ae62ff9317,present,0,0.14375,0.7671875,0.8020833
+mirror,a77b84c3a2448a40,present,0.011627907,0.1827112,0.9302326,0.8664047
+mirror,6f54a0595482a2da,present,0.2796875,0.004166667,0.89375,0.63958335
+mirror,de8c01dedc8d7e05,present,0.17708333,0.1484375,0.71458334,0.675
+mirror,19a596682cf64122,present,0.1328125,0.07083333,0.8046875,0.6666667
+mirror,0df1fdab2f6bc5b9,absent,,,,
+mirror,b3539a37fbd8d8cf,absent,,,,
+mirror,a64dd43630fa2f05,absent,,,,
+mirror,89a664ab350cc78c,absent,,,,
+mirror,3ae946634cf371aa,absent,,,,
+mirror,4f9400cb4460947a,absent,,,,
+mirror,b920f891c42b2c03,absent,,,,
+mirror,25f1515e18d0c35a,absent,,,,
+mirror,fd00d9a26983f7cc,absent,,,,
+mirror,55830fa9fd02f3a6,absent,,,,
+oven,5f2675ea5a0b89ba,present,0.53539824,0.30752212,0.69911504,0.46460176
+oven,445fa31c34b2126f,present,0.37291667,0.55625,0.53541666,0.85
+oven,c5b2cd9f94f45817,present,0.32083333,0.34375,0.75416666,0.809375
+oven,daa62fa745f83a8e,present,0.28519857,0.3032491,0.6191336,0.4891697
+oven,b4712091a42c8ea4,present,0.121875,0.20876826,0.94375,0.8538622
+oven,0d905c8dc6f85366,present,0.021875,0.039583333,0.946875,0.7895833
+oven,17d6e0c2ef2c474f,present,0.033333335,0.115625,0.98333335,0.8265625
+oven,02c37cca4253f49f,present,0.096875,0.14166667,0.925,0.9604167
+oven,68f42c5bd9fec4a7,absent,,,,
+oven,c0f22c479493ca26,absent,,,,
+oven,5c9147ef37dd25d6,absent,,,,
+oven,6d4c13ed56dff3b6,absent,,,,
+oven,a1e619bc9ddb70f8,absent,,,,
+oven,22a1de85a0d41b96,absent,,,,
+oven,eecaa3204a44fcd6,absent,,,,
+oven,3c9b5332b452c51a,absent,,,,
+oven,6ee4f0408749f539,absent,,,,
+oven,3942c5dc5c339fda,absent,,,,
+refrigerator,46cf10f214f46947,present,0.340625,0,0.95625,0.96666664
+refrigerator,f40fb0d31a3d3331,present,0.496875,0,1,1
+refrigerator,4244f089ccfaeebb,present,0.190625,0.29166666,0.33125,0.89166665
+refrigerator,126b61892259c81b,present,0.23541667,0.0671875,0.7625,0.9640625
+refrigerator,5798482b01040286,present,0.80854195,0.20353982,0.98527247,0.82743365
+refrigerator,bad0264b945d1114,present,0.23409091,0,0.67954546,0.99657536
+refrigerator,0a449146fd461376,present,0.5604839,0.24717286,0.9657258,0.84814215
+refrigerator,1664c338a8380c25,present,0.4328125,0.49583334,0.8,0.99791664
+refrigerator,15673dfba774d435,absent,,,,
+refrigerator,43642b95f572fb26,absent,,,,
+refrigerator,0f63b4f011d2df25,absent,,,,
+refrigerator,ce55bb81ea8736e6,absent,,,,
+refrigerator,86b12a1ce788541d,absent,,,,
+refrigerator,432170dba1f87a94,absent,,,,
+refrigerator,6d4c13ed56dff3b6,absent,,,,
+refrigerator,1bb9354b5ab7b139,absent,,,,
+refrigerator,b83eed6a7adfef83,absent,,,,
+refrigerator,f8542c7e9e00c98f,absent,,,,
+sink,5f2675ea5a0b89ba,present,0.13274336,0.50442475,0.27286136,0.6504425
+sink,445fa31c34b2126f,present,0,0.4265625,0.22083333,0.5359375
+sink,4afe952d531fb84a,present,0.3515625,0.21875,0.778125,0.6791667
+sink,83dc488a5b3dc577,present,0.038617887,0.646875,0.41260162,0.746875
+sink,6f54a0595482a2da,present,0.353125,0.6770833,0.6921875,0.95208335
+sink,a12ad8a06226a6dd,present,0,0.703125,0.375,0.840625
+sink,bdc4fdbed2bd2000,present,0.3625,0.1484375,0.71666664,0.4
+sink,bb794b5ae961f46e,present,0.559375,0.425,0.7765625,0.53541666
+sink,13d0a57ad8f518b6,absent,,,,
+sink,81d113c0790b98f6,absent,,,,
+sink,ead5ec887d5c02a7,absent,,,,
+sink,2cb84e34527db533,absent,,,,
+sink,003b53edf0d0773c,absent,,,,
+sink,daa62fa745f83a8e,absent,,,,
+sink,68f42c5bd9fec4a7,absent,,,,
+sink,1317f4022e2fae9b,absent,,,,
+sink,1feee75d0cd8b08c,absent,,,,
+sink,babe8d221fea79cf,absent,,,,
+sofa,68c23383812b22ed,present,0.53097343,0.25884956,0.73303837,0.5862832
+sofa,8c9d48ab47db69fe,present,0.11746988,0.61190474,0.48795182,0.7785714
+sofa,364741dd7ecf08bb,present,0.0890625,0.52916664,0.2828125,0.63958335
+sofa,d3d02580c922733f,present,0.13035715,0.4270073,0.49642858,0.8667883
+sofa,1546e9f31eec6118,present,0,0.5973451,0.16150442,0.75958705
+sofa,c0d85d81604a9c7d,present,0.70501477,0.6216814,0.899705,0.7721239
+sofa,6741a1e809ba8087,present,0.303125,0.5395833,0.7,0.84791666
+sofa,fa4ced6645e5f55e,present,0.17673048,0.5199115,0.53313696,0.9712389
+sofa,b1c542475122f234,absent,,,,
+sofa,f6e8d0a4d5d34558,absent,,,,
+sofa,5788e44e8dce4138,absent,,,,
+sofa,2c11ad18e93ab0b2,absent,,,,
+sofa,60b2b8b8be1dcd0e,absent,,,,
+sofa,100306243fe1178e,absent,,,,
+sofa,0e24fcbf5258e639,absent,,,,
+sofa,1a156849a45ceb8f,absent,,,,
+sofa,9874930b8d717184,absent,,,,
+sofa,4b5e056cdd09bcde,absent,,,,
+staircase,412e3fddac13e4cf,present,0.30833334,0.1015625,0.85625,1
+staircase,764e31f02b51f15d,present,0.16875,0.034375,1,0.9671875
+staircase,cce2a0f8109dfa90,present,0.2327189,0.40311173,0.7672811,0.8161245
+staircase,c9f15ab58375f193,present,0.059375,0.15625,0.628125,0.99791664
+staircase,20576213a2f24064,present,0.28822732,0.80963856,0.62516916,0.939759
+staircase,207c36392f3cb2e1,present,0.55,0.36875,0.7359375,0.49166667
+staircase,68a485c6716902c2,present,0.31041667,0.24726135,0.80833334,0.74491394
+staircase,7f26462acb0d1f01,present,0.22083333,0.09382716,0.8,1
+staircase,117e1bc184d38694,absent,,,,
+staircase,f0b99ff2e024d9c6,absent,,,,
+staircase,03fa9b3bec860271,absent,,,,
+staircase,1c0e64ba72ff8a71,absent,,,,
+staircase,3d57898a9be46b98,absent,,,,
+staircase,52442005e485a5d2,absent,,,,
+staircase,ab127af363a15ae8,absent,,,,
+staircase,903229d2a3f2f41c,absent,,,,
+staircase,394572c3a670b113,absent,,,,
+staircase,7e1a4afa1a3510aa,absent,,,,
+toilet,1feee75d0cd8b08c,present,0.28125,0.2796875,0.91875,0.9859375
+toilet,8872b7b84675a3c3,present,0.16875,0.10208333,0.459375,0.53125
+toilet,95d5ca4b41600b68,present,0.27797833,0.018050542,0.6624549,0.80866426
+toilet,a454d48e3458f39b,present,0.6875,0.039583333,1,0.82916665
+toilet,6bb3c263f0451b66,present,0.06284658,0.0670194,0.9279113,0.93474424
+toilet,bdc4fdbed2bd2000,present,0.0875,0.571875,0.57916665,0.95
+toilet,b12dfd0e4ca9b801,present,0.33970588,0.16186252,0.68235296,1
+toilet,034f70e57e0fe904,present,0.23541667,0,0.7375,0.9125
+toilet,13d0a57ad8f518b6,absent,,,,
+toilet,d0026045b7c45491,absent,,,,
+toilet,2cb84e34527db533,absent,,,,
+toilet,d765e2dae3ab8ada,absent,,,,
+toilet,6bf691e578a37832,absent,,,,
+toilet,05cbbf206ef2d1af,absent,,,,
+toilet,cd523d4215f86a88,absent,,,,
+toilet,56f8acab0199fd59,absent,,,,
+toilet,b976861850e3825f,absent,,,,
+toilet,43642b95f572fb26,absent,,,,
+wall clock,392496f577017a1d,present,0.07194245,0.030852994,0.9298561,0.95462793
+wall clock,8253cd1db5a452d3,present,0.6570397,0.22382672,0.8646209,0.4296029
+wall clock,3ab74389d3bcb310,present,0.3059867,0.3735294,0.67405766,0.6102941
+wall clock,1da93e9f53b1f632,present,0.014048532,0.03324808,0.48020434,0.96419436
+wall clock,5a9a9f8ec8fa737d,present,0.15662651,0.16238159,0.7301205,0.985115
+wall clock,33fec07745969ab2,present,0.646875,0.3625,0.8734375,0.59791666
+wall clock,0c7ddd5e10ccff0f,present,0.14864865,0.031837918,0.8063063,1
+wall clock,ac059780ee88a161,present,0.24583334,0.0828125,0.83958334,0.90625
+wall clock,188170f2749bfd14,absent,,,,
+wall clock,af8d1a37468217d2,absent,,,,
+wall clock,827a2849e38a4a52,absent,,,,
+wall clock,03e41dcc681a261f,absent,,,,
+wall clock,679cf87d57a5fb40,absent,,,,
+wall clock,a48cb8d7463ce313,absent,,,,
+wall clock,ffa01ff6c3160324,absent,,,,
+wall clock,c062b7546bcfceb5,absent,,,,
+wall clock,66132a275b4f3eb7,absent,,,,
+wall clock,4c9b4893b6225479,absent,,,,
+washing machine,b28a041b2b73d33a,present,0.0875,0.0171875,0.9,0.821875
+washing machine,2b811f2f8073003b,present,0.719764,0.39159292,1,1
+washing machine,ed834024da05b628,present,0.0020833334,0.1890625,0.95416665,0.9703125
+washing machine,58ab05415452f99c,present,0.21017699,0.04418262,0.7300885,0.994109
+washing machine,43642b95f572fb26,present,0.1375,0.35,0.40625,0.83125
+washing machine,2d280b735153949e,present,0.08038585,0.26458332,0.4533762,0.93125
+washing machine,9baa2412a1b56a5c,present,0,0.004962779,0.33508542,1
+washing machine,9ae5116274e79627,present,0.03068592,0.054151624,0.84837544,1
+washing machine,4244f089ccfaeebb,absent,,,,
+washing machine,416afb9920bce870,absent,,,,
+washing machine,5a24eda4be5bbb5c,absent,,,,
+washing machine,340b74944f315105,absent,,,,
+washing machine,6a6c4348e1313a0d,absent,,,,
+washing machine,691833af9d1f36e9,absent,,,,
+washing machine,7c22b9b314f3f611,absent,,,,
+washing machine,24b9c31b668037b1,absent,,,,
+washing machine,e9e2bbd07eb57f09,absent,,,,
+washing machine,de9eb1a7f20bf394,absent,,,,
+whiteboard,d2879833fb8293c5,present,0,0.14791666,1,0.825
+whiteboard,4e3e53b157040afb,present,0,0,0.75578034,0.92325056
+whiteboard,ea8304d584aaa1ae,present,0.30182928,0,0.9512195,0.9379015
+whiteboard,c2ca29413e772f21,present,0.084375,0.20416667,0.6984375,0.65833336
+whiteboard,609d72a7423049e3,present,0.3765625,0.15416667,0.9578125,1
+whiteboard,d7f4e10e1270780f,present,0.24117647,0.09090909,1,1
+whiteboard,26d995aae6afc6c3,present,0.49621785,0.42887932,0.60816944,0.6185345
+whiteboard,ca13dcbbe5ec535a,present,0.0390625,0.07083333,0.9796875,0.90833336
+whiteboard,6946df09fdf50b9e,absent,,,,
+whiteboard,2c50eb5f57a71813,absent,,,,
+whiteboard,1747c1fbddfe404f,absent,,,,
+whiteboard,9ce0659208053303,absent,,,,
+whiteboard,a74457d42675c2a7,absent,,,,
+whiteboard,a04c8cb08b6d2e53,absent,,,,
+whiteboard,1d53d4a7d7473fa3,absent,,,,
+whiteboard,9d76233869330e41,absent,,,,
+whiteboard,049334c450dc85d5,absent,,,,
+whiteboard,248dd18862415f4f,absent,,,,
+window,a5da86845965bd47,present,0.321875,0.53125,0.45,0.71666664
+window,4e69197e9ff6755e,present,0.16068643,0,0.45085803,0.15448852
+window,304fd1df0b899a89,present,0.04375,0.0020833334,0.190625,0.42916667
+window,dfa0e830a6383ed9,present,0.18601191,0.16630197,0.3392857,0.4157549
+window,82ae72b4699e1ebf,present,0,0.054166667,1,0.48125
+window,564f8edc2965ffef,present,0.5825959,0.33628318,0.7300885,0.49557522
+window,1ed1fae0b668cedf,present,0.6059113,0.21471173,0.75697863,0.48707753
+window,e976dd6b3df49c95,present,0.13176896,0.15884477,0.7635379,0.9025271
+window,d2879833fb8293c5,absent,,,,
+window,b1c542475122f234,absent,,,,
+window,262dd05d50281235,absent,,,,
+window,472e52d1012b8d83,absent,,,,
+window,4663a37552b224c8,absent,,,,
+window,275cfd4ecf1eeba3,absent,,,,
+window,008d986cbf37ca04,absent,,,,
+window,ead5ec887d5c02a7,absent,,,,
+window,b071de442ec2cf28,absent,,,,
+window,baf6012655ce01a9,absent,,,,
+window blinds,8d5ad3659915d9d3,present,0.084070794,0.0044247787,0.33923304,0.19690265
+window blinds,f06b8a019bbf6ae1,present,0.13,0.37,0.8325,0.848
+window blinds,8bc046d2fe45b3ab,present,0.53244835,0.1039823,0.899705,0.8097345
+window blinds,06e88295e0f6689b,present,0.007342144,0.06666667,0.20851688,0.95111114
+window blinds,a160300d17b52ae5,present,0.16720779,0.27108434,0.45616883,0.9538153
+window blinds,18992e1b224efa1b,present,0.4992272,0.010548524,1,0.907173
+window blinds,be7dab7e997c8953,present,0.21119134,0.077617325,0.76534295,0.91516244
+window blinds,60dca0a045efd251,present,0.18625277,0.12960236,0.5365854,0.39911634
+window blinds,20db3215e6d7db4d,absent,,,,
+window blinds,a78676a6d1f281ff,absent,,,,
+window blinds,e8f966b42918443f,absent,,,,
+window blinds,4511c8dc7302c7eb,absent,,,,
+window blinds,8adcb6384d9c12db,absent,,,,
+window blinds,385c9d1d9a5ec1bd,absent,,,,
+window blinds,5f3845ff39735647,absent,,,,
+window blinds,93ab0b0e6509f1f3,absent,,,,
+window blinds,19c6ce43341d4bc7,absent,,,,
+window blinds,d25f55c51cc802da,absent,,,,

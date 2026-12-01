@@ -195,7 +195,7 @@ extension Part {
         let item = reference.detection
         let width = item.lidarFrontEstimate.map { Double($0.widthCM) }
         return Part(id: id, name: item.name, wall: metadata?.wall ?? item.spatial?.wallLabel ?? "",
-                    position: metadata?.position ?? "", kind: item.name, typeSource: "Billedforslag · YOLOE",
+                    position: metadata?.position ?? "", kind: item.name, typeSource: item.typeSource,
                     width: width, widthSource: width == nil ? Self.unspecifiedWidthMethod : Self.lidarWidthMethod,
                     condition: "Ikke vurderet", photo: photo.assetPath, detection: reference)
     }
