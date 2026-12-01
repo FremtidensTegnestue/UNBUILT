@@ -1,0 +1,171 @@
+import CoreImage
+import UIKit
+import XCTest
+@testable import UNBUILT
+
+@MainActor
+final class BuildingPartCatalogueTests: XCTestCase {
+    private func fixture(_ name: String) throws -> URL {
+        try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "jpg"))
+    }
+
+    private func preview(_ url: URL) async throws -> [LivePartSegment] {
+        let image = try OriginalImage.thumbnail(url, maxSize: 960)
+        var buffer: CVPixelBuffer?
+        XCTAssertEqual(CVPixelBufferCreate(nil, image.height, image.width, kCVPixelFormatType_32BGRA,
+                                           [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &buffer), kCVReturnSuccess)
+        let pixels = try XCTUnwrap(buffer)
+        CIContext().render(CIImage(cgImage: image).oriented(.left), to: pixels)
+        return try await PhotoAnalysis.shared.liveSegments(pixels)
+    }
+
+    private func attachOverlay(_ parts: [LivePartSegment], photo url: URL, name: String) throws {
+        let photo = UIImage(cgImage: try OriginalImage.thumbnail(url, maxSize: 760))
+        let bounds = CGRect(origin: .zero, size: photo.size), overlay = LivePartOverlay()
+        overlay.frame = bounds
+        let frame = LivePartFrame(timestamp: 0, luminance: [0], viewport: bounds.size, portraitImageRect: bounds)
+        _ = overlay.show(parts, frame: frame)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(bounds: bounds, format: format).image { context in
+            photo.draw(in: bounds)
+            overlay.layer.render(in: context.cgContext)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Kameraforslag – " + name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testRealPhotosReachPreviewFieldBookSearchAndExport() async throws {
+        let catalogue = try XCTUnwrap(BuildingPartCatalogue.shared)
+        XCTAssertEqual(catalogue.labels.count, 84)
+        XCTAssertEqual(Array(catalogue.labels.prefix(8)), ["radiator", "door", "window", "sink", "toilet",
+                                                           "light fixture", "electrical outlet", "cabinet"])
+        XCTAssertEqual(Set(catalogue.names.values).count, catalogue.labels.count)
+        let book = FieldBook(demoOnly: true), motor = try XCTUnwrap(book.motor)
+        let projectID = try XCTUnwrap(book.projects.last?.id), roomID = try XCTUnwrap(book.startRoom(projectID))
+        let targets: [String: [(id: String, name: String, center: CGPoint)]] = [
+            "kitchen": [("faucet", "Vandhane", CGPoint(x: 0.34, y: 0.71)), ("oven", "Ovn", CGPoint(x: 0.70, y: 0.87))],
+            "washroom": [("urinal", "Urinal", CGPoint(x: 0.11, y: 0.55)),
+                         ("urinal", "Urinal", CGPoint(x: 0.29, y: 0.52)),
+                         ("urinal", "Urinal", CGPoint(x: 0.42, y: 0.47))]
+        ]
+        var observations: [String] = []
+        for name in ["kitchen", "washroom", "solar-roof", "extinguisher", "pallet"] {
+            let url = try fixture(name), id = UUID()
+            let priorJobs = try motor.jobs(roomID: roomID)
+            let live = try await preview(url)
+            if targets[name] != nil { try attachOverlay(live, photo: url, name: name) }
+            XCTAssertEqual(try motor.jobs(roomID: roomID), priorJobs)
+            let bytes = try Data(contentsOf: url)
+            try await book.ingest(bytes, photoID: id, projectID: projectID, roomID: roomID,
+                                  metadata: PhotoCaptureMetadata(source: "Filer"))
+            let room = try XCTUnwrap(book.room(projectID, roomID))
+            let job = try XCTUnwrap(book.photoJobs[roomID]?.first { $0.photo.id == id })
+            XCTAssertEqual(job.state, .done, job.error ?? "")
+            XCTAssertEqual(job.revision, PhotoAnalysis.detectionTask.revision)
+            let saved = room.allSources.filter { $0.detection?.jobID == job.id }
+            let boxes = try XCTUnwrap(book.photoResults[job.id]?.result.decode([Detection].self))
+            XCTAssertEqual(saved.count, boxes.count)
+            for target in targets[name] ?? [] {
+                let found = try XCTUnwrap(live.first { $0.detection.label == target.id && $0.detection.box.contains(target.center) })
+                XCTAssertEqual(found.detection.name, target.name)
+                XCTAssertFalse(try XCTUnwrap(found.mask).isEmpty)
+                let part = try XCTUnwrap(saved.first { $0.detection?.detection.label == target.id &&
+                                                      $0.detection?.detection.box.contains(target.center) == true })
+                XCTAssertEqual(part.name, target.name)
+                XCTAssertEqual(part.kind, target.name)
+                XCTAssertEqual(SearchFilters(target.name).hit(part, in: room)?.part.id, part.id)
+                XCTAssertEqual(part.typeSource, "Billedforslag · YOLOE")
+            }
+            func describe(_ items: [Detection]) -> String {
+                items.map { "\($0.label) \(String(format: "%.2f", $0.confidence))" }.joined(separator: ", ")
+            }
+            observations.append("\(name): live [\(describe(live.map(\.detection)))] · saved [\(describe(boxes))]")
+        }
+        let log = observations.joined(separator: "\n")
+        print(log)
+        let proof = XCTAttachment(string: log)
+        proof.name = "Lokale modelresultater på Wikimedia-fotos"
+        proof.lifetime = .keepAlways
+        add(proof)
+
+        let staging = motor.directory.appendingPathComponent("kontrol.partial")
+        let snapshot = try motor.beginExport(projectID: projectID, roomID: roomID, staging: staging)
+        var fixtures: [String: ExportFixture] = [:]
+        let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
+        let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: roomID)
+        for target in ["Vandhane", "Ovn", "Urinal"] {
+            XCTAssertTrue(reports.html.contains(target))
+            XCTAssertTrue(reports.csv.contains(target))
+            let source = try XCTUnwrap(manifest.rooms.first?.parts.flatMap(\.sources).first { $0.kind == target })
+            let passport = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/\(source.id).json") })
+            let data = Data(passport.content.utf8)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let record = try XCTUnwrap((json["sources"] as? [[String: Any]])?.first)
+            let detection = try XCTUnwrap(record["detection"] as? [String: Any])
+            XCTAssertEqual(detection["modelLabel"] as? String, source.detection?.detection.label)
+            XCTAssertEqual((detection["analysis"] as? [String: Any])?["modelRevision"] as? String, PhotoAnalysis.detectionTask.revision)
+        }
+    }
+
+    func testCompletedAndInterruptedLegacyJobsKeepTheirIDsAndExecutedRevisions() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let room = Room(name: "Tidligere rum"), project = Project(name: "Test", rooms: [room])
+        let current = PhotoAnalysis.detectionTask
+        let legacy = PhotoTask(task: current.task, revision: try XCTUnwrap(current.supersedes))
+        let ids = (0..<3).map { _ in UUID() }, bytes = try Data(contentsOf: fixture("kitchen"))
+        let metadata = PhotoCaptureMetadata(source: "Filer")
+        let payload = try MotorPayload(schema: "field-photo/1", value: metadata)
+        var jobIDs: [Int64] = []
+        do {
+            let motor = try LocalMotor(directory: directory)
+            _ = try motor.saveCatalogue([project], imagePackReady: true, expectedRevision: 0)
+            for id in ids {
+                let jobs = try motor.captureOriginal(bytes, photoID: id, roomID: room.id, fileExtension: "jpeg",
+                                                     contentType: "public.jpeg", metadata: payload, tasks: [legacy])
+                jobIDs.append(try XCTUnwrap(jobs.first?.id))
+            }
+            let old = try XCTUnwrap(motor.claim(task: legacy.task))
+            let prior = Detection(index: 7, label: "sink", confidence: 0.8, box: CGRect(x: 0.3, y: 0.7, width: 0.3, height: 0.1))
+            try motor.complete(old, result: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [prior]))
+            let retry = try XCTUnwrap(motor.claim(task: legacy.task))
+            try motor.fail(retry, error: "Afbrudt")
+            _ = try XCTUnwrap(motor.claim(task: legacy.task)) // interrupted before completion
+        }
+        let book = FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
+        let motor = try XCTUnwrap(book.motor)
+        let recovered = try XCTUnwrap(motor.claim(task: current.task, revision: current.revision, supersedes: current.supersedes))
+        XCTAssertEqual(recovered.id, jobIDs[2])
+        XCTAssertEqual(recovered.revision, current.revision)
+        XCTAssertEqual(recovered.requestedRevision, legacy.revision)
+        let failed = try motor.fail(recovered, error: "Udskudt")
+        XCTAssertEqual(failed.revision, current.revision)
+        try motor.retry(failed.id)
+        let oldPart = try XCTUnwrap(book.room(project.id, room.id)?.parts.first)
+        XCTAssertTrue(book.updateRoom(project.id, room.id) { $0.parts[0].name = "Min vask" })
+        try await book.ingest(bytes, photoID: ids[0], projectID: project.id, roomID: room.id,
+                              fileExtension: "jpeg", metadata: metadata)
+        let retry = try XCTUnwrap(book.photoJobs[room.id]?.first { $0.id == jobIDs[1] })
+        XCTAssertEqual(retry.state, .retryable)
+        try await book.retryPhoto(retry)
+        let jobs = try XCTUnwrap(book.photoJobs[room.id])
+        XCTAssertEqual(jobs.map(\.id), jobIDs)
+        XCTAssertEqual(jobs.map(\.requestedRevision), Array(repeating: legacy.revision, count: 3))
+        XCTAssertEqual(jobs.map(\.revision), [legacy.revision, current.revision, current.revision])
+        XCTAssertEqual(jobs.map(\.attempt), [1, 2, 3])
+        XCTAssertTrue(jobs.allSatisfy { $0.state == .done })
+        let sources = try XCTUnwrap(book.room(project.id, room.id)?.allSources)
+        XCTAssertEqual(sources.first { $0.id == oldPart.id }?.name, "Min vask")
+        XCTAssertEqual(sources.filter { $0.detection?.photoID == ids[0] }.map(\.id), [oldPart.id])
+        for id in jobIDs.dropFirst() {
+            XCTAssertTrue(sources.contains { $0.detection?.jobID == id && $0.detection?.detection.label == "faucet" })
+        }
+        try await book.ingest(bytes, photoID: ids[2], projectID: project.id, roomID: room.id,
+                              fileExtension: "jpeg", metadata: metadata)
+        XCTAssertEqual(book.photoJobs[room.id]?.map(\.id), jobIDs)
+        XCTAssertEqual(book.room(project.id, room.id)?.allSources.map(\.id), sources.map(\.id))
+    }
+}

@@ -401,6 +401,7 @@ private struct RoomScannerScreen: View {
                 if let view = scanner.captureView {
                     RoomCameraPreview(view: view)
                         .overlay { PartOverlayView(view: scanner.liveParts.overlay).allowsHitTesting(false) }
+                        .overlay(alignment: .topTrailing) { LiveFindingsButton(preview: scanner.liveParts).padding(8) }
                 }
             }
             Text(scanner.ended ? scanner.status : failure ?? scanner.status).multilineTextAlignment(.center)

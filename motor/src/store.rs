@@ -56,6 +56,8 @@ pub enum Command {
     },
     Claim {
         task: String,
+        revision: Option<String>,
+        supersedes: Option<String>,
     },
     Fail {
         id: i64,
@@ -106,7 +108,7 @@ pub fn open(path: &str) -> Result<Connection> {
             }
             tx.execute_batch(include_str!("schema.sql"))?;
         }
-        1..=3 => (),
+        1..=4 => (),
         _ => return Err(format!("Unsupported database version {version}").into()),
     }
     if version < 2 {
@@ -114,6 +116,12 @@ pub fn open(path: &str) -> Result<Connection> {
     }
     if version < 3 {
         tx.execute_batch(include_str!("deletion_v3.sql"))?;
+    }
+    if version < 4 {
+        // The requested revision remains part of the idempotency key.
+        tx.execute_batch(
+            "ALTER TABLE jobs ADD COLUMN executed_revision TEXT; PRAGMA user_version=4;",
+        )?;
     }
     tx.execute(
         "UPDATE jobs SET state='pending', error=NULL WHERE state='running'",
@@ -126,7 +134,7 @@ pub fn open(path: &str) -> Result<Connection> {
 }
 
 const JOB_SELECT: &str =
-    "SELECT j.id,p.id,p.room,p.asset,p.part,p.metadata,p.content_type,j.task,j.revision,j.state,j.attempt,j.error,j.input
+    "SELECT j.id,p.id,p.room,p.asset,p.part,p.metadata,p.content_type,j.task,COALESCE(j.executed_revision,j.revision),j.state,j.attempt,j.error,j.input,j.revision
     FROM jobs j JOIN photos p ON p.id=j.photo";
 
 pub(super) fn photo_row(r: &Row, start: usize) -> rusqlite::Result<Photo> {
@@ -158,6 +166,7 @@ fn job_row(r: &Row) -> rusqlite::Result<Value> {
         "photo": photo_row(r, 1)?,
         "task": r.get::<_,String>(7)?,
         "revision": r.get::<_,String>(8)?,
+        "requestedRevision": r.get::<_,String>(13)?,
         "state": r.get::<_,String>(9)?,
         "attempt": r.get::<_,i64>(10)?,
         "error": r.get::<_,Option<String>>(11)?,
@@ -333,7 +342,11 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
             revision,
             input,
         } => enqueue(&tx, &photo, &task, &revision, &input)?,
-        Claim { task } => {
+        Claim {
+            task,
+            revision,
+            supersedes,
+        } => {
             let id: Option<i64> = tx
                 .query_row(
                     "SELECT id FROM jobs WHERE state='pending' AND task=?1 ORDER BY id LIMIT 1",
@@ -343,8 +356,10 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
                 .optional()?;
             if let Some(id) = id {
                 tx.execute(
-                    "UPDATE jobs SET state='running',attempt=attempt+1 WHERE id=?1",
-                    [id],
+                    "UPDATE jobs SET state='running',attempt=attempt+1,executed_revision=
+                     CASE WHEN COALESCE(executed_revision,revision)=?2 AND ?3 IS NOT NULL THEN ?3
+                          ELSE executed_revision END WHERE id=?1",
+                    params![id, supersedes, revision],
                 )?;
                 job(&tx, id)?
             } else {

@@ -35,6 +35,7 @@ struct MotorPhoto: Codable, Equatable, Identifiable {
 struct PhotoTask: Codable, Equatable {
     let task: String
     let revision: String
+    var supersedes: String? = nil
     var input: MotorPayload? = nil
 }
 
@@ -45,6 +46,7 @@ struct PhotoJob: Codable, Equatable, Identifiable {
     let task: String
     let revision: String
     let input: MotorPayload?
+    var requestedRevision: String? = nil
     let state: State
     let attempt: Int64
     let error: String?
@@ -202,7 +204,9 @@ final class LocalMotor: @unchecked Sendable {
         return try send(Request(op: "enqueue", photo: photo, task: task, revision: revision, input: input))
     }
 
-    func claim(task: String) throws -> PhotoJob? { try send(Request(op: "claim", task: task)) }
+    func claim(task: String, revision: String? = nil, supersedes: String? = nil) throws -> PhotoJob? {
+        try send(Request(op: "claim", task: task, revision: revision, supersedes: supersedes))
+    }
 
     @discardableResult
     func complete(_ job: PhotoJob, result: MotorPayload) throws -> PhotoObservation {
@@ -258,6 +262,7 @@ final class LocalMotor: @unchecked Sendable {
         var photo: MotorPhoto? = nil
         var task: String? = nil
         var revision: String? = nil
+        var supersedes: String? = nil
         var input: MotorPayload? = nil
         var id: Int64? = nil
         var attempt: Int64? = nil

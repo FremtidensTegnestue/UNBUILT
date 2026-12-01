@@ -71,7 +71,9 @@ final class LivePartPreviewTests: XCTestCase {
             XCTAssertEqual(viewPoint.x, center.x * size.width, accuracy: 0.01)
             XCTAssertEqual(viewPoint.y, center.y * height - crop, accuracy: 0.01)
         }
-        XCTAssertTrue(try XCTUnwrap(predictions).contains { $0.detection.name == "Dør" && $0.mask != nil })
+        for name in ["Dør", "Stol"] {
+            XCTAssertTrue(try XCTUnwrap(predictions).contains { $0.detection.name == name && $0.mask != nil })
+        }
         try await waitUntil { preview.overlay.isAccessibilityElement }
         XCTAssertTrue(try XCTUnwrap(preview.overlay.accessibilityValue).contains("Radiator (2)"))
 
@@ -118,6 +120,47 @@ final class LivePartPreviewTests: XCTestCase {
         XCTAssertLessThanOrEqual(large.width, proposal.width)
         XCTAssertGreaterThan(large.height, normal.height + 16)
         XCTAssertLessThan(large.height, proposal.height)
+    }
+
+    func testCrowdedCameraAndTrackedRoomListIncludesUncaptionedVisibleBoxes() async throws {
+        let viewport = CGSize(width: 350, height: 484)
+        let crop = CGAffineTransform(a: 1.5, b: 0, c: 0, d: 1, tx: -0.25, ty: 0)
+        let rotation = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 1, ty: 0)
+        let viewportRect = CGRect(origin: .zero, size: viewport)
+        let photoFrame = LivePartFrame(timestamp: 1, luminance: [10], viewport: viewport,
+                                       portraitImageRect: CGRect(x: -87.5, y: 0, width: 525, height: viewport.height))
+        let roomFrame = LivePartFrame(timestamp: 1, camera: matrix_identity_float4x4, viewport: viewport,
+                                      displayTransform: rotation.concatenating(crop))
+        func part(_ index: Int, _ label: String, _ box: CGRect) -> LivePartSegment {
+            LivePartSegment(detection: Detection(index: index, label: label, confidence: 0.9, box: box), mask: nil)
+        }
+        let parts = (0..<14).map { index in
+            part(index, "chair", CGRect(x: 0.20 + 0.14 * Double(index % 4), y: 0.18 * Double(index / 4),
+                                        width: 0.10, height: 0.12))
+        } + [part(14, "oven", CGRect(x: 0.7, y: 0.70, width: 0.09, height: 0.12)),
+             part(15, "light switch", CGRect(x: 0.47, y: 0.80, width: 0.002, height: 0.005)),
+             part(16, "toilet", CGRect(x: 0.02, y: 0.60, width: 0.03, height: 0.12))]
+        for frame in [photoFrame, roomFrame] {
+            var time = 1.0
+            let preview = LivePartPreview(defaults: try settings(), now: { time })
+            preview.overlay.frame = viewportRect
+            preview.refresh(frame, analyze: { parts }, currentFrame: { frame })
+            try await waitUntil { preview.overflow != nil }
+            let snapshot = try XCTUnwrap(preview.overflow)
+            XCTAssertEqual(snapshot.count, 16)
+            XCTAssertEqual(snapshot.names, ["Lyskontakt", "Ovn", "Stol (14)"])
+            XCTAssertEqual(preview.overlay.accessibilityValue, "Stol (6)")
+            time += 1
+            preview.refresh(frame, analyze: { parts }, currentFrame: { frame })
+            XCTAssertNil(preview.overflow)
+            XCTAssertFalse(preview.overlay.isAccessibilityElement)
+            XCTAssertEqual(snapshot.count, 16)
+            preview.setVisible(false)
+            preview.refresh(frame, analyze: { XCTFail("Hidden preview ran inference"); return parts }, currentFrame: { frame })
+            XCTAssertNil(preview.overflow)
+        }
+        let sparse = LivePartOverlay()
+        XCTAssertNil(sparse.show([parts[0]], frame: roomFrame))
     }
 
     func testSingleFlightVisibilityPersistenceAndStaleResults() async throws {
@@ -734,6 +777,8 @@ final class PhotoViewfinderTests: XCTestCase {
         func hasRadiator() -> Bool { live.overlay.accessibilityValue?.contains("Radiator") == true }
         try await waitFor(hasRadiator, timeout: 45)
         let latency = CACurrentMediaTime() - start
+        let listButton = try XCTUnwrap(controller.children.compactMap { $0 as? UIHostingController<LiveFindingsButton> }.first)
+        XCTAssertTrue(listButton.rootView.preview === live)
         let screenshot = snapshot()
         let shown = try XCTUnwrap(live.displayed)
         let scale = max(size.width / roomImage.size.width, size.height / roomImage.size.height)

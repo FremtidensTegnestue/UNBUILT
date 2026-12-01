@@ -1,6 +1,7 @@
 import Accelerate
 import CoreImage
 import CoreML
+import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
 import Vision
@@ -43,15 +44,38 @@ struct Detection: Codable, Hashable {
         hasher.combine(box.height)
     }
 
-    static let labels = ["radiator", "door", "window", "sink", "toilet", "light fixture", "electrical outlet", "cabinet"]
-    static let names = ["Radiator", "Dør", "Vindue", "Vask", "Toilet", "Lampe", "Stikkontakt", "Skab"]
-    var name: String { Self.labels.firstIndex(of: label).map { Self.names[$0] } ?? label }
+    var name: String { BuildingPartCatalogue.shared?.names[label] ?? label }
 
     static func countedNames(_ detections: [Self]) -> [String] {
         Dictionary(grouping: detections, by: \.name).sorted { $0.key < $1.key }.map { name, items in
             items.count == 1 ? name : "\(name) (\(items.count))"
         }
     }
+}
+
+/// Row order is the class index compiled into BuildingParts.mlpackage.
+struct BuildingPartCatalogue {
+    let labels: [String]
+    let names: [String: String]
+    let checksum: String
+
+    static let shared: Self? = {
+        guard let url = Bundle.main.url(forResource: "BuildingParts", withExtension: "tsv"),
+              let data = try? Data(contentsOf: url), let tsv = String(data: data, encoding: .utf8) else { return nil }
+        let lines = tsv.split(separator: "\n")
+        guard lines.first == "id\tname" else { return nil }
+        var labels: [String] = [], names: [String: String] = [:]
+        for line in lines.dropFirst() {
+            let fields = line.split(separator: "\t")
+            guard fields.count == 2 else { return nil }
+            let label = String(fields[0])
+            guard names[label] == nil else { return nil }
+            labels.append(label)
+            names[label] = String(fields[1])
+        }
+        let checksum = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return Self(labels: labels, names: names, checksum: checksum)
+    }()
 }
 
 struct DetectionReference: Codable, Hashable {
@@ -91,7 +115,7 @@ enum OriginalImage {
 
 actor PhotoAnalysis {
     static let shared = PhotoAnalysis()
-    static let detectionTask = PhotoTask(task: "detect.building-parts", revision: "yoloe-26s-seg/1")
+    static let detectionTask = PhotoTask(task: "detect.building-parts", revision: "yoloe-26s-seg/2", supersedes: "yoloe-26s-seg/1")
     static let ocrTask = PhotoTask(task: "read.nameplate", revision: "apple-vision/3")
     static let detectionsSchema = "building-part-boxes/1"
     static let textSchema = "nameplate-lines/1"
@@ -106,8 +130,16 @@ actor PhotoAnalysis {
         let configuration = MLModelConfiguration()
         #if targetEnvironment(simulator)
         configuration.computeUnits = .cpuOnly
+        #else
+        configuration.computeUnits = .cpuAndNeuralEngine
         #endif
         let model = try MLModel(contentsOf: url, configuration: configuration)
+        guard let catalogue = BuildingPartCatalogue.shared,
+              let metadata = model.modelDescription.metadata[.creatorDefinedKey] as? [String: String],
+              metadata["unbuilt.catalogue.sha256"] == catalogue.checksum,
+              metadata["unbuilt.revision"] == Self.detectionTask.revision else {
+            throw MotorError("Billedmodel og typekatalog passer ikke sammen.")
+        }
         detector = model
         return model
     }
@@ -126,7 +158,7 @@ actor PhotoAnalysis {
 
     func drain(_ motor: LocalMotor) throws {
         for task in [Self.detectionTask, Self.ocrTask, SurfaceModel.task] {
-            while let job = try motor.claim(task: task.task) {
+            while let job = try motor.claim(task: task.task, revision: task.revision, supersedes: task.supersedes) {
                 do {
                     guard job.revision == task.revision else {
                         throw MotorError("Analyseversionen " + job.revision + " er ikke tilgængelig.")
@@ -169,6 +201,7 @@ actor PhotoAnalysis {
         }
     }
 
+    static let previewMaskLimit = 12
     private let cameraContext = CIContext(options: [.cacheIntermediates: false])
 
     /// The portrait-locked rear camera provides landscape sensor pixels. Keep one sensor buffer
@@ -184,10 +217,11 @@ actor PhotoAnalysis {
         }
         try Task.checkCancellation()
         var segments = try analyze(image, preview: true, measureRadiators: calibration != nil)
-        if let calibration, segments.contains(where: { $0.detection.label == "radiator" }) {
+        let radiatorIndices = segments.indices.prefix(Self.previewMaskLimit).filter { segments[$0].detection.label == "radiator" }
+        if let calibration, !radiatorIndices.isEmpty {
             try Task.checkCancellation()
             let projector = calibration()
-            for index in segments.indices {
+            for index in radiatorIndices {
                 segments[index].radiatorReading = projector.radiatorFront(segments[index])
             }
         }
@@ -196,6 +230,7 @@ actor PhotoAnalysis {
 
     private func analyze(_ image: CGImage, preview: Bool, measureRadiators: Bool) throws -> [LivePartSegment] {
         let model = try loadDetector()
+        guard let labels = BuildingPartCatalogue.shared?.labels else { throw MotorError("Typekataloget mangler.") }
         let size = CGSize(width: image.width, height: image.height)
         let side = 640
         let scale = CGFloat(side) / max(size.width, size.height)
@@ -219,39 +254,42 @@ actor PhotoAnalysis {
             throw MotorError("Billedmodellen gav et ukendt resultat.")
         }
         var detections: [Detection] = []
+        var proposals = Set<SIMD4<Double>>()
         for row in 0..<300 {
             func value(_ col: Int) -> Double { rows[[0, NSNumber(value: row), NSNumber(value: col)]].doubleValue }
             let score = value(4)
             guard score >= 0.45, score <= 1, let label = Int(exactly: value(5)),
-                  Detection.labels.indices.contains(label) else { continue }
+                  labels.indices.contains(label) else { continue }
             let x = value(0), y = value(1), right = value(2), bottom = value(3)
             guard x.isFinite, y.isFinite, right.isFinite, bottom.isFinite, right > x, bottom > y else { continue }
+            // YOLOE ranks (proposal, class) pairs by score. Two labels can share the
+            // exact same four coordinates and mask coefficients; keep the winning label.
+            guard proposals.insert(SIMD4(x, y, right, bottom)).inserted else { continue }
             let raw = CGRect(x: (x - left) / fitted.width, y: (y - top) / fitted.height,
                              width: (right - x) / fitted.width, height: (bottom - y) / fitted.height)
             let box = raw.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
             guard !box.isEmpty, !box.isNull else { continue }
-            detections.append(Detection(index: row, label: Detection.labels[label], confidence: score, box: box))
+            detections.append(Detection(index: row, label: labels[label], confidence: score, box: box))
         }
-        let candidates = preview ? Array(detections.sorted { $0.confidence > $1.confidence }.prefix(12)) : detections
-        guard preview || (measureRadiators && candidates.contains { $0.label == "radiator" }) else {
-            return candidates.map { LivePartSegment(detection: $0, mask: nil) }
+        guard preview || (measureRadiators && detections.contains { $0.label == "radiator" }) else {
+            return detections.map { LivePartSegment(detection: $0, mask: nil) }
         }
         guard let prototypes = arrays.first(where: { $0.shape.map(\.intValue) == [1, 32, 160, 160] && $0.dataType == .float32 }) else {
-            return candidates.map { LivePartSegment(detection: $0, mask: nil) }
+            return detections.map { LivePartSegment(detection: $0, mask: nil) }
         }
         let content = CGRect(origin: CGPoint(x: left, y: top), size: fitted)
         return try prototypes.withUnsafeBytes { bytes in
             let values = bytes.bindMemory(to: Float.self)
             let strides = prototypes.strides.map(\.intValue)
-            return try candidates.compactMap { detection in
+            return try detections.enumerated().map { position, detection in
                 try Task.checkCancellation()
+                if preview && position >= Self.previewMaskLimit { return LivePartSegment(detection: detection, mask: nil) }
                 let measure = measureRadiators && detection.label == "radiator"
                 if !preview && !measure { return LivePartSegment(detection: detection, mask: nil) }
                 let row = NSNumber(value: detection.index)
                 let coefficients = (6..<38).map { rows[[0, row, NSNumber(value: $0)]].floatValue }
                 let mask = Self.mask(box: detection.box, content: content, values: values,
                                      strides: strides, coefficients: coefficients)
-                if mask.isEmpty && preview && !measure { return nil }
                 return LivePartSegment(detection: detection, mask: mask.isEmpty ? nil : mask)
             }
         }

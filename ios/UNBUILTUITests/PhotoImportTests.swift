@@ -30,6 +30,14 @@ final class PhotoImportTests: XCTestCase {
         button.tap()
     }
 
+    private func musicRoomSuggestionCount() throws -> Int {
+        let total = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+ mulige dele$")).firstMatch
+        XCTAssertTrue(total.waitForExistence(timeout: 20), app.debugDescription)
+        let count = try XCTUnwrap(Int(total.label.prefix(while: \.isNumber)))
+        XCTAssertGreaterThanOrEqual(count, 3) // The door and the two distinct radiators.
+        return count
+    }
+
     private func importLatest() {
         tap("Vælg foto")
         let first = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
@@ -146,15 +154,15 @@ final class PhotoImportTests: XCTestCase {
         tap("Stationshuset")
         tap("Start rum")
         importLatest()
-        XCTAssertTrue(app.staticTexts["3 mulige dele"].waitForExistence(timeout: 20))
+        let count = try musicRoomSuggestionCount()
         tap("Gennemgå rum")
         tap("part-F-001")
         menu("Slet del")
         confirm("Slet del")
-        XCTAssertTrue(app.staticTexts["2 dele"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["\(count - 1) dele"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["part-F-001"].exists)
         app.buttons.containing(.staticText, identifier: "Rumfotos").firstMatch.tap()
-        app.buttons.containing(.staticText, identifier: "2 fund").firstMatch.tap()
+        app.buttons.containing(.staticText, identifier: "\(count - 1) fund").firstMatch.tap()
         tap("Slet foto")
         confirm("Annuller")
         tap("Luk")
@@ -196,8 +204,10 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertFalse(app.buttons["Tag foto"].exists)
         XCTAssertFalse(app.buttons["Afslut scanning"].exists)
         importLatest()
-        let finds = app.staticTexts["Seneste foto · Dør · Radiator (2)"]
+        let finds = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@ AND label CONTAINS %@",
+                                                         "Seneste foto · Dør", "Radiator (2)", "Stol")).firstMatch
         XCTAssertTrue(finds.waitForExistence(timeout: 20), app.debugDescription)
+        let count = try musicRoomSuggestionCount()
         XCTAssertTrue(app.staticTexts["Rumfotos (1)"].exists)
         captureComparison("Seneste rumfoto · musiklokalet")
 
@@ -211,7 +221,7 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Ingen fund på seneste foto"].waitForExistence(timeout: 20))
         XCTAssertFalse(finds.exists)
         XCTAssertTrue(app.staticTexts["Rumfotos (2)"].exists)
-        XCTAssertTrue(app.staticTexts["3 mulige dele"].exists)
+        XCTAssertTrue(app.staticTexts["\(count) mulige dele"].exists)
         tap("back")
         XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons.containing(.staticText, identifier: "Rum 2").firstMatch.exists)
@@ -316,7 +326,7 @@ final class PhotoImportTests: XCTestCase {
         tap("Stationshuset")
         tap("Start rum")
         importLatest()
-        XCTAssertTrue(app.staticTexts["3 mulige dele"].waitForExistence(timeout: 20))
+        _ = try musicRoomSuggestionCount()
         tap("Gennemgå rum")
         tap("Sammenlign to dele")
         tap("part-F-001")
@@ -365,7 +375,7 @@ final class PhotoImportTests: XCTestCase {
         tap("Stationshuset")
         tap("Start rum")
         importLatest()
-        XCTAssertTrue(app.staticTexts["3 mulige dele"].waitForExistence(timeout: 20), app.debugDescription)
+        let count = try musicRoomSuggestionCount()
         tap("Gennemgå rum")
         tap("part-F-001")
         tap("Åbn vægfoto")
@@ -413,7 +423,7 @@ final class PhotoImportTests: XCTestCase {
         tap("Fortsæt registrering i rummet")
         XCTAssertTrue(app.staticTexts["Rumfotos (1)"].exists)
         app.buttons.containing(.staticText, identifier: "Rumfotos (1)").firstMatch.tap()
-        let wallPhoto = app.buttons.containing(.staticText, identifier: "3 fund").firstMatch
+        let wallPhoto = app.buttons.containing(.staticText, identifier: "\(count) fund").firstMatch
         XCTAssertTrue(wallPhoto.waitForExistence(timeout: 5))
         wallPhoto.tap()
         tap("Slet foto")

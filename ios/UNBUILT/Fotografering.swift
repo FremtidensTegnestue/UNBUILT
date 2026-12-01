@@ -301,7 +301,21 @@ final class CameraController: UIViewController {
             shutter.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
             shutter.heightAnchor.constraint(equalToConstant: 54), shutter.widthAnchor.constraint(equalToConstant: 140)
         ])
-        if let liveParts { addVisibilitySwitch(liveParts) }
+        if let liveParts {
+            addVisibilitySwitch(liveParts)
+            let findings = UIHostingController(rootView: LiveFindingsButton(preview: liveParts))
+            findings.sizingOptions = .intrinsicContentSize
+            findings.view.backgroundColor = .clear
+            findings.view.translatesAutoresizingMaskIntoConstraints = false
+            addChild(findings)
+            view.addSubview(findings.view)
+            findings.didMove(toParent: self)
+            NSLayoutConstraint.activate([
+                findings.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
+                findings.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
+                findings.view.leadingAnchor.constraint(greaterThanOrEqualTo: cancel.trailingAnchor, constant: 8)
+            ])
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(activate), name: UIApplication.didBecomeActiveNotification, object: nil)
         let inactive = closeOnInterruption ? #selector(closeInterruptedCamera) : #selector(deactivate)
         NotificationCenter.default.addObserver(self, selector: inactive, name: UIApplication.willResignActiveNotification, object: nil)

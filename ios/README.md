@@ -27,6 +27,8 @@ Rust-testene køres fra repo-roden med `cargo test --locked --manifest-path moto
 4. Åbn en del, og vælg **Undersøg overflade**. Vælg eventuelt et andet kildefoto. Tryk på den synlige overflade for at flytte kvadratet, og vælg **Analysér udsnit**. DMS46 viser op til tre forslag med deres andel af udsnittets pixel. På en detekteret del holder appen kvadratet inden for den stiplede detektionsboks. På et nærfoto eller et manuelt tilknyttet foto kan du placere det overalt. Bekræft det øverste forslag, skriv din egen angivelse, eller vælg **Angiv som ukendt**. Du kan også angive et synligt materiale under **Ret**, selv uden foto.
 5. **Offlineklargøring** åbner begge kompilerede billedmodeller på enheden for at kontrollere, at de er tilgængelige. Fotos fra iCloud skal være hentet til telefonen for at kunne importeres offline. Billedanalysen og kataloget kører lokalt.
 
+Når flere fund deler plads i søgeren, åbner **Alle fund** en liste med danske typer og antal fra det øjeblik, du trykkede. Luk listen for at se det aktuelle motiv igen. Listen er tilgængelig i både fotokameraet og LiDAR-scanneren.
+
 I rummets **Tag foto** viser søgeren genkendte bygningsdele med danske navne og gennemsigtige masker, mens du sigter. Det virker med det almindelige bagkamera på iPhones med og uden LiDAR. **Vis billedforslag** er slået til fra start og husker samme valg i fotokameraet og LiDAR-scanneren. Du kan tage et foto, mens forslagene er skjult eller endnu ikke er klar. Først når du trykker **Tag foto** i søgeren, gemmer feltbogen en original og analyserer den for bygningsdele. **Tag nærfoto** bruger fortsat mærkepladens tekstlæsning.
 
 **Skovvang Skole** og **Registrér eksempel** viser fortsat prøvekataloget. Her kan du afprøve dubletter, fælles type, søgning og deling. Skoleinteriøret på startsiden er et AI-genereret illustrationsfoto. Prøvekatalogets dokumentationsbilleder stammer fra [skærmmockupperne](../mockups/skaerme).
@@ -104,14 +106,23 @@ Xcode kompilerer pakken under `UNBUILT/Models/`. Den afgrænsede test `UNBUILTTe
 
 ### Model, kilder og eksport
 
-Den medfølgende **BuildingParts.mlpackage** er en klassebundet eksport af Ultralytics YOLOE-26s-seg til lokal afprøvning. Xcode kompilerer den til `.mlmodelc` ved build. Modellen arbejder med RGB på 640 × 640 pixel. Appen bevarer billedforholdet med grå kanter, læser de endelige xyxy-bokse i tensoren `[1, 300, 38]` og viser forslag med score fra 0,45. Til kameravisningen kombinerer appen de sidste 32 værdier i hver valgt række med modellens 32 prototypemasker i tensoren `[1, 32, 160, 160]`. Positive værdier inden for objektets boks danner masken. Placeringen tager højde for modellens grå kanter, sensorens rotation og billedets beskæring i den aktuelle kameravisning. De otte mulige klasser og deres rækkefølge fremgår af eksportkoden. Modellen angiver AGPL-3.0 i sine egne metadata. MobileCLIP2-B indgår ved eksport til fastlæggelse af klasseindlejringer. Apple angiver Apple Machine Learning Research Model License for de vægte. Kilderne har egne licenser. En udgivelse af appen med vægtene kræver afklaring af distributionsrettigheder. [Ultralytics' modelaktiver](https://github.com/ultralytics/assets/releases/tag/v8.4.0) · [Ultralytics' licens](https://www.ultralytics.com/license) · [CLIP-tokenizerens kilde og licens](https://github.com/ultralytics/CLIP/tree/7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40) · [Apples modelkort](https://huggingface.co/apple/MobileCLIP2-B) · [Apples modellicens](https://github.com/apple/ml-mobileclip/blob/main/LICENSE_MODELS).
+UNBUILT søger lokalt efter 84 synlige typer bygningsdele og inventar. Modellen bruger ét engelsk udtryk pr. klasse. Samme udtryk gemmes som `modelLabel` i delens pas, mens appen bruger det danske navn ved søgning og registrering. Det fulde katalog viser begge navne i modellens indeksrækkefølge. Eksemplerne omfatter vinduesrammer, beslag, bjælker, gulvfliser, sanitet, ventilation, el, hvidevarer, inventar og tagrender. Modellen giver billedforslag. En registrant vurderer delens type og tilstand. [Alle 84 typer](UNBUILT/Models/BuildingParts.tsv) · [Afprøvning, fejl og testfotos](ModelSources/validering.md)
 
-Genskab eksporten i en tom mappe på en Mac med Python 3.11. Brug de viste SHA-256-værdier til at kontrollere kilderne inden indlæsning. Den benyttede modelkonfiguration vælger `mobileclip2_b.ts`. Det ældre hjælpeaktiv `mobileclip_blt.ts` fra samme release har SHA-256 `a67804d1b0f07b8b9a20c1761ec0847f34660f5fa338ec70e8f3fce68ed95e54`.
+**BuildingParts.mlpackage** er en klassebundet eksport af YOLOE-26s-seg. Xcode kompilerer den til `.mlmodelc`. Appen skalerer originalen med bevaret billedforhold og grå kanter til RGB på 640 × 640 pixel. Den læser xyxy-bokse i tensoren `[1, 300, 38]` fra score 0,45. Når ét modelforslag har flere klasser med nøjagtig samme boks, vinder den højeste score. I søgeren kombinerer appen de sidste 32 værdier i op til 12 rækker med prototypemaskerne i `[1, 32, 160, 160]`. Positive værdier inden for boksen danner omridset. Alle gyldige bokse tæller med i søgerens fund, når de er synlige efter beskæring. På det gemte foto analyseres hele billedet. Simulatoren bruger CPU. På iPhone må Core ML bruge CPU og Neural Engine.
+
+Revisionen `yoloe-26s-seg/2` binder katalogets SHA-256 til modellen. Appen kontrollerer begge dele ved indlæsning. De første otte klasse-ID’er er bevaret. Gamle, færdige job beholder modelrevision, observationer, ID og brugerens rettelser. Et ventende eller genoptaget job fra revision 1 kan udføres med revision 2. Motoren tildeler revision 2 atomisk, når analysen overtager jobbet. Forsøgsnummeret knytter det afleverede resultat til den tildelte revision. Det oprindelige ønske står i `requestedRevision`. Ved gentagelse af en optagelse med samme identitet genbruges dens oprindelige job.
+
+Modellen angiver AGPL-3.0 i sine egne metadata. MobileCLIP2-B indgår ved eksport til fastlæggelse af klasseindlejringer. Apple angiver Apple Machine Learning Research Model License for de vægte. Kilderne har egne licenser. En udgivelse af appen med vægtene kræver afklaring af distributionsrettigheder. [Ultralytics' modelaktiver](https://github.com/ultralytics/assets/releases/tag/v8.4.0) · [Ultralytics' licens](https://www.ultralytics.com/license) · [CLIP-tokenizerens kilde og licens](https://github.com/ultralytics/CLIP/tree/7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40) · [Apples modelkort](https://huggingface.co/apple/MobileCLIP2-B) · [Apples modellicens](https://github.com/apple/ml-mobileclip/blob/main/LICENSE_MODELS).
+
+Genskab eksporten fra repo-roden på en Mac med Python 3.11. Brug de viste SHA-256-værdier til at kontrollere kilderne inden indlæsning. Den benyttede modelkonfiguration vælger `mobileclip2_b.ts`. Det ældre hjælpeaktiv `mobileclip_blt.ts` fra samme release har SHA-256 `a67804d1b0f07b8b9a20c1761ec0847f34660f5fa338ec70e8f3fce68ed95e54`.
 
 ```sh
+repo_dir="$(pwd)"
+export_dir="$(mktemp -d)"
+cd "$export_dir"
 python3.11 -m venv .venv
 . .venv/bin/activate
-python -m pip install ultralytics==8.4.123 torch==2.7.1 torchvision==0.22.1 coremltools==9.0 numpy==2.2.6 ftfy regex
+python -m pip install ultralytics==8.4.123 torch==2.7.1 torchvision==0.22.1 coremltools==9.0 numpy==2.2.6 ftfy==6.3.1 regex==2026.11.30 Pillow==13.0.0
 python -m pip install --no-deps git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40
 curl -fLO https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26s-seg.pt
 curl -fLO https://github.com/ultralytics/assets/releases/download/v8.4.0/mobileclip2_b.ts
@@ -119,17 +130,11 @@ shasum -a 256 -c <<'HASHES'
 48f24206bc8680d60cbbfa296b0140da849669b9515058b72f5a945142df0654  yoloe-26s-seg.pt
 35d7f213e4d75f38514e4656ad3cb91158bd33e3805d8ac349f23b186f66982f  mobileclip2_b.ts
 HASHES
-python - <<'PYTHON'
-from ultralytics import YOLOE
-
-model = YOLOE("yoloe-26s-seg.pt")
-terms = ["radiator", "door", "window", "sink", "toilet", "light fixture", "electrical outlet", "cabinet"]
-model.set_classes(terms)
-model.export(format="coreml", imgsz=640, nms=False, device="cpu")
-PYTHON
+python "$repo_dir/ios/ModelSources/export_building_parts.py"
+shasum -a 256 BuildingParts.mlpackage/Data/com.apple.CoreML/weights/weight.bin
 ```
 
-Byggeressourcen er pakken `yoloe-26s-seg.mlpackage` under navnet `ios/UNBUILT/Models/BuildingParts.mlpackage`. En eksport får egne oprettelsesmetadata.
+Byggeressourcen ligger i `ios/UNBUILT/Models/BuildingParts.mlpackage`. En gentagen eksport på Apple Silicon med de angivne versioner gav samme vægtfil på 41.707.392 byte med SHA-256 `a90744c237601a0a5de6bb0a420859124417987b768bdbbc0f49f2de9e4ec274`. Pakke-ID og tidsstempel oprettes ved hver eksport.
 
 ## Test
 

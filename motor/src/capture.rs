@@ -14,6 +14,8 @@ use std::{
 pub struct Task {
     pub(super) task: String,
     revision: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    supersedes: Option<String>,
     #[serde(default)]
     pub(super) input: Value,
 }
@@ -138,11 +140,23 @@ fn finish(db: &mut Connection, capture: &Capture) -> Result<Vec<Value>> {
         store::register(&tx, &capture.photo)?;
     }
     for task in &capture.tasks {
+        // A replay of an original keeps its original job, including a completed older detector.
+        // Explicit enqueue requests remain independent and can request a new revision.
+        let original_revision = if let Some(prior) = &task.supersedes {
+            tx.query_row(
+                "SELECT revision FROM jobs
+                 WHERE photo=?1 AND task=?2 AND revision IN (?3,?4) AND input=?5 ORDER BY id LIMIT 1",
+                params![capture.photo.photo_id, task.task, task.revision, prior, task.input.to_string()],
+                |row| row.get::<_, String>(0),
+            ).optional()?
+        } else {
+            None
+        };
         jobs.push(store::enqueue(
             &tx,
             &capture.photo,
             &task.task,
-            &task.revision,
+            original_revision.as_deref().unwrap_or(&task.revision),
             &task.input,
         )?);
     }

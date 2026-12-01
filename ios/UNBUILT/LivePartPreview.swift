@@ -76,6 +76,7 @@ struct LivePartFrame {
 /// A single preview prediction may run at a time. Nothing in this path can create a photo or a job.
 @MainActor
 final class LivePartPreview: ObservableObject {
+    @Published private(set) var overflow: LiveFindings?
     @Published private(set) var isVisible: Bool
     let overlay = LivePartOverlay()
     private let defaults: UserDefaults
@@ -102,7 +103,12 @@ final class LivePartPreview: ObservableObject {
         work?.cancel()
         pending = nil
         displayed = nil
+        clearDisplay()
+    }
+
+    private func clearDisplay() {
         overlay.clear()
+        if overflow != nil { overflow = nil }
     }
 
     func refresh(_ frame: LivePartFrame, analyze: @escaping @MainActor () async throws -> [LivePartSegment],
@@ -111,7 +117,7 @@ final class LivePartPreview: ObservableObject {
         let time = now()
         if let displayed, !displayed.stillMatches(frame, now: time) {
             self.displayed = nil
-            overlay.clear()
+            clearDisplay()
         }
         if let pending, !pending.stillMatches(frame, now: time) { work?.cancel() }
         guard work == nil, frame.timestamp - lastRequest >= 0.25, frame.stillMatches(frame, now: time) else { return }
@@ -122,7 +128,40 @@ final class LivePartPreview: ObservableObject {
             guard !Task.isCancelled, let parts = try? await analyze(), !Task.isCancelled,
                   let self, isVisible, let current = currentFrame(), frame.stillMatches(current, now: now()) else { return }
             displayed = frame
-            overlay.show(parts, frame: frame)
+            let findings = overlay.show(parts, frame: frame)
+            if overflow != findings { overflow = findings }
+        }
+    }
+}
+
+struct LiveFindings: Identifiable, Equatable {
+    let count: Int
+    let names: [String]
+    var id: [String] { names }
+}
+
+/// Both camera views use the same read-only snapshot. An open list stays still while reading.
+struct LiveFindingsButton: View {
+    @ObservedObject var preview: LivePartPreview
+    @State private var snapshot: LiveFindings?
+
+    var body: some View {
+        ZStack {
+            if let findings = preview.overflow {
+                Button("Alle fund (\(findings.count))") { snapshot = preview.overflow }
+                    .buttonStyle(.borderedProminent).tint(.black.opacity(0.82))
+                    .accessibilityIdentifier("live-findings")
+                    .accessibilityHint("Viser listen fra kamerabilledet ved tryk.")
+            }
+        }
+        .sheet(item: $snapshot) { findings in
+            NavigationStack {
+                List(findings.names, id: \.self) { Text($0) }
+                    .navigationTitle("Fund ved åbning (\(findings.count))")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Luk") { snapshot = nil } } }
+            }
+            .presentationDetents([.medium, .large])
         }
     }
 }
@@ -184,16 +223,19 @@ final class LivePartOverlay: UIView {
         setNeedsDisplay()
     }
 
-    func show(_ segments: [LivePartSegment], frame: LivePartFrame) {
+    func show(_ segments: [LivePartSegment], frame: LivePartFrame) -> LiveFindings? {
         frameInfo = frame
         marks = []
         let viewport = CGRect(origin: .zero, size: frame.viewport)
         // Give radiator measurements and framing guidance room before ordinary object names.
         let prioritized = segments.filter { $0.radiatorReading != nil } + segments.filter { $0.radiatorReading == nil }
+        var visible: [Detection] = []
         for part in prioritized {
             let outline = part.mask?.boundingBoxOfPath ?? part.detection.box
             let box = outline.applying(frame.uprightToView).intersection(viewport)
-            guard !box.isEmpty, part.radiatorReading == .clipped || (box.width >= 12 && box.height >= 8) else { continue }
+            guard !box.isNull, !box.isEmpty else { continue }
+            visible.append(part.detection)
+            guard marks.count < 6, part.radiatorReading == .clipped || (box.width >= 12 && box.height >= 8) else { continue }
             let size = (part.caption as NSString).boundingRect(
                 with: CGSize(width: max(1, viewport.width - 16), height: .greatestFiniteMagnitude),
                 options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil).size
@@ -206,7 +248,6 @@ final class LivePartOverlay: UIView {
                 !marks.contains { $0.label.insetBy(dx: -3, dy: -3).intersects(candidate) }
             }) else { continue }
             marks.append(Mark(part: part, label: label))
-            if marks.count == 6 { break }
         }
         // One focus target lets VoiceOver inspect the current suggestions on demand.
         let readings = marks.filter { $0.part.radiatorReading != nil }.map(\.part.caption)
@@ -215,6 +256,8 @@ final class LivePartOverlay: UIView {
         isAccessibilityElement = !marks.isEmpty
         if accessibilityValue != summary { accessibilityValue = summary }
         setNeedsDisplay()
+        guard visible.count > marks.count else { return nil }
+        return LiveFindings(count: visible.count, names: Detection.countedNames(visible))
     }
 
     override func draw(_ rect: CGRect) {
