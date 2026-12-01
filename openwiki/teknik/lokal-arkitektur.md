@@ -3,18 +3,20 @@ type: architecture
 title: Lokal arkitektur
 description: Dataflow fra kamera og LiDAR til lokalt katalog og eksport med en foreslået arbejdsdeling mellem modellerne.
 tags: [architecture, on-device, scanning]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-12-01T08:25:52.810Z
 sources:
   - id: openwiki-source-01c266091cf87667b8bdccd9
     resource: repo://kilder/koncept-og-arkitektur.md
   - id: openwiki-source-a02a69ed61dd0b0f734c388a
     resource: repo://kilder/primaerkilder.md
-generated: { by: "codex", at: "2026-12-01T08:25:52.810Z" }
+generated: { by: "codex", at: "2026-12-01T09:55:24.576Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-12-01T09:55:24.576Z
 ---
 
 # Lokal arkitektur
+
+Følg et nøglefoto fra rumoptagelsen gennem analysekøen til den færdige ZIP. Komponentdiagrammet viser arbejdsdelingen, og de tre sekvensdiagrammer viser kaldene i rækkefølge. [Fra rumscan til aflevering](arkitekturdiagram.md)
 
 ## Fra rum til registrering
 

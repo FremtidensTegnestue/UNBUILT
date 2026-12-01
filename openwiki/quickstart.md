@@ -12,10 +12,10 @@ sources:
     resource: repo://kilder/primaerkilder.md
   - id: openwiki-source-21c275f24cef3be88c8805ae
     resource: repo://kilder/produktretning-december-2026.md
-generated: { by: "codex", at: "2026-12-01T09:14:36.641Z" }
+generated: { by: "codex", at: "2026-12-01T09:55:24.576Z" }
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T09:17:17.742Z
+    at: 2026-12-01T09:55:24.576Z
 ---
 
 # Start her
@@ -33,6 +33,7 @@ Wikiens emne er konceptet, som kaldes **ReMaterial** i de to originalnoter. Loka
 | følge en dør fra første rumscanning til brugerens kontrol | [Registrering i bygningen](feltarbejde/registrering.md) |
 | finde felter i et materialepas eller indholdet af en projekt-ZIP | [Materialepas og eksport](feltarbejde/materialepas-og-eksport.md) |
 | se, hvad der tænkes at køre på telefonen og hvornår | [Lokal arkitektur](teknik/lokal-arkitektur.md) |
+| se arkitekturdiagrammet og følge kaldene fra rumscan til aflevering | [Komponenter, sekvensdiagrammer og byggerækkefølge](teknik/arkitekturdiagram.md) |
 | undersøge kandidater til genkendelse, tracking og danske beskrivelser | [Modeller og licenser](teknik/modeller-og-licenser.md) |
 | følge et objekt gennem ARKit, Vision, lokal modelkørsel og offline aflevering | [Fra kamerabillede til materialepas på iPhone](teknik/modelkoersel-paa-iphone.md) |
 | kontrollere checkpoint, rettigheder, eksportbegrænsninger og benchmarktal for en bestemt kandidat | [Hele den tekniske modelresearch](../kilder/modelresearch.md) |
