@@ -176,13 +176,15 @@ enum Fixtures {
         return save(updated, imagePackReady: imagePackReady)
     }
     @discardableResult
-    func updateRoom(_ pid: UUID, _ rid: UUID, _ change: (inout Room) -> Void) -> Bool {
+    func updateRoom(_ pid: UUID, _ rid: UUID, accepting: (Room) -> Bool = { _ in true },
+                    _ change: (inout Room) -> Void) -> Bool {
         guard let motor, let projectIndex = projects.firstIndex(where: { $0.id == pid }),
               let roomIndex = projects[projectIndex].rooms.firstIndex(where: { $0.id == rid }) else { return false }
         var updated = projects
         change(&updated[projectIndex].rooms[roomIndex])
         do {
             try updated[projectIndex].rooms[roomIndex].reconcile(using: motor)
+            guard accepting(updated[projectIndex].rooms[roomIndex]) else { return false }
             return save(updated, imagePackReady: imagePackReady)
         } catch {
             storageError = error.localizedDescription
@@ -230,7 +232,7 @@ enum Fixtures {
 
 enum Route: Hashable {
     case projects
-    case project(UUID), search(UUID), scan(UUID, UUID), review(UUID, UUID)
+    case project(UUID), search(UUID), scan(UUID, UUID), review(UUID, UUID), compareParts(UUID, UUID)
     case part(UUID, UUID, String), duplicate(UUID, UUID, PartPair), closeup(UUID, UUID, String)
 }
 

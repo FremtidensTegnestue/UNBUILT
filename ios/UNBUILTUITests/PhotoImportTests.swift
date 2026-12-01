@@ -38,6 +38,127 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Fotos"].wait(for: \.exists, toEqual: false, timeout: 8))
     }
 
+    private func captureComparison(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor func testRevisitSameRoomCompareTwoRegistrationsAndUndo() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
+        app.launch()
+        tap("Åbn projekter")
+        tap("Stationshuset")
+        tap("Start rum")
+
+        func register(_ name: String, on photoNumber: Int, shade: UIColor) throws {
+            let size = CGSize(width: 350, height: 240)
+            let bytes = UIGraphicsImageRenderer(size: size).pngData { context in
+                shade.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+            }
+            try addTestPhoto(bytes)
+            importLatest()
+            XCTAssertTrue(app.staticTexts["Ingen fund på seneste foto"].waitForExistence(timeout: 20))
+            tap("Tilføj del")
+            let field = app.textFields["Navn"]
+            field.tap()
+            field.typeText(name)
+            let position = app.textFields["Placering"]
+            position.tap()
+            position.typeText(photoNumber == 1 ? "Ved døren" : "Til venstre for døren")
+            let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Vægfoto")).firstMatch
+            picker.tap()
+            tap("Vægfoto \(photoNumber)")
+            tap("Gem")
+        }
+
+        try register("Ventil ved døren", on: 1, shade: .white)
+        tap("Gennemgå rum")
+        tap("back")
+        let room = app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch
+        XCTAssertTrue(room.waitForExistence(timeout: 5))
+        room.tap()
+        tap("Fortsæt registrering i rummet")
+        XCTAssertTrue(app.buttons["Rum 1"].exists)
+        XCTAssertTrue(app.staticTexts["1 mulig del"].exists)
+        try register("Ventil ved genbesøg", on: 2, shade: .lightGray)
+        tap("Gennemgå rum")
+        XCTAssertFalse(app.buttons.containing(.staticText, identifier: "Mulig dublet").firstMatch.exists)
+
+        func compare() {
+            tap("Sammenlign to dele")
+            tap("part-M-002")
+            tap("part-M-001")
+            XCTAssertTrue(app.staticTexts["Samme bygningsdel?"].exists)
+            XCTAssertTrue(app.staticTexts["M-001"].exists)
+            XCTAssertTrue(app.staticTexts["M-002"].exists)
+            XCTAssertTrue(app.staticTexts["Ved døren"].exists)
+            XCTAssertTrue(app.staticTexts["Til venstre for døren"].exists)
+        }
+
+        compare()
+        captureComparison("Genbesøg · to manuelle registreringer")
+        tap("back")
+        XCTAssertTrue(app.buttons["part-M-001"].exists)
+        XCTAssertTrue(app.buttons["part-M-002"].exists)
+        XCTAssertFalse(app.buttons["undo-duplicate"].exists)
+        compare()
+        tap("Samme")
+        XCTAssertFalse(app.buttons["part-M-002"].exists)
+        tap("part-M-001")
+        XCTAssertTrue(app.staticTexts["Observationer (2)"].exists)
+        for id in ["M-001", "M-002"] {
+            let photo = app.buttons["Åbn foto · " + id]
+            if !photo.isHittable { app.swipeUp() }
+            tap("Åbn foto · " + id)
+            tap("Luk")
+        }
+        tap("back")
+        tap("undo-duplicate")
+        XCTAssertTrue(app.buttons["part-M-001"].exists)
+        XCTAssertTrue(app.buttons["part-M-002"].exists)
+        XCTAssertFalse(app.buttons["undo-duplicate"].exists)
+        compare()
+        tap("Ved ikke")
+        let question = app.buttons.containing(.staticText, identifier: "Mulig dublet").firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        question.tap()
+        tap("En anden")
+        XCTAssertTrue(app.staticTexts["Registreret som to dele"].exists)
+        XCTAssertFalse(question.exists)
+        tap("more")
+        tap("Fortsæt scanning")
+        XCTAssertTrue(app.staticTexts["2 mulige dele"].exists)
+    }
+
+    @MainActor func testTwoDetectionsFromOnePhotoCannotBeMergedManually() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
+        app.launch()
+        let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
+        try addTestPhoto(Data(contentsOf: wall))
+        tap("Åbn projekter")
+        tap("Stationshuset")
+        tap("Start rum")
+        importLatest()
+        XCTAssertTrue(app.staticTexts["3 mulige dele"].waitForExistence(timeout: 20))
+        tap("Gennemgå rum")
+        tap("Sammenlign to dele")
+        tap("part-F-001")
+        tap("part-F-002")
+        captureComparison("Sammenligning · to fund på samme foto")
+        tap("Samme")
+        XCTAssertTrue(app.alerts["Delene kan ikke samles"].waitForExistence(timeout: 5))
+        tap("OK")
+        tap("back")
+        XCTAssertTrue(app.buttons["part-F-001"].exists)
+        XCTAssertTrue(app.buttons["part-F-002"].exists)
+        XCTAssertFalse(app.buttons["undo-duplicate"].exists)
+    }
+
     @MainActor func testOriginalIsAvailableInAnEmptyRoomAfterNoFinds() throws {
         continueAfterFailure = false
         app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]

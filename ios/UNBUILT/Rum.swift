@@ -98,8 +98,9 @@ struct ScanView: View {
                     ActionButton("Registrér eksempel", .cameraOutline) { book.addExamples(pid, room.id) }
                 }
                 ActionButton("Gennemgå rum", .camera) {
-                    book.updateRoom(pid, room.id) { $0.ongoing = false }
-                    navigation.replace(.review(pid, room.id))
+                    if book.updateRoom(pid, room.id, { $0.ongoing = false }) {
+                        navigation.replace(.review(pid, room.id))
+                    }
                 }
             }
             .foregroundStyle(.white).padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 12)
@@ -145,15 +146,16 @@ struct ReviewView: View {
                     if !room.parts.isEmpty { Button("Ret fælles type") { sheet = .type } }
                     Button("Tilføj del") { sheet = .manual }
                     Button("Omdøb rum") { sheet = .name }
-                    Button("Fortsæt scanning") {
-                        book.updateRoom(pid, room.id) { $0.ongoing = true }
-                        navigation.replace(.scan(pid, room.id))
-                    }
+                    Button("Fortsæt scanning", action: resumeRegistration)
                 }
             }
         } content: {
             Button { sheet = .name } label: { PageTitle(title: room.name, subtitle: room.countText) }
             Divider().padding(.top, 13)
+            LineRow(title: "Fortsæt registrering i rummet", action: resumeRegistration)
+            if room.parts.count > 1 {
+                LineRow(title: "Sammenlign to dele") { navigation.push(.compareParts(pid, room.id)) }
+            }
             if !(book.photoJobs[room.id] ?? []).isEmpty {
                 LineRow(title: "Rumfotos", value: String(Set((book.photoJobs[room.id] ?? []).map { $0.photo.id }).count)) {
                     sheet = .photos
@@ -170,7 +172,8 @@ struct ReviewView: View {
             }
             ForEach(room.identity?.decisions ?? [], id: \.pair) { decision in
                 let text = switch decision.answer {
-                case .same: "Observationerne er samlet"
+                case .same: room.sources(for: decision.pair.first).contains { $0.id == decision.pair.second }
+                    ? "Observationerne er samlet" : "Registreret som samme · delene står adskilt"
                 case .different: "Registreret som to dele"
                 case .unknown: "Dubletspørgsmålet står åbent"
                 }
@@ -227,6 +230,12 @@ struct ReviewView: View {
         }
     }
 
+    private func resumeRegistration() {
+        if book.updateRoom(pid, room.id, { $0.ongoing = true }) {
+            navigation.replace(.scan(pid, room.id))
+        }
+    }
+
     private func undoRow(_ text: String, id: String, action: @escaping () -> Void) -> some View {
         VStack {
             HStack {
@@ -240,22 +249,57 @@ struct ReviewView: View {
     }
 }
 
+struct ComparePartsView: View {
+    let pid: UUID
+    let room: Room
+    @Environment(Navigation.self) private var navigation
+    @State private var firstID: String?
+    private var first: Part? { room.parts.first { $0.id == firstID } }
+
+    var body: some View {
+        Page { BackBar("Annuller") } content: {
+            PageTitle(title: first == nil ? "Vælg første del" : "Vælg den anden del",
+                      subtitle: first.map { $0.name + " · " + $0.id } ?? room.name)
+            if first != nil {
+                Button("Skift første del") { firstID = nil }
+                    .foregroundStyle(Palette.brown).frame(minHeight: 44)
+            }
+            Divider()
+            ForEach(room.parts.filter { $0.id != firstID }) { part in
+                PartRow(part: part, photoSource: room.sources(for: part.id).first { $0.photo != nil }) {
+                    if let first {
+                        navigation.replace(.duplicate(pid, room.id, PartPair(first.id, part.id)))
+                    } else {
+                        firstID = part.id
+                    }
+                }
+            }
+        } footer: { EmptyView() }
+    }
+}
+
 struct DuplicateView: View {
     let pid: UUID
     let room: Room
     let pair: PartPair
     @Environment(FieldBook.self) private var book
     @Environment(\.dismiss) private var dismiss
+    @State private var mergeBlocked = false
     var body: some View {
-        Page { BackBar() } content: {
+        Page { BackBar("Annuller") } content: {
             PageTitle(title: "Samme bygningsdel?")
             HStack(alignment: .top, spacing: 10) {
                 ForEach([pair.first, pair.second].compactMap { id in room.allSources.first { $0.id == id } }) { part in
                     VStack(spacing: 7) {
+                        let photo = part.photo != nil ? part : room.sources(for: part.id).first { $0.photo != nil }
                         Color.clear.aspectRatio(0.84, contentMode: .fit)
-                            .overlay { DocPhoto(name: part.comparisonPhoto, box: part.detection?.detection.box).aspectRatio(contentMode: .fill) }
+                            .overlay { DocPhoto(name: photo?.comparisonPhoto, box: photo?.detection?.detection.box).aspectRatio(contentMode: .fill) }
                             .clipShape(RoundedRectangle(cornerRadius: 12))
-                        Text(part.position + " · ") + Text(part.id).foregroundColor(Palette.secondary)
+                        Text(part.name).fontWeight(.semibold)
+                        let location = [part.wall, part.position].filter { !$0.isEmpty }.joined(separator: " · ")
+                        Text(location.isEmpty ? "Placering ukendt" : location)
+                        Text(part.id).foregroundStyle(Palette.secondary)
+                        if let photo, photo.id != part.id { Text("Foto · " + photo.id).font(.caption) }
                     }.font(.subheadline).frame(maxWidth: .infinity)
                 }
             }.padding(.top, 14)
@@ -266,9 +310,27 @@ struct DuplicateView: View {
                 ActionButton("Ved ikke", .outline) { answer(.unknown) }
             }
         } footer: { EmptyView() }
+        .alert("Delene kan ikke samles", isPresented: $mergeBlocked) {
+            Button("OK") {}
+        } message: {
+            if !firstPhotos.isDisjoint(with: secondPhotos) {
+                Text("De to dele indeholder fund fra samme foto.")
+            } else {
+                Text("Andre observationer er allerede knyttet sammen eller registreret som adskilte. Gennemgå dem på delkortene.")
+            }
+        }
     }
+    private var firstPhotos: Set<UUID> { Set(room.sources(for: pair.first).compactMap { $0.detection?.photoID }) }
+    private var secondPhotos: Set<UUID> { Set(room.sources(for: pair.second).compactMap { $0.detection?.photoID }) }
     private func answer(_ answer: DuplicateAnswer) {
-        if book.updateRoom(pid, room.id, { $0.decide(pair, answer) }) { dismiss() }
+        let members = room.sources(for: pair.first) + room.sources(for: pair.second)
+        let saved = book.updateRoom(pid, room.id, accepting: { updated in
+            guard answer == .same else { return true }
+            let joined = Set(updated.sources(for: pair.first).map(\.id))
+            return members.allSatisfy { joined.contains($0.id) }
+        }) { $0.decide(pair, answer) }
+        if saved { dismiss() }
+        else if book.storageError == nil && answer == .same { mergeBlocked = true }
     }
 }
 

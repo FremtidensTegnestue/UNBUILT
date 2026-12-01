@@ -69,6 +69,8 @@ struct FieldBookView: View {
             if let room = book.room(pid, rid) { ScanView(pid: pid, room: room) }
         case let .review(pid, rid):
             if let room = book.room(pid, rid) { ReviewView(pid: pid, room: room) }
+        case let .compareParts(pid, rid):
+            if let room = book.room(pid, rid) { ComparePartsView(pid: pid, room: room) }
         case let .part(pid, rid, id):
             if let room = book.room(pid, rid), let part = room.allSources.first(where: { $0.id == id }) {
                 PartView(pid: pid, room: room, part: part)
