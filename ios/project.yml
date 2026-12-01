@@ -35,6 +35,7 @@ targets:
           - $(DERIVED_FILE_DIR)/libunbuilt_motor.a
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: dk.fremtidenstegnestue.unbuilt
         INFOPLIST_KEY_CFBundleDisplayName: UNBUILT
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

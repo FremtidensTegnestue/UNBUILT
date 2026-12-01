@@ -35,6 +35,7 @@
 		978FAC04183FAF1B9F8BB3EA /* music-room.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 513832CA58ADE88134536BE1 /* music-room.jpg */; };
 		97DB25BB1C2C6B8CF7FAB837 /* radiator-door-thumb.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 909BFF5C86EB9E9118132B6C /* radiator-door-thumb.jpg */; };
 		A31F3E57A7D8FC8756C802C8 /* Fotografering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8175AD91400E1E274B690678 /* Fotografering.swift */; };
+		A5DF46C41F71DA0152AF4D2C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4CAB928217F4DA90C349B484 /* Assets.xcassets */; };
 		AD6FCB97148AEA77844E1E87 /* SurfaceAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC3282B16EEF6CF5045DBB5 /* SurfaceAnalysisTests.swift */; };
 		AF35955D484B70BAF2284BCF /* PhotoAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8428502AB27BFD1FCF8EA938 /* PhotoAnalysisTests.swift */; };
 		B0F4B9D1C4A845B049AA8F0D /* PartIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F23B78F87414C9119DCDBF4 /* PartIdentity.swift */; };
@@ -85,6 +86,7 @@
 		44E41CC79A10515662837163 /* SurfaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceView.swift; sourceTree = "<group>"; };
 		460FD98DAB068331BB0D1112 /* DMS46-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "DMS46-LICENSE.txt"; sourceTree = "<group>"; };
 		4A8DCB5E9ED0FE7539FE4E78 /* Bygningsdel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bygningsdel.swift; sourceTree = "<group>"; };
+		4CAB928217F4DA90C349B484 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		513832CA58ADE88134536BE1 /* music-room.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "music-room.jpg"; sourceTree = "<group>"; };
 		5808142C6AD3CF0A4ABEC473 /* DMS46.mlpackage */ = {isa = PBXFileReference; path = DMS46.mlpackage; sourceTree = "<group>"; };
 		5A5ACE965166DF7127E62CFB /* UNBUILTApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UNBUILTApp.swift; sourceTree = "<group>"; };
@@ -123,6 +125,7 @@
 			children = (
 				087327B301D2B7AD2F6B0FA3 /* Aflevering.swift */,
 				1ABBEF3651865620562BC9EF /* ArchiveNavigation.swift */,
+				4CAB928217F4DA90C349B484 /* Assets.xcassets */,
 				4A8DCB5E9ED0FE7539FE4E78 /* Bygningsdel.swift */,
 				95C268F6657168C53D3148DC /* ExportPackage.swift */,
 				A43BAEFC0154B448276E1503 /* Feltbog.swift */,
@@ -324,6 +327,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A5DF46C41F71DA0152AF4D2C /* Assets.xcassets in Resources */,
 				3F8A70A9B7D73C8A78108EFE /* DMS46-ACKNOWLEDGMENTS.txt in Resources */,
 				CE25CEC254F2C59CAAE7CC72 /* DMS46-LICENSE.txt in Resources */,
 				978FAC04183FAF1B9F8BB3EA /* music-room.jpg in Resources */,
