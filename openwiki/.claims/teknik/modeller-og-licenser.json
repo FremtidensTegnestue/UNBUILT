@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:626cc986ff8f75055ab375a5b0728409ae58d5b274e4e7851cb5d4c688bb30da",
+  "pageVersion": "sha256:6b33cf4b6c1ea1559c2b0453f2b2d39b695cd2ce5fc2727de52a54fc35c163de",
   "claims": [
     {
       "id": "claim_b4f81774f6a8408381c870ae076d6321",
@@ -59,10 +59,110 @@
           "version": "repo-lines-v1:sha256:c642bad343e131d24af50548c07cbc387f120f7ada9727bd5903987e7d2c4b2a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyMjIxZjkyYzAxYWFmNTRjODVjMzY2MmRiYzQ4NzU1NGZkNGE2NTc5MzAyODg1ZjU4OTI3ZGY1ZmE5NjAyNjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiYjJiOGJlZmQ5MzFiMGU3M2FjMDM0NGYxZDU4NWQ1MDAzZjViYmZmY2NhOGQ3OTBlYmQ0NzI5OGJiOGMxMmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjNzAwZGQyOTE4YzJiNWI1MjQ3YjJhNDA5ZWRlMGJkMzI1MmI0NDI5N2MzMWQzYmIyOWJhN2I1MmY5NDViODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiMThkYzViYzQ5MjZlYTZhZjQwOTI3ZDdmMzBiZGY5MjE5Nzc0MzY1MThjMGRkZThiYzA4YmNjMDI1N2U3YzAifQ"
         }
       ]
+    },
+    {
+      "id": "claim_ea774a7b1cca4b10b34ce5f4566c9ee9",
+      "statement": "RoomPlans publicerede præcision og genfinding bygger på overlap mellem bokse og afgør ikke tolerancen for et dørblads mål.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L19-L27",
+          "version": "repo-lines-v1:sha256:b488c12790f703851742ae4b2fc6ab68477a4cfb47b13eeed144d084de4cb114:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODE2ZTBlMGVmZjVlMDg3YWM0YmZlZGI4ODE1YWM1ZWU4MGQ3OWQ3YzI5YWYwZGIxYjJjYzU4Njc0MWVkODI4MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjIwYzIxYmY3YWY0NDQyMjBkYzFkMzZhZjJkNWEwZTljNGY3NDkzNTRlMjE5NjViOTcyMjI1YWRkZWM4MjM0MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzM3YzJhYmUxNWE2MDA1MTBjOTgxZjNiOTA5YmJhOTJjYzRkZDQxNzljNGUxMjQwZDhmZGEzZWIyNzE3MmYyOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzA0Yzg0MDdjZjE3N2I3MzU3NDE3M2U3MjQyZGY0NzYyNmNhNzI2ODYyNzU0MzIzOTZjMzQxZTc5NmJkZTU4MCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_69863de4edbc4f109265b939493c7ddc",
+      "statement": "Visions iterative segmentering tager en brugerudpegning på ét foto og kræver klargøring af en downloadbar systemressource.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L29-L33",
+          "version": "repo-lines-v1:sha256:7e47a96aecaa52398fa188010c2868c10adca697a2eab0c07b19c9ac7a2caabb:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2RjYWIwZmM0ZmU1MDhmZWQ5M2YwYTU3OWFjZDg0OTgxNGNjMmJiNmIzNWM5NzIxMWE0N2U2MDI0MDQ0MzQzYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RkZDYzMWJjMzUxYjdkMzcxZWJlY2VhYzQzMDI5NWZkNjczMjM2M2Q1MGRmNDRhNzk2YjZhZTE2Zjk5YjkwZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzExMWMxZmFmMDAxMGNlMmRiYjRlYWE5M2E0MWY2MmVkOWQ4Y2FiOTE5ZjcwMTI2MGQ2YmFjOTgwMzY3NTM4NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjk5ZmI3YjIzMzY3NDQwNjdhOTc2Y2Y2YWMxMDA5ZGQ2NGU1MDY3NzU2Njc1NmViNWMwY2RjYWZiNTE2MTMxYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f616285b4f7f48af9aec6aa9c01fb217",
+      "statement": "Den statiske Core ML-eksport af YOLOE fastlåser de valgte tekst- eller visuelle klasser ved eksport; andre klasser kræver en ny pakke.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L35-L41",
+          "version": "repo-lines-v1:sha256:ca20c2349ef936dbd0e04eca6262b06b14a71984ef4ddc0c8638b4dd83ff88a8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA1N2JiNTEwODQxYTA4OTdjZDZhNzhhM2EwMWY1NzAxN2Y0YzU4NmQyYTdlMGVlYTk4MDVjNTJhZDcyNWFkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTdiYTg5NWZhMzM3ZGIxZjUxMzEzZDNjZGFkNTFlODUxNWQ0OGIxZWRlM2U0MDdkNWUxMDI0OTBiNTliMjYwMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDIxOTUyN2QyZDI3MjgzYzAxYWVhYmE2YTUyYzIzNDg3ZjUzMjU5MGZmOWQzNzJjMjhjMDBmYmE4ZTJkNDc5YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTgxNmFjZDRhYTYxNDA1MzAyY2NjZjM3NWMwZTVmYzc0MTdiZTIwYTYzNWUwZjAwMmM5YmFlMmMwZjA2OWIxZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_228a2daad52a461ea13ecc489ca8738a",
+      "statement": "DMS46 giver ét label pr. pixel og samler både de enkelte metaller og en række dækkende overflader i brede klasser.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L43-L54",
+          "version": "repo-lines-v1:sha256:6038b50224f4bfe225d0833579a39e467c0b2b3154f8fd5513715c31279477f5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhMTM2NDE1ZDQ3MjM2ODE5N2Q3MjZhZmZkMmNiMzAzN2NiNWY4ZjhkMTdiZGY5MTk5OGM1MWRmNGQ0MzljYTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzMTEzMjU3MjczODJlZTlhZjc0YTYxY2I5YzkyNGY4ODI5Y2I2YzA4MDU0Y2I2YmJkMzY1MjdjMzlhMDBhYTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyYmM0NTY2MGIwNjZhYTZhNTdmYjhjYTFlYTIwOGNlY2RjNjEyNjJmMmY4M2ExNDcxOTAzNzhiZmYxMjgxYTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3MmQ0ZmM2NGQ0NDRiNzg4NDM3OTgxZTRjZTI1NzJmOTg1ZDQzYjVkMmQzNzc3YWIyMmQxMjQ2NDI5MzAwMWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_614046b92f054e8c98de79f1bc3288d2",
+      "statement": "DMS46 opnåede på DMS-test 72,9 % korrekte pixels, 58,5 % gennemsnitlig klassekorrekthed og 42,0 % mIoU.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L47-L56",
+          "version": "repo-lines-v1:sha256:a8c0662dbca76dc844f50c472a4341d176890bda3281f2f03b29851345499b21:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjNTJkODlkYjJiZjBiNjFiZTlhNmNkZjExOTg2NmE1NWI2OTAzNTkyYzEzYzY4ODQxMmJiODFjZjg3MzdiZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3NTQ0NDEzMGI5NDI4OGMzNGFmZWViM2I0ZTYwZDkyNTRjYmNhYjQ2ZGY0M2ZiZjc3YzliNDQyZWQyZTk5ZWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxOTE1ZTExOTQ5MmJhMDgwYzM4ZTdmMzZjNmU4Mjk4YmE2NTk4Mzc3MjU4NzRlMzQ5OThmZGRmYTc4MTI5MzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIwZWY0Yzk1MjNjNjYzZWU0MTViOTcyNmI5NWQyNDVlMWRmYmNlYTZkMTEzMzEwOWI3MTY1NDY0ZDY1YTllNDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6ef09bf47753499cb70ecd2d0a9b928e",
+      "statement": "Metas egen EdgeTAM-eksport mangler videohukommelsen; et uafhængigt projekt viser en firepakkeløsning og M4-målinger.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L58-L64",
+          "version": "repo-lines-v1:sha256:de980334a9d9b1f7b0765347a14464816f22009d9f856c5cc9af31ee6a32752e:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmYyMjNkODFiYTY5ODhlMmM2YWEyZGZmNDNiNjUzNDg2N2U5YTg0ZTYyYmZjNTU1ZWM5ODAyYWJmYTI0YzI5MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTI2ZDlmYjljMzRiZTFmNzBlZjNjYzM0N2UwYzQyZDQ2YmI0N2VkNzQ0ZTM0ZmJhN2U1NTk0MzgyZmJiNjhkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjcyZDRmYzY0ZDQ0NGI3ODg0Mzc5ODFlNGNlMjU3MmY5ODVkNDNiNWQyZDM3NzdhYjIyZDEyNDY0MjkzMDAxZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWJjYmQyNjhjMTIwNzcwZjU0ODI1YWFjYjZhZThmNGViNWRhMjEwZjFlYjA1ZWQwZjE4NTE5MGQ5YjYzZjQzNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_66715f7135034a26b9634345f6bd75bc",
+      "statement": "RF-DETR-Seg Nano og Small har 40,3 og 43,1 maske-AP på COCO og 3,4 og 4,4 ms på NVIDIA T4; den native Core ML-eksport kræver fast form og særskilt validering.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L80-L95",
+          "version": "repo-lines-v1:sha256:7ef0d17170ef4f2f43ce03ba14d31b7cfd2e7a2900d37b76bf50d0d04c672d4f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiMzJmNWRmNjIwOWZmNmQzMzg1NmE2ZTFkYTlkNmZkOGVmNmIyYjBlZWY0YjJhMjQzMWVhODkyZmM3MjY3ZDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlNTBlYjlhMGFkYmEwMjg4YzJhM2JmZDlkMzE4NzViYWJlNDQ2NDkyYTc4YmFiZTJjYzkzMThiOTZjZjMzZjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM1NGY0ZDcwNWQ5MmQ2Yjk5NjcwNzhjYmQzODk3MDg1ZTY1YzYwNjU3Yzc0MTMxNWI0MTUwNzFjODkxMGY5ODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFjOTdiYmE5Mjc3OTcxZWFjYjUxMDdiYzUyZmVlY2U4ZjRlNjEzMmU3MzA2NGY1MzQyZmRhNTgyM2NmMjY0YjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e1e80a356d044698a31f7e868be82a46",
+      "statement": "iOS 27-systemmodellen modtager billeder lokalt, og dens sprogunderstøttelse og tilgængelighed skal kontrolleres før brug.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L66-L70",
+          "version": "repo-lines-v1:sha256:12d9ff09c355232ca19eb3d6145353c5a2c711070761a722f581baed35dd2615:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2E1NzQwOGMzZTQwZTNkZTg1YTI5NzBmZmE0YWYyMDkxNjlkMmNhZWM5N2JkNDAwOTQxNWMyZTNiOGJhYmE0NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjk4MGY4MWJmYTdmYzY0OGE1YTlkZTFmZWY5N2JmYTY3MDcyZGNjMzE1Y2ZiNTc5MDhhYTk3YjUxM2IyOGZkZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2Q1YjFhNTBiZGM0YTY4MDE5MGYzYzlhODNmNzhiNjJiOTNiODkxYjljOWU5MjNlOGQ0MGU1ZDRhNWE4MWEzZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTM1NDBiYjA3YzcwZTJhMWYwYTVjNmY4YTg1N2I2NTExNmRiZjQxYjczNzZiMmJkZWIzNTFlZTIwZGE3YjM1ZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b06ea539229e47debe1c78eceb21e5ac",
+      "statement": "Qwens billedvej bruger MLXVLM og en modelspecifik processor, og snapshotstørrelsen er forskellig fra den samlede hukommelsesbelastning.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L72-L78",
+          "version": "repo-lines-v1:sha256:b820f9dcc15e7d0d7ae49591b4591b2645af97ac914d853ede62bfd8d7923ca1:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWVkNmQ0NGVkZTYxNTZjNmRlMmIyMjQ1OWQyOWZiOGE5MDRjMjE1YzA3Mjc2NTU4NDEwNzBkN2ZiZTE4ZDU4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWExNWFhOThhNDVlYTlkNTFkMTYxNzdiYmJkNTcyNjE0YWUwM2RkMDhlYjExNDhhYzMyNWMwZWQxOGFhYWIxNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmJjN2Y5MzU5MGMwMWU5MjUyZGFiNDg2NDZhNjRhZGJkMjMwOTA3OGVmZmVhMzYwY2ZiZjBkMDQ2NmUwYmY0NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGY2ZTFmMDcwNDMzZmZhN2ViNDUzZjcwYTdlYTEwMGExNDkwOGNjZjkxZmUyN2JkMDY4OWZlNDk2MTY0OGZhYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b4ef16b60c334160a721f2104071d251",
+      "statement": "ReUseX giver desktopreferencer for YOLO11 og SAM-familierne, mens egne skades-, facade- og ReMaterial-modeller endnu er udviklingsidéer.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L97-L104",
+          "version": "repo-lines-v1:sha256:9e571dbc746bffab343a366f99e32b509ec95395dae32d243f3a8935dd56095b:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjhkYTc5NGMyYzVlMTM4YzA3ZDZjYzQ2MzNjNzQyM2E0N2YzMDQzN2ZlNThkNDAzMWMwZDA5Yjg3NTU3NTUyZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTg4MTc3ZmUzMTQzMDY2M2M4MzUwZjc5ZTc0YmEzZGIwODZlOWMzZDAyMjc1NTljM2U0OWQ3OTMyNjVjNTFjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzk0ZDdmOTdkNzAyMmJmMjFmYTRlZDk2MDk5NzE5NjhjMzE5YTA5ZjZmZDZlOTA2MWY4MDYxOTUwYmI5MWZlMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzc5MTY4MTg3YWZkMzA1MmVhZmQyYmM1MmFiZTk5MGQ3ZTM4NzQ3NDJkZWI1Y2JiNDk5MTgxNzE4OTEzMGE2ZCJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T08:25:52.810Z"
+    "at": "2026-12-01T09:02:32.374Z"
   }
 }

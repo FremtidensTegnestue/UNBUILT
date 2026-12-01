@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:c3ca6e3992256878b8c5f16ec643dee5b9e24a7aa1c00a7f0f319b960a41d89e",
+  "claims": [
+    {
+      "id": "claim_c0c2bd1895e74cfa8191c37d735dc308",
+      "statement": "Offlineforløbet klargør Apples systemressourcer, kompilerede Core ML-pakker og et separat MLX-snapshot på hver sin måde.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L106-L108",
+          "version": "repo-lines-v1:sha256:b12e88ff94b451916c31f0c3d2fabb523aa6cb4b5f424c919b4b55f5aeffc731:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTMzODAwOGY1MGI4ZDU0ZTJiYjI3YTkxYmY4NmQyMjdiMTNjM2ZjZjU5MDYzMjE5OTRiZTEyNWY5ZjZhMDI4YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTQzNjkzNTg0NDdkYmM4MDc4YmM1ZjYzYTczMzc0ZjllNGYzM2JkMGY2NThmMDk2ZTg0YzMwMjEyMDU2MTBhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjU1MmE4NDg3ZjU0ZGI0ZDQ0ZTBiMzU3YjM3ODA1N2VjNTU4ODVlMzVmOGJkZGVlOTA3MjdkZmUwYjA0ZmViYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzVlZGNmOTg0ZjJkZDhiNzViYTFkZGU5M2ZkYmFjNDdlMmFiYzVkNDA4MGY0MjAwNGU5MWQ4ODlhNDY0NWJhZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_052bace0933f4df184d69a270dc5336b",
+      "statement": "Sammenhørende observationer bruger samme rumsession, og kobling fra en maske til rummet afhænger af billedorientering, kameradata og tidsmæssigt tilhørende dybde.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L21-L27",
+          "version": "repo-lines-v1:sha256:87d82c2ad3a08de8e5aba4a1feec00b75f8aeacfe7d6a6a5d615a06b4929df9f:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmJjMWVmMzFkNjk2MjNlNDA2ZGY3NzljNGMxNzFiNDk5YzYwNGY5ODJiM2Y0NzQ4OTk4NDk1ZTk1OTBiNmIxMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjIwYzIxYmY3YWY0NDQyMjBkYzFkMzZhZjJkNWEwZTljNGY3NDkzNTRlMjE5NjViOTcyMjI1YWRkZWM4MjM0MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2FjYTBjOTg5ZjRiYjc1ZTk2NWI4YjdmMmU0OTEyMzJlYWM0MjU1ODA0NjI3YmM2YTU4NGY2MDJlODRiYzRlMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzA0Yzg0MDdjZjE3N2I3MzU3NDE3M2U3MjQyZGY0NzYyNmNhNzI2ODYyNzU0MzIzOTZjMzQxZTc5NmJkZTU4MCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_94864dad0e104fffb6460ecb1ff0057b",
+      "statement": "Visions iterative stillbilledmaske kan korrigeres med flere punkter og kræver en forudgående download.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L29-L33",
+          "version": "repo-lines-v1:sha256:7e47a96aecaa52398fa188010c2868c10adca697a2eab0c07b19c9ac7a2caabb:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2RjYWIwZmM0ZmU1MDhmZWQ5M2YwYTU3OWFjZDg0OTgxNGNjMmJiNmIzNWM5NzIxMWE0N2U2MDI0MDQ0MzQzYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RkZDYzMWJjMzUxYjdkMzcxZWJlY2VhYzQzMDI5NWZkNjczMjM2M2Q1MGRmNDRhNzk2YjZhZTE2Zjk5YjkwZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzExMWMxZmFmMDAxMGNlMmRiYjRlYWE5M2E0MWY2MmVkOWQ4Y2FiOTE5ZjcwMTI2MGQ2YmFjOTgwMzY3NTM4NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjk5ZmI3YjIzMzY3NDQwNjdhOTc2Y2Y2YWMxMDA5ZGQ2NGU1MDY3NzU2Njc1NmViNWMwY2RjYWZiNTE2MTMxYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_caf0e09c3e174633975f3e28a0203636",
+      "statement": "Et spors identitet gennem video er midlertidig og skal knyttes til katalogets varige objekt-id ved genfinding.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L58-L64",
+          "version": "repo-lines-v1:sha256:de980334a9d9b1f7b0765347a14464816f22009d9f856c5cc9af31ee6a32752e:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmYyMjNkODFiYTY5ODhlMmM2YWEyZGZmNDNiNjUzNDg2N2U5YTg0ZTYyYmZjNTU1ZWM5ODAyYWJmYTI0YzI5MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTI2ZDlmYjljMzRiZTFmNzBlZjNjYzM0N2UwYzQyZDQ2YmI0N2VkNzQ0ZTM0ZmJhN2U1NTk0MzgyZmJiNjhkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjcyZDRmYzY0ZDQ0NGI3ODg0Mzc5ODFlNGNlMjU3MmY5ODVkNDNiNWQyZDM3NzdhYjIyZDEyNDY0MjkzMDAxZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWJjYmQyNjhjMTIwNzcwZjU0ODI1YWFjYjZhZThmNGViNWRhMjEwZjFlYjA1ZWQwZjE4NTE5MGQ5YjYzZjQzNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3979c9f5fcaa4f25a2d963a06b7c7758",
+      "statement": "Det lokale materialepas bevarer metode, evidens og verifikationsstatus pr. felt, så en modtager kan efterprøve apparatets og brugerens registreringer.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L106-L112",
+          "version": "repo-lines-v1:sha256:6eb06fa40c08cccf2d61d6955b0bcfb4e973ea5fb0f63ec2b9d239fc952f9dd4:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTMzODAwOGY1MGI4ZDU0ZTJiYjI3YTkxYmY4NmQyMjdiMTNjM2ZjZjU5MDYzMjE5OTRiZTEyNWY5ZjZhMDI4YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJkZTc3NGYyNmM5YzgwYTM5YjdlZDQyYTU4NDMwMzk3ZDEwNTBkN2EwNmNiOWU3ZjQ5ZjdiYWIyYWIxZjI0OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjU1MmE4NDg3ZjU0ZGI0ZDQ0ZTBiMzU3YjM3ODA1N2VjNTU4ODVlMzVmOGJkZGVlOTA3MjdkZmUwYjA0ZmViYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWIxZGIwZTMzZDc4ZmE5ZTZmZDdkNzUzY2I2YTI1ZjI1Njg3NzhkYjBjMWYxYjI2MjNlZTE2YTUyNGU3MzA3YyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T09:02:32.374Z"
+  }
+}

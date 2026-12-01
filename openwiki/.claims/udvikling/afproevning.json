@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4863bb919aa55d7b638027bab250fd24b42657204e11d94b3362967a3f1e97c3",
+  "pageVersion": "sha256:cb47986a59222fd16b67f9fd35cb415a0392de483ef37301f93f582e7688aa3f",
   "claims": [
     {
       "id": "claim_f842c77494994f5fbe55c654e3dd14b3",
@@ -31,10 +31,40 @@
           "version": "repo-lines-v1:sha256:c1cb65f36f41be127a1a5c0be28d66aa1b4ba21cae8fc33023a150d44c224ab2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjhmMmZjNWNlZTY0ZTYyNzFkNTFmNTZiNDdhNjFhMDVjOTZkN2Q0MmQ3ZWQ2ZDNkNjU3ZDlhYWJkOWJlMmYyOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmMwMDMwYzNmZmJhY2I2Mjk1ZjdiOWZiYTc5ZGFjNDMzYjgzZGMxNWJiZjQyN2EyZDlkZjk3YzljY2ZjNGJmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2QyYjMwMzJiZDFjN2ZhYmM4NWZiNWE3NjE2ODFlNDkxZmI1ZGI4YTFhNjUzMWU5NDE2ZjcyYjg5OTkwY2E1MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE5ZGExNWRiYjczMzc5ZWMxNTczZjRjZDQ3NDc2MTA4MGEwZmQ2MjYwNjMyNzFjN2Y2OGViZTFmMWE1MzViNSJ9"
         }
       ]
+    },
+    {
+      "id": "claim_5093aab27e2947779b6fca24c9669d03",
+      "statement": "Slutevalueringen af modelvalg holder hele bygninger ude af træning, valg af prompts og indstilling af tærskler.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L114-L116",
+          "version": "repo-lines-v1:sha256:4bf74b190e100b3a795ae649b0f1cb731d8ef466979c7404dacdfd6148065ca4:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQxNzhlZWJhZTE0YmIyZTI4Y2Y1NzhmOGFjYzRiNDc3NzFlODFkNmFlYWI2NmFkZGJlZjM3NjFmMmRiOTk0NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDkxODJkYTMxZjhkNDk3MmZiMDJmMzEwMWM3MTI5ZDFiYjVlMzhlMjI4NDRiNDA2NDRiYWVjYTUzZDcyOTg0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGY2YjE4NzVhOTZlZjIyNjgwNjA2ZDZlMDlkMzQ4Y2RiMGVlOWM2MWZkMjM0YzAxMTU0Mzk1YWVjMGI0MWI1ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGJiZWNmNGEwMjZhMjY0MTllMjQwMTMzZTUzYTE0NjdlZWZhOTdmZmU1ZTY2ZTE0YTFiNmI5MjExYzA4MGUzYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_635301206bfd4008802b96b4b71b5260",
+      "statement": "Materialeforslag og dansk sprog sammenlignes mod henholdsvis fagligt mærkede synlige overflader og en manuel skabelon med angivelse af fejl og tid til rettelse.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L120-L123",
+          "version": "repo-lines-v1:sha256:5b734e2f21cf71ee402cd9c8f27dae0cab7c4024a6aecd235ae1c4a10f74dd62:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2NjZjkyM2FmMjZlYjc3NjY5YmY0Nzc4MDAwZTc1Mjk2NjEyYTUxYTMyNjFjZGI4MGU5OTg2MGQzY2RmNDZhYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGUzZmJkYWRmMDc2MzI0MWZiMWM1NWM2YzBkNWEwODJjZjk2Y2M2N2RiMTI5NjdiMjQ5NDQ3MmQyZDM5ZmRhZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGJiZWNmNGEwMjZhMjY0MTllMjQwMTMzZTUzYTE0NjdlZWZhOTdmZmU1ZTY2ZTE0YTFiNmI5MjExYzA4MGUzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjc0YjMxNTkwNDFlZTBiN2RlODMwYjkzZjYxOWUyM2MzYzM2MDM4MzUzOTdkNmQ4ZTk1YjNhZGU0NjlkZTBhZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_97deac2709ea486f9297a68025a8673d",
+      "statement": "Protokollen måler både den samlede forsinkelse og fysiske begrænsninger på samme iPhone-rute, herunder fejl i førstegangsbrug uden pakke og afbrudt installation.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L124-L127",
+          "version": "repo-lines-v1:sha256:4390ba33438574e6a41159be2a5771289260af5916f34c67f36de5bc7bd5da9a:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGU4MzBiMzhiYzliZmQxN2IxYmFjNzA5NDlkNzgwNDM2MTJkZmI0MDI4NmYzMzE5NTdjMzRjN2I4Mzk5YWNhMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWQ1ZDFhMzRlNjBhYWUxOTFjZTJmYjJmMTNjZjNkOTRjNjU0NGQ0MjZhMTdkZGM5OTVkM2E2YzA0YWM0MGMzMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjVkZTBjYzFiMmE1ZGRkMmI4YjRhMzBiMjBmMjRhNGMxOTU2YTM5ZDE2Mzk5N2NkNjI2ZDc3ZDA5N2JmMWExOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T08:25:52.810Z"
+    "at": "2026-12-01T09:02:32.374Z"
   }
 }

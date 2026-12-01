@@ -37,11 +37,11 @@
       "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
     },
     "/openwiki/quickstart.md": {
-      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
-      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
-      "pageVersion": "sha256:459efdb06f1c36046314caaa61d62829bdd2c7aa4df48ad5e73719a378292141",
+      "pageVersion": "sha256:fff7ebacf39923e41ab76ee7df561a570410350e5231df70a1a36428e365c6a8",
       "completedBy": "codex",
-      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+      "completedRunId": "a897fd76-2f7e-42f4-9bfa-5215ffa6f07e",
+      "gitHead": "24d6ad51294a9d68619b7d74ae62d59aedf343a2",
+      "sourceFingerprint": "sha256:d71c9d8e0c62215ef38fb8bc5c939c00f1b7236b130fcc35e0c1dcfe7e628c50"
     },
     "/openwiki/teknik/lokal-arkitektur.md": {
       "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
@@ -50,19 +50,26 @@
       "completedBy": "codex",
       "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
     },
-    "/openwiki/teknik/modeller-og-licenser.md": {
-      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
-      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
-      "pageVersion": "sha256:626cc986ff8f75055ab375a5b0728409ae58d5b274e4e7851cb5d4c688bb30da",
+    "/openwiki/teknik/modelkoersel-paa-iphone.md": {
+      "pageVersion": "sha256:c3ca6e3992256878b8c5f16ec643dee5b9e24a7aa1c00a7f0f319b960a41d89e",
       "completedBy": "codex",
-      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+      "completedRunId": "a897fd76-2f7e-42f4-9bfa-5215ffa6f07e",
+      "gitHead": "24d6ad51294a9d68619b7d74ae62d59aedf343a2",
+      "sourceFingerprint": "sha256:d71c9d8e0c62215ef38fb8bc5c939c00f1b7236b130fcc35e0c1dcfe7e628c50"
+    },
+    "/openwiki/teknik/modeller-og-licenser.md": {
+      "pageVersion": "sha256:6b33cf4b6c1ea1559c2b0453f2b2d39b695cd2ce5fc2727de52a54fc35c163de",
+      "completedBy": "codex",
+      "completedRunId": "a897fd76-2f7e-42f4-9bfa-5215ffa6f07e",
+      "gitHead": "24d6ad51294a9d68619b7d74ae62d59aedf343a2",
+      "sourceFingerprint": "sha256:d71c9d8e0c62215ef38fb8bc5c939c00f1b7236b130fcc35e0c1dcfe7e628c50"
     },
     "/openwiki/udvikling/afproevning.md": {
-      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
-      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
-      "pageVersion": "sha256:4863bb919aa55d7b638027bab250fd24b42657204e11d94b3362967a3f1e97c3",
+      "pageVersion": "sha256:cb47986a59222fd16b67f9fd35cb415a0392de483ef37301f93f582e7688aa3f",
       "completedBy": "codex",
-      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+      "completedRunId": "a897fd76-2f7e-42f4-9bfa-5215ffa6f07e",
+      "gitHead": "24d6ad51294a9d68619b7d74ae62d59aedf343a2",
+      "sourceFingerprint": "sha256:d71c9d8e0c62215ef38fb8bc5c939c00f1b7236b130fcc35e0c1dcfe7e628c50"
     }
   }
 }

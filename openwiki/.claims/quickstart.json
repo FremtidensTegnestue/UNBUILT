@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:459efdb06f1c36046314caaa61d62829bdd2c7aa4df48ad5e73719a378292141",
+  "pageVersion": "sha256:fff7ebacf39923e41ab76ee7df561a570410350e5231df70a1a36428e365c6a8",
   "claims": [
     {
       "id": "claim_1bafb50769c74c3faf98ce54ce1646b2",
@@ -39,10 +39,20 @@
           "version": "repo-lines-v1:sha256:08dc64588f20f9fc53fb8fd3556ec1bd738e544829888c9be0a6e2ff406b043b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDhkYzY0NTg4ZjIwZjlmYzUzZmI4ZmQzNTU2ZWMxYmQ3MzhlNTQ0ODI5ODg4YzliZTBhNmUyZmY0MDZiMDQzYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDhkYzY0NTg4ZjIwZjlmYzUzZmI4ZmQzNTU2ZWMxYmQ3MzhlNTQ0ODI5ODg4YzliZTBhNmUyZmY0MDZiMDQzYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTc5YjI2N2E4MTRhMWRlZTE3YWNlM2EzZTdkY2U1MDI4MDBiZjQ2NjA5N2MzOWYwMzUyNTQ0MjUwMWEwZDYwNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWY0OWNhZTY2MDE5NjI4ZDZlNDQyNzRkNDNhZDhlMjVmYWRmMzFkZDM3MjdjOWIxY2QxODRjN2VhNGFmOWY3NCJ9"
         }
       ]
+    },
+    {
+      "id": "claim_ce07c94890d640a1a68e316d47fed044",
+      "statement": "Modelresearchen prioriterer et manuelt efterprøveligt materialepas først og afgrænsede forsøg med DMS46 og YOLOE, før tracking eller tungere modelkørsel vælges.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/modelresearch.md#L1-L17",
+          "version": "repo-lines-v1:sha256:97fae4bf02745b2c24722d24af6aa05d67bb0c036028466aebf9684948e20922:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4OGI4NGViYTUwZTQ5ZmMyMWZlYzhlM2I2YjNlZjRhNDE4YmM0OGViOTA2Y2ZjOWYyNzBhZTA4Zjg5NGFjNzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MTgxMDkyZGRhMTFmMTA1ZjBmN2ZlNTZhOGI4MjljNWI0ZjAyNTEyOWMyNWQ5ZjZjZmQ1MWM4NjdmOTg5NGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdhY2EwYzk4OWY0YmI3NWU5NjViOGI3ZjJlNDkxMjMyZWFjNDI1NTgwNDYyN2JjNmE1ODRmNjAyZTg0YmM0ZTEifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T08:25:52.810Z"
+    "at": "2026-12-01T09:02:32.374Z"
   }
 }

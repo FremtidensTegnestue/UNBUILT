@@ -5,13 +5,15 @@ description: Start her for at finde UNBUILTs produktidé, arbejdsgang, tekniske 
 tags: [overview, material-mapping, circular-construction]
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T08:25:52.810Z
+    at: 2026-12-01T09:02:32.374Z
 sources:
   - id: openwiki-source-01c266091cf87667b8bdccd9
     resource: repo://kilder/koncept-og-arkitektur.md
+  - id: openwiki-source-53d02112684669d76984e806
+    resource: repo://kilder/modelresearch.md
   - id: openwiki-source-a02a69ed61dd0b0f734c388a
     resource: repo://kilder/primaerkilder.md
-generated: { by: "codex", at: "2026-12-01T08:25:52.810Z" }
+generated: { by: "codex", at: "2026-12-01T09:02:32.374Z" }
 ---
 
 # Start her
@@ -29,6 +31,8 @@ Wikiens emne er konceptet, som kaldes **ReMaterial** i de to originalnoter. Loka
 | finde felter i et materialepas eller indholdet af en projekt-ZIP | [Materialepas og eksport](feltarbejde/materialepas-og-eksport.md) |
 | se, hvad der tænkes at køre på telefonen og hvornår | [Lokal arkitektur](teknik/lokal-arkitektur.md) |
 | undersøge kandidater til genkendelse, tracking og danske beskrivelser | [Modeller og licenser](teknik/modeller-og-licenser.md) |
+| følge et objekt gennem ARKit, Vision, lokal modelkørsel og offline aflevering | [Fra kamerabillede til materialepas på iPhone](teknik/modelkoersel-paa-iphone.md) |
+| kontrollere checkpoint, rettigheder, eksportbegrænsninger og benchmarktal for en bestemt kandidat | [Hele den tekniske modelresearch](../kilder/modelresearch.md) |
 | vurdere overlap med ReUseX og genbrug af eksempelvis House Scan | [Eksisterende løsninger](landskab/eksisterende-loesninger.md) |
 | se, hvad der først bør testes i et rigtigt rum | [Udviklingsfaser og afprøvning](udvikling/afproevning.md) |
 | kontrollere et udsagn hos den oprindelige afsender | [Kilder og evidens](landskab/kildeoversigt.md) |
@@ -36,3 +40,5 @@ Wikiens emne er konceptet, som kaldes **ReMaterial** i de to originalnoter. Loka
 ## Hvad ved vi allerede?
 
 Apple dokumenterer rumscanning med mål og USDZ-eksport. Det danske ReUseX-forløb har arbejdet med klassifikation og metadata om bygningsdele. Det åbne spørgsmål for UNBUILT er, om telefonen kan kombinere geometri, pålidelige forslag om materialer og genfinding af objekter i én brugbar offline arbejdsgang. Første foreslåede forsøg er ét rum med manuel registrering, kontrolmål og en aflevering til en anden person. [Primærkilder](../kilder/primaerkilder.md) · [Feltforsøget](udvikling/afproevning.md)
+
+Modelresearchen prioriterer et pas med rum, originalfoto, mærkeplade og registrantens rettelser. DMS46 og en lille YOLOE-ordliste er de første foreslåede forsøg med automatiske materialer og komponenter. Et valg om videotracking eller tungere sproggenerering kan derefter baseres på fejl og sparet tid i samme rum. [Modelvalg til lokal materialekortlægning](../kilder/modelresearch.md)
