@@ -174,7 +174,9 @@ struct PartEditor: View {
         self.wallPhotos = wallPhotos
         originalEstimatedWidth = part.widthSource == "Estimat · RoomPlan" ? part.width : nil
         self.save = save
-        _draft = State(initialValue: part)
+        var initial = part
+        if part.width == nil { initial.widthSource = Part.unspecifiedWidthMethod }
+        _draft = State(initialValue: initial)
         _width = State(initialValue: part.width.map { $0.formatted(.number.locale(Locale(identifier: "da_DK")).grouping(.never)) } ?? "")
     }
     var body: some View {
@@ -192,12 +194,19 @@ struct PartEditor: View {
                         }
                     }
                 }
-                field("Bredde i cm", $width).keyboardType(.decimalPad)
+                field("Bredde i cm", Binding(get: { width }, set: { value in
+                    if parseWidth(value) != parsedWidth || value.isEmpty { draft.widthSource = Part.unspecifiedWidthMethod }
+                    width = value
+                })).keyboardType(.decimalPad)
                 if !width.isEmpty {
                     Picker("Målemetode", selection: $draft.widthSource) {
-                        if originalEstimatedWidth != nil { Text("Estimat · RoomPlan").tag("Estimat · RoomPlan") }
+                        Text(Part.unspecifiedWidthMethod).tag(Part.unspecifiedWidthMethod)
+                        if let originalEstimatedWidth, parsedWidth == originalEstimatedWidth {
+                            Text("Estimat · RoomPlan").tag("Estimat · RoomPlan")
+                        }
                         ForEach(["Målt med målebånd", "Målt med laser", "Anslået af registrant"], id: \.self) { Text($0) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("width-method")
                 }
                 field("Type", $draft.kind)
                 field("Synlig farve", Binding(get: { draft.colorOverride ?? draft.photoColor ?? "" },
@@ -217,9 +226,6 @@ struct PartEditor: View {
                 ActionButton("Gem") {
                     draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
                     draft.colorOverride = draft.colorOverride?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if draft.widthSource == "Estimat · RoomPlan", parsedWidth != originalEstimatedWidth {
-                        draft.widthSource = "Anslået af registrant"
-                    }
                     if let surface = draft.surface, surface.jobID == nil { draft.surface = .manual(surface.value ?? "") }
                     draft.width = parsedWidth
                     save(draft)
@@ -240,9 +246,10 @@ struct PartEditor: View {
                 .accessibilityLabel(label)
         }
     }
-    private var parsedWidth: Double? {
-        Double(width.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+    private func parseWidth(_ text: String) -> Double? {
+        Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
     }
+    private var parsedWidth: Double? { parseWidth(width) }
     private var valid: Bool {
         !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
             (width.isEmpty || parsedWidth.map { $0 > 0 && $0.isFinite } == true)

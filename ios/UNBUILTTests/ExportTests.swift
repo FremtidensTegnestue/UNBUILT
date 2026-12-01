@@ -97,6 +97,38 @@ final class ExportTests: XCTestCase {
         }
     }
 
+    func testWidthWithoutMethodIsUnverifiedInEveryReport() throws {
+        let motor = try LocalMotor(directory: directory)
+        let door = Part(id: "M-001", name: "Dør mod gården", wall: "Vest", position: "", kind: "Dør",
+                        width: 81, condition: "Brugsspor", colorOverride: "Hvid")
+        let room = Room(name: "Depot", parts: [door])
+        let project = Project(name: "Test", rooms: [room])
+        _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
+        let snapshot = try motor.beginExport(projectID: project.id, roomID: room.id, staging: directory.appendingPathComponent("door.partial"))
+        var fixtures: [String: ExportFixture] = [:]
+        let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
+        let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: room.id)
+        let unresolved = "M-001 · Breddens målemetode er uafklaret"
+        XCTAssertTrue(reports.html.contains("<dd>81 cm · Målemetode ikke angivet</dd>"))
+        XCTAssertTrue(reports.html.contains(unresolved))
+        XCTAssertTrue(reports.csv.contains("\"81.0\",\"Målemetode ikke angivet\""))
+        XCTAssertTrue(reports.csv.contains(unresolved))
+        let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/M-001.json") })
+        let passport = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
+        XCTAssertTrue((passport["unresolvedFields"] as? [String])?.contains(unresolved) == true)
+        let sources = try XCTUnwrap(passport["sources"] as? [[String: Any]])
+        let width = try XCTUnwrap(sources.first?["width"] as? [String: Any])
+        XCTAssertEqual(width["value"] as? Double, 81)
+        XCTAssertEqual(width["method"] as? String, "Målemetode ikke angivet")
+        XCTAssertEqual(width["status"] as? String, "method_unverified")
+        let zip = try ExportPackage.create(motor: motor, projectID: project.id, roomID: room.id)
+        defer { try? FileManager.default.removeItem(at: zip.deletingLastPathComponent()) }
+        let attachment = XCTAttachment(contentsOfFile: zip)
+        attachment.name = "Depot-uden-målemetode.zip"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testNavigationResolvesUnsafeIDsAliasesAndScopesDuplicateRoomNames() throws {
         let motor = try LocalMotor(directory: directory)
         let sources = Fixtures.radiators("A/../Æ`del\n", "R-099")

@@ -14,6 +14,7 @@ struct VisibleColor {
 }
 
 struct Part: Codable, Identifiable, Hashable {
+    static let unspecifiedWidthMethod = "Målemetode ikke angivet"
     var id: String
     var name: String
     var wall: String
@@ -21,7 +22,7 @@ struct Part: Codable, Identifiable, Hashable {
     var kind: String
     var typeSource = "Bekræftet af registrant"
     var width: Double?
-    var widthSource = "Målt med målebånd"
+    var widthSource = Self.unspecifiedWidthMethod
     var condition: String
     var note = ""
     var photo: String?
@@ -129,9 +130,9 @@ struct Project: Identifiable, Codable {
 enum Fixtures {
     static func radiators(_ first: String = "R-014", _ second: String = "R-015") -> [Part] {
         [Part(id: first, name: "Radiator ved døren", wall: "Vestvæg", position: "Ved døren",
-              kind: "Panelradiator", width: 81, condition: "Lille bule", photo: "radiator-door", needsPlate: true),
+              kind: "Panelradiator", width: 81, widthSource: "Målt med målebånd", condition: "Lille bule", photo: "radiator-door", needsPlate: true),
          Part(id: second, name: "Radiator under vinduet", wall: "Nordvæg", position: "Under vinduet",
-              kind: "Panelradiator", width: 120, condition: "Ingen synlig skade", photo: "radiator-window")]
+              kind: "Panelradiator", width: 120, widthSource: "Målt med målebånd", condition: "Ingen synlig skade", photo: "radiator-window")]
     }
     static var projects: [Project] {
         let radiators = radiators()
@@ -139,7 +140,8 @@ enum Fixtures {
         let doors = [79.0, 80.0, 81.0, nil].enumerated().map { index, width in
             Part(id: "D-00\(index + 1)", name: ["Dør til depot", "Dør mod gang", "Dør ved værksted", "Dør til gård"][index],
                  wall: ["Sydvæg", "Østvæg", "Vestvæg", "Nordvæg"][index], position: "Ved indgangen",
-                 kind: "Dør", width: width, condition: "Brugsspor", photo: nil, photoColor: "Hvid")
+                 kind: "Dør", width: width, widthSource: width == nil ? Part.unspecifiedWidthMethod : "Målt med målebånd",
+                 condition: "Brugsspor", photo: nil, photoColor: "Hvid")
         }
         return [Project(name: "Skovvang Skole", rooms: [music, Room(name: "Sløjd", ongoing: false, parts: doors)]),
                 Project(name: "Stationshuset")]

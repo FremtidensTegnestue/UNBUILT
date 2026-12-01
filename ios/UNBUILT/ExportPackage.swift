@@ -208,6 +208,7 @@ enum ExportPackage {
             }
             if p.width == nil { fields.append("Bredde ikke målt") }
             if p.widthStatus == "estimated" { fields.append("Bredde kun estimeret") }
+            if p.widthStatus == "method_unverified" { fields.append("Breddens målemetode er uafklaret") }
             if p.surface?.value == nil { fields.append("Synlig overflade ikke fastlagt") }
             if p.condition.isEmpty || p.condition == "Ikke vurderet" { fields.append("Tilstand ikke vurderet") }
             if p.asksForPlate && !plateAnswered { fields.append("Mærkeplade ikke afklaret") }

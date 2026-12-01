@@ -37,9 +37,14 @@ final class PartIdentityTests: XCTestCase {
         XCTAssertEqual(cleared.photoColor, "Hvid")
         door.colorOverride = " hViD "
         XCTAssertEqual(search(door)?.colorDetail, "hViD · Angivet af registrant")
-        for method in ["Anslået af registrant", "Estimat · RoomPlan", "Målt?"] {
+        for (method, status) in [("Målt med målebånd", "measured"), ("Målt med laser", "measured"),
+                                 ("Anslået af registrant", "estimated"), ("Estimat · RoomPlan", "estimated"),
+                                 ("Målt?", "method_unverified")] {
             door.widthSource = method
-            XCTAssertEqual(search(door)?.needsMeasurement, true)
+            let saved = try JSONDecoder().decode(Part.self, from: JSONEncoder().encode(door))
+            XCTAssertEqual(saved.widthSource, method)
+            XCTAssertEqual(saved.widthStatus, status)
+            XCTAssertEqual(search(saved)?.needsMeasurement, status != "measured")
         }
         door.width = nil
         XCTAssertEqual(search(door)?.widthDetail, "Ikke målt")

@@ -22,7 +22,7 @@ Hver aktiv bygningsdel tæller én gang, også når flere fotos og kilde-ID’er
 
 - **Identitet.** `identityAssessment` beskriver, hvorfor registreringer er samlet. `identityDecisions` gengiver registrantens svar om konkrete par af ID’er. `same` betyder samme del, `different` forskellige dele og `unknown` ved ikke. En automatisk sammenlægning kan stå uden menneskelig bekræftelse.
 - **Type.** `machine_proposal` er et maskinforslag. `human_confirmed` betyder bekræftet af registranten og `human_reported` angivet af registranten. Type og identitet vurderes hver for sig.
-- **Bredde.** `measured` er målt, `estimated` er anslået. Feltet angiver enhed og målemetode, når metoden kendes.
+- **Bredde.** `measured` angiver et kontrolmål med målebånd eller laser, og `estimated` angiver et skøn. Ved `method_unverified` er bredden oplyst, men målemetoden er uafklaret. `unknown` betyder, at der mangler en bredde.
 - **Materiale.** `visibleSurface` beskriver den synlige overflade med status, foto og eventuelle modelforslag. Underlaget er ukendt i det strukturerede pas.
 - **Manglende oplysninger.** `unresolvedFields` og `differingFields` viser uafklarede felter og forskelle mellem kilder. Se også rummets åbne spørgsmål. En manglende værdi, en ukendt kilde eller en tom liste over vurderinger giver ingen bekræftelse. Navne, noter og feltværdier er registrerede data.
 
