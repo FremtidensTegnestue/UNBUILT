@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// The caller receives the bytes produced by the camera or selected by the user.
 struct PhotoAcquisition: View {
     var offersCamera = true
+    var roomSuggestions = false
     let save: (Data, String?, String) async throws -> Void
     @State private var camera = false
     @State private var files = false
@@ -56,7 +57,7 @@ struct PhotoAcquisition: View {
             }
         }
         .fullScreenCover(isPresented: $camera) {
-            CameraCapture { result in
+            CameraCapture(roomSuggestions: roomSuggestions) { result in
                 camera = false
                 if let result {
                     Task { await acquire(source: "Kamera") { (try result.get(), nil) } }
@@ -86,20 +87,161 @@ struct PhotoAcquisition: View {
 }
 
 private struct CameraCapture: UIViewControllerRepresentable {
+    let roomSuggestions: Bool
     let finish: (Result<Data, Error>?) -> Void
-    func makeUIViewController(context: Context) -> CameraController { CameraController(finish: finish) }
+
+    func makeUIViewController(context: Context) -> CameraController {
+        CameraController(liveParts: roomSuggestions ? LivePartPreview() : nil, finish: finish)
+    }
     func updateUIViewController(_ controller: CameraController, context: Context) {}
 }
 
-private final class CameraController: UIViewController, AVCapturePhotoCaptureDelegate {
-    private let session = AVCaptureSession()
-    private let output = AVCapturePhotoOutput()
-    private let queue = DispatchQueue(label: "dk.unbuilt.camera")
+/// AVFoundation owns the landscape buffers. Keep only the most recent sampled frame across queues.
+final class PhotoCameraFrames: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+    struct Frame {
+        let pixels: CVPixelBuffer
+        let luminance: [UInt8]
+        let timestamp: TimeInterval
+    }
+
+    private let lock = NSLock()
+    private var latest: Frame?
+    private var lastSample = -Double.infinity // Only accessed on the sample-buffer delegate queue.
+
+    func current() -> Frame? { lock.withLock { latest } }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
+        let time = CACurrentMediaTime()
+        guard time - lastSample >= 0.09, let pixels = CMSampleBufferGetImageBuffer(sample),
+              CVPixelBufferGetPlaneCount(pixels) == 2,
+              CVPixelBufferLockBaseAddress(pixels, .readOnly) == kCVReturnSuccess else { return }
+        defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+        guard let plane = CVPixelBufferGetBaseAddressOfPlane(pixels, 0) else { return }
+        lastSample = time
+        let luma = plane.assumingMemoryBound(to: UInt8.self)
+        let width = CVPixelBufferGetWidthOfPlane(pixels, 0), height = CVPixelBufferGetHeightOfPlane(pixels, 0)
+        let stride = CVPixelBufferGetBytesPerRowOfPlane(pixels, 0)
+        var grid: [UInt8] = []
+        grid.reserveCapacity(16 * 12)
+        for row in 0..<12 {
+            let y = (2 * row + 1) * height / 24
+            for column in 0..<16 {
+                let x = (2 * column + 1) * width / 32
+                grid.append(luma[y * stride + x])
+            }
+        }
+        let frame = Frame(pixels: pixels, luminance: grid, timestamp: time)
+        lock.withLock { latest = frame }
+    }
+}
+
+/// Camera hardware operations run on the controller's serial session queue.
+protocol PhotoCameraDevice: AnyObject {
+    var session: AVCaptureSession { get }
+    /// Starts still capture and reports whether the optional video stream is available.
+    func start(roomSuggestions: Bool) throws -> Bool
+    func deliverFrames(to receiver: PhotoCameraFrames?)
+    func capture(_ completion: @escaping (Result<Data, Error>) -> Void)
+}
+
+private final class RearPhotoCamera: NSObject, PhotoCameraDevice, AVCapturePhotoCaptureDelegate {
+    let session = AVCaptureSession()
+    private let photo = AVCapturePhotoOutput()
+    private let video = AVCaptureVideoDataOutput()
+    private let framesQueue = DispatchQueue(label: "dk.unbuilt.camera.frames", qos: .userInitiated)
+    private var completion: ((Result<Data, Error>) -> Void)?
+
+    func start(roomSuggestions: Bool) throws -> Bool {
+        if session.inputs.isEmpty { try configure(roomSuggestions: roomSuggestions) }
+        if !session.isRunning { session.startRunning() }
+        if !session.isRunning, session.outputs.contains(video) {
+            session.beginConfiguration()
+            session.removeOutput(video)
+            session.commitConfiguration()
+            session.startRunning()
+        }
+        guard session.isRunning else { throw MotorError("Kameraet kunne ikke startes.") }
+        return session.outputs.contains(video)
+    }
+
+    private func configure(roomSuggestions: Bool) throws {
+        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
+            throw MotorError("Kameraet er ikke tilgængeligt.")
+        }
+        let input = try AVCaptureDeviceInput(device: camera)
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        session.sessionPreset = .photo
+        guard session.canAddInput(input) else { throw MotorError("Kameraet kunne ikke startes.") }
+        session.addInput(input)
+        guard session.canAddOutput(photo) else {
+            session.removeInput(input)
+            throw MotorError("Kameraet kan ikke levere et foto.")
+        }
+        session.addOutput(photo)
+        if let connection = photo.connection(with: .video), connection.isVideoRotationAngleSupported(90) {
+            connection.videoRotationAngle = 90
+        }
+        // The extra stream is optional. Still photography is usable with just the photo output.
+        guard roomSuggestions, session.canAddOutput(video) else { return }
+        session.addOutput(video)
+        let formats = [kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+        guard let format = formats.first(where: { video.availableVideoPixelFormatTypes.contains($0) }),
+              let connection = video.connection(with: .video), connection.isVideoRotationAngleSupported(0) else {
+            session.removeOutput(video)
+            return
+        }
+        video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: format]
+        video.alwaysDiscardsLateVideoFrames = true
+        connection.videoRotationAngle = 0 // liveSegments rotates rear sensor pixels to portrait once.
+        connection.isEnabled = false
+    }
+
+    func deliverFrames(to receiver: PhotoCameraFrames?) {
+        guard let connection = video.connection(with: .video) else { return }
+        video.setSampleBufferDelegate(receiver, queue: receiver == nil ? nil : framesQueue)
+        connection.isEnabled = receiver != nil
+    }
+
+    func capture(_ completion: @escaping (Result<Data, Error>) -> Void) {
+        self.completion = completion
+        photo.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor settings: AVCaptureResolvedPhotoSettings, error: Error?) {
+        if let error { completion?(.failure(error)) }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        completion?(Result {
+            if let error { throw error }
+            guard let data = photo.fileDataRepresentation() else { throw MotorError("Fotoet kunne ikke gemmes.") }
+            return data
+        })
+    }
+}
+
+final class CameraController: UIViewController {
+    private let camera: PhotoCameraDevice
+    private let queue = DispatchQueue(label: "dk.unbuilt.camera", qos: .userInitiated)
     private let finish: (Result<Data, Error>?) -> Void
-    private lazy var preview = AVCaptureVideoPreviewLayer(session: session)
+    private lazy var preview = AVCaptureVideoPreviewLayer(session: camera.session)
     private let shutter = UIButton(type: .system)
+    private let visibility = UISwitch()
+    private let suggestionsLabel = UILabel()
+    private let liveParts: LivePartPreview?
+    private var receiver: PhotoCameraFrames?
+    private var polling: Task<Void, Never>?
+    private var presented = false
+    private var runID: UUID?
+    private var sessionReady = false
+    private var canShowSuggestions = false
+    private var takingPhoto = false
     private var finished = false
-    init(finish: @escaping (Result<Data, Error>?) -> Void) {
+
+    init(camera: PhotoCameraDevice = RearPhotoCamera(), liveParts: LivePartPreview?, finish: @escaping (Result<Data, Error>?) -> Void) {
+        self.camera = camera
+        self.liveParts = liveParts
         self.finish = finish
         super.init(nibName: nil, bundle: nil)
     }
@@ -110,6 +252,7 @@ private final class CameraController: UIViewController, AVCapturePhotoCaptureDel
         view.backgroundColor = .black
         preview.videoGravity = .resizeAspectFill
         view.layer.addSublayer(preview)
+        if let liveParts { view.addSubview(liveParts.overlay) }
         let cancel = UIButton(type: .system)
         cancel.setTitle("Annuller", for: .normal)
         cancel.addAction(UIAction { [weak self] _ in self?.finishOnce(nil) }, for: .touchUpInside)
@@ -129,67 +272,154 @@ private final class CameraController: UIViewController, AVCapturePhotoCaptureDel
             shutter.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
             shutter.heightAnchor.constraint(equalToConstant: 54), shutter.widthAnchor.constraint(equalToConstant: 140)
         ])
-        queue.async { [weak self] in self?.startSession() }
+        if let liveParts { addVisibilitySwitch(liveParts) }
+        NotificationCenter.default.addObserver(self, selector: #selector(activate), name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(deactivate), name: UIApplication.willResignActiveNotification, object: nil)
     }
 
-    private func startSession() {
-        do {
-            guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
-                throw MotorError("Kameraet er ikke tilgængeligt.")
-            }
-            let input = try AVCaptureDeviceInput(device: camera)
-            session.beginConfiguration()
-            session.sessionPreset = .photo
-            guard session.canAddInput(input) else {
-                session.commitConfiguration()
-                throw MotorError("Kameraet kunne ikke startes.")
-            }
-            session.addInput(input)
-            guard session.canAddOutput(output) else {
-                session.commitConfiguration()
-                throw MotorError("Kameraet kan ikke levere et foto.")
-            }
-            session.addOutput(output)
-            session.commitConfiguration()
-            if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(90) {
-                connection.videoRotationAngle = 90
-            }
-            session.startRunning()
-            DispatchQueue.main.async { self.shutter.isEnabled = true }
-        } catch { DispatchQueue.main.async { self.finishOnce(.failure(error)) } }
+    private func addVisibilitySwitch(_ liveParts: LivePartPreview) {
+        suggestionsLabel.text = "Vis billedforslag"
+        suggestionsLabel.font = .preferredFont(forTextStyle: .subheadline)
+        suggestionsLabel.adjustsFontForContentSizeCategory = true
+        suggestionsLabel.textColor = .white
+        suggestionsLabel.numberOfLines = 0
+        suggestionsLabel.isAccessibilityElement = false
+        visibility.accessibilityLabel = suggestionsLabel.text
+        visibility.isOn = liveParts.isVisible
+        visibility.addTarget(self, action: #selector(toggleSuggestions), for: .valueChanged)
+        let row = UIStackView(arrangedSubviews: [suggestionsLabel, visibility])
+        row.spacing = 12
+        row.alignment = .center
+        row.backgroundColor = UIColor(white: 0.1, alpha: 0.9)
+        row.layer.cornerRadius = 12
+        row.isLayoutMarginsRelativeArrangement = true
+        row.directionalLayoutMargins = .init(top: 7, leading: 14, bottom: 7, trailing: 12)
+        row.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            row.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+            row.bottomAnchor.constraint(equalTo: shutter.topAnchor, constant: -12)
+        ])
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         preview.frame = view.bounds
+        liveParts?.overlay.frame = view.bounds
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        presented = true
+        if UIApplication.shared.applicationState == .active { activate() }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        queue.async { [session] in if session.isRunning { session.stopRunning() } }
+        presented = false
+        deactivate()
+    }
+
+    @objc private func activate() {
+        guard presented, runID == nil, !finished else { return }
+        let id = UUID()
+        runID = id
+        let roomSuggestions = liveParts != nil
+        queue.async { [camera] in
+            let result = Result { try camera.start(roomSuggestions: roomSuggestions) }
+            DispatchQueue.main.async {
+                guard self.runID == id else { return }
+                switch result {
+                case .failure(let error):
+                    self.finishOnce(.failure(error))
+                    return
+                case .success(let videoAvailable):
+                    self.canShowSuggestions = videoAvailable
+                    self.visibility.isHidden = !videoAvailable
+                    self.suggestionsLabel.isAccessibilityElement = !videoAvailable
+                    self.suggestionsLabel.text = videoAvailable ? "Vis billedforslag" : "Billedforslag er ikke tilgængelige"
+                }
+                if let connection = self.preview.connection, connection.isVideoRotationAngleSupported(90) {
+                    connection.videoRotationAngle = 90
+                }
+                self.sessionReady = true
+                self.shutter.isEnabled = !self.takingPhoto
+                self.updateFrameDelivery()
+            }
+        }
+    }
+
+    @objc private func deactivate() {
+        runID = nil
+        sessionReady = false
+        shutter.isEnabled = false
+        updateFrameDelivery()
+        queue.async { [camera] in if camera.session.isRunning { camera.session.stopRunning() } }
+    }
+
+    @objc private func toggleSuggestions() {
+        liveParts?.setVisible(visibility.isOn)
+        updateFrameDelivery()
+    }
+
+    private func updateFrameDelivery() {
+        polling?.cancel()
+        liveParts?.invalidate()
+        let feed = sessionReady && canShowSuggestions && !takingPhoto && liveParts?.isVisible == true ? PhotoCameraFrames() : nil
+        receiver = feed
+        queue.async { [camera] in camera.deliverFrames(to: feed) }
+        guard let feed, let liveParts else { return }
+        polling = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                if let frame = feed.current(), let stamp = self.stamp(frame) {
+                    liveParts.refresh(stamp, analyze: { try await PhotoAnalysis.shared.liveSegments(frame.pixels) },
+                                      currentFrame: { [weak self] in
+                        guard let self, self.receiver === feed, let current = feed.current() else { return nil }
+                        return self.stamp(current)
+                    })
+                } else {
+                    liveParts.invalidate()
+                }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+
+    private func stamp(_ frame: PhotoCameraFrames.Frame) -> LivePartFrame? {
+        let size = view.bounds.size
+        guard size.width > 0, size.height > 0 else { return nil }
+        // Rear camera, portrait, resizeAspectFill. AVFoundation accounts for preview cropping.
+        var imageRect = CGRect.zero
+        if preview.connection != nil {
+            imageRect = preview.layerRectConverted(fromMetadataOutputRect: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        if imageRect.isEmpty || imageRect.isInfinite {
+            // The layer can receive its connection after the first buffer. Match its centered aspect fill.
+            let w = CGFloat(CVPixelBufferGetHeight(frame.pixels)), h = CGFloat(CVPixelBufferGetWidth(frame.pixels))
+            let scale = max(size.width / w, size.height / h)
+            imageRect = CGRect(x: (size.width - w * scale) / 2, y: (size.height - h * scale) / 2,
+                               width: w * scale, height: h * scale)
+        }
+        guard imageRect.width > 0, imageRect.height > 0 else { return nil }
+        return LivePartFrame(timestamp: frame.timestamp, luminance: frame.luminance, viewport: size, portraitImageRect: imageRect)
     }
 
     private func finishOnce(_ result: Result<Data, Error>?) {
         guard !finished else { return }
         finished = true
+        deactivate()
         finish(result)
     }
 
     @objc private func capture() {
+        guard sessionReady, !takingPhoto, !finished else { return }
+        takingPhoto = true
         shutter.isEnabled = false
-        output.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
-    }
-
-    func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) {
-        if let error { DispatchQueue.main.async { self.finishOnce(.failure(error)) } }
-    }
-
-    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
-        let result = Result<Data, Error> {
-            if let error { throw error }
-            guard let data = photo.fileDataRepresentation() else { throw MotorError("Fotoet kunne ikke gemmes.") }
-            return data
+        updateFrameDelivery()
+        queue.async { [weak self, camera] in
+            camera.capture { [weak self] result in DispatchQueue.main.async { self?.finishOnce(result) } }
         }
-        DispatchQueue.main.async { self.finishOnce(result) }
     }
 }

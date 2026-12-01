@@ -9,27 +9,57 @@ struct LivePartSegment {
 }
 
 struct LivePartFrame {
-    let timestamp: TimeInterval
-    let camera: simd_float4x4
-    let viewport: CGSize
-    /// ARFrame.displayTransform maps normalized, unrotated sensor pixels to normalized view coordinates.
-    let displayTransform: CGAffineTransform
+    private enum Scene {
+        case tracked(simd_float4x4)
+        case luminance([UInt8])
+    }
 
-    var uprightToView: CGAffineTransform {
-        // Undo the .right rotation used for inference: (x, y) -> (y, 1 - x).
-        CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 1)
+    let timestamp: TimeInterval
+    let viewport: CGSize
+    let uprightToView: CGAffineTransform
+    private let scene: Scene
+
+    init(timestamp: TimeInterval, camera: simd_float4x4, viewport: CGSize, displayTransform: CGAffineTransform) {
+        self.timestamp = timestamp
+        self.viewport = viewport
+        scene = .tracked(camera)
+        // Undo the .right rotation before using ARKit's sensor-to-view transform.
+        uprightToView = CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 1)
             .concatenating(displayTransform)
             .concatenating(CGAffineTransform(scaleX: viewport.width, y: viewport.height))
     }
 
+    init(timestamp: TimeInterval, luminance: [UInt8], viewport: CGSize, portraitImageRect: CGRect) {
+        self.timestamp = timestamp
+        self.viewport = viewport
+        scene = .luminance(luminance)
+        uprightToView = CGAffineTransform(a: portraitImageRect.width, b: 0, c: 0, d: portraitImageRect.height,
+                                          tx: portraitImageRect.minX, ty: portraitImageRect.minY)
+    }
+
     func stillMatches(_ current: Self, now: TimeInterval) -> Bool {
-        guard now - timestamp < 0.9, current.timestamp >= timestamp, current.viewport == viewport,
-              current.displayTransform == displayTransform,
-              simd_distance(camera.columns.3.xyz, current.camera.columns.3.xyz) < 0.10 else { return false }
-        let rotation = simd_quatf(camera)
-        let currentRotation = simd_quatf(current.camera)
-        // The quaternion dot product is the cosine of half the angle (including camera roll).
-        return abs(simd_dot(rotation.vector, currentRotation.vector)) > cos(5 * Float.pi / 360)
+        guard current.timestamp >= timestamp, current.viewport == viewport,
+              current.uprightToView == uprightToView else { return false }
+        switch (scene, current.scene) {
+        case let (.tracked(camera), .tracked(latest)):
+            guard now - timestamp < 0.9,
+                  simd_distance(camera.columns.3.xyz, latest.columns.3.xyz) < 0.10 else { return false }
+            let rotation = simd_quatf(camera)
+            let currentRotation = simd_quatf(latest)
+            return abs(simd_dot(rotation.vector, currentRotation.vector)) > cos(5 * Float.pi / 360)
+        case let (.luminance(first), .luminance(latest)):
+            // A cold model may take time. Accept its answer while fresh frames still show the same subject.
+            guard now - current.timestamp < 0.65, first.count == latest.count, !first.isEmpty else { return false }
+            var difference = 0, changed = 0
+            for (a, b) in zip(first, latest) {
+                let delta = abs(Int(a) - Int(b))
+                difference += delta
+                if delta > 32 { changed += 1 }
+            }
+            return difference < first.count * 12 && changed * 12 < first.count
+        default:
+            return false
+        }
     }
 }
 

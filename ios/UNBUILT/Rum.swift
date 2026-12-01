@@ -90,7 +90,8 @@ struct ScanView: View {
                 } else if cameraAuthorization == .restricted {
                     Text("Kameraet er begrænset på denne iPhone. Du kan fortsætte med gemte fotos eller tilføje en del selv.").font(.footnote)
                 }
-                PhotoAcquisition(offersCamera: cameraAuthorization != .denied && cameraAuthorization != .restricted) { bytes, ext, source in
+                PhotoAcquisition(offersCamera: cameraAuthorization != .denied && cameraAuthorization != .restricted,
+                                 roomSuggestions: true) { bytes, ext, source in
                     try await book.ingest(bytes, photoID: UUID(), projectID: pid, roomID: room.id, fileExtension: ext,
                                           metadata: PhotoCaptureMetadata(source: source))
                 }
