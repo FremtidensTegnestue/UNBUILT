@@ -52,6 +52,42 @@ struct UNBUILTApp: App {
         if !path.isEmpty { path.removeLast() }
         path.append(route)
     }
+
+    @MainActor func delete(_ item: FieldBookItem, from book: FieldBook) throws {
+        let previous = book.projects
+        try book.delete(item)
+        var surviving: [Route] = []
+        for route in path {
+            guard let next = route.afterDeletion(in: book, previous: previous) else { break }
+            if surviving.last != next { surviving.append(next) }
+        }
+        if path != surviving { path = surviving }
+    }
+}
+
+private extension Route {
+    func afterDeletion(in book: FieldBook, previous: [Project]) -> Route? {
+        switch self {
+        case .projects: return self
+        case let .project(pid), let .search(pid):
+            return book.project(pid) == nil ? nil : self
+        case let .scan(pid, rid), let .review(pid, rid), let .roomScanner(pid, rid), let .compareParts(pid, rid):
+            return book.room(pid, rid) == nil ? nil : self
+        case let .duplicate(pid, rid, pair):
+            let ids = Set(book.room(pid, rid)?.allSources.map(\.id) ?? [])
+            return ids.contains(pair.first) && ids.contains(pair.second) ? self : nil
+        case let .closeup(pid, rid, id):
+            return book.room(pid, rid)?.allSources.contains { $0.id == id } == true ? self : nil
+        case let .part(pid, rid, id):
+            guard let room = book.room(pid, rid) else { return nil }
+            if room.allSources.contains(where: { $0.id == id }) { return self }
+            // A grouped card can survive the deletion of its representative observation.
+            let oldRoom = previous.first { $0.id == pid }?.rooms.first { $0.id == rid }
+            guard let oldRoom, oldRoom.canonicalID(for: id) == id,
+                  let next = oldRoom.sources(for: id).compactMap({ room.canonicalID(for: $0.id) }).first else { return nil }
+            return .part(pid, rid, next)
+        }
+    }
 }
 
 struct FieldBookView: View {

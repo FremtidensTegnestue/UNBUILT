@@ -108,6 +108,78 @@ struct MoreMenu<Items: View>: View {
     }
 }
 
+struct TrashButton: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(role: .destructive, action: action) {
+            Image(systemName: "trash").frame(width: 44, height: 44)
+        }.accessibilityLabel(label)
+    }
+}
+
+struct DeletionRequest {
+    let item: FieldBookItem
+    let action: String
+    let name: String
+    let consequence: String
+
+    static func project(_ project: Project) -> Self {
+        Self(item: .project(project.id), action: "Slet projekt", name: project.name,
+             consequence: "Alle projektets rum, registreringer og fotos slettes permanent fra feltbogen.")
+    }
+
+    static func room(_ room: Room, in pid: UUID) -> Self {
+        Self(item: .room(pid, room.id), action: "Slet rum", name: room.name,
+             consequence: "Alle registreringer, fotos og scanninger i rummet slettes permanent.")
+    }
+
+    static func registration(_ part: Part, room: Room, pid: UUID) -> Self {
+        let count = room.sources(for: part.id).count
+        let contents = count > 1 ? "Delens \(count) observationer og deres nærfotos" : "Registreringen og dens nærfotos"
+        return Self(item: .registration(pid, room.id, part.id), action: "Slet del", name: part.name + " · " + part.id,
+                    consequence: contents + " slettes permanent. Rummets vægfotos bevares.")
+    }
+
+    static func observation(_ part: Part, room: Room, pid: UUID) -> Self {
+        Self(item: .observation(pid, room.id, part.id), action: "Slet observation", name: part.name + " · " + part.id,
+             consequence: "Denne observation og dens nærfotos slettes permanent. De øvrige observationer og rummets vægfotos bevares.")
+    }
+}
+
+private struct DeletionConfirmation: ViewModifier {
+    @Binding var request: DeletionRequest?
+    let didDelete: () -> Void
+    @Environment(FieldBook.self) private var book
+    @Environment(Navigation.self) private var navigation
+    @State private var error: String?
+
+    func body(content: Content) -> some View {
+        content
+            .alert(request.map { "Slet »" + $0.name + "«?" } ?? "", isPresented: Binding(
+                get: { request != nil }, set: { if !$0 { request = nil } }
+            ), presenting: request) { selection in
+                Button("Annuller", role: .cancel) {}
+                Button(selection.action, role: .destructive) {
+                    do {
+                        try navigation.delete(selection.item, from: book)
+                        didDelete()
+                    } catch { self.error = error.localizedDescription }
+                }
+            } message: { Text($0.consequence) }
+            .alert("Kunne ikke slette", isPresented: Binding(
+                get: { error != nil }, set: { if !$0 { error = nil } }
+            )) { Button("OK") {} } message: { Text(error ?? "") }
+    }
+}
+
+extension View {
+    func confirmingDeletion(_ request: Binding<DeletionRequest?>, didDelete: @escaping () -> Void = {}) -> some View {
+        modifier(DeletionConfirmation(request: request, didDelete: didDelete))
+    }
+}
+
 struct Page<Header: View, Content: View, Footer: View>: View {
     @ViewBuilder var header: Header
     @ViewBuilder var content: Content

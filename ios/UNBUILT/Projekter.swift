@@ -14,6 +14,9 @@ struct ProjectsView: View {
             BackBar("Forside")
         } content: {
             PageTitle(title: "Projekter")
+            if book.projects.isEmpty {
+                Text("Ingen projekter").foregroundStyle(Palette.secondary).padding(.vertical, 16)
+            }
             ForEach(book.projects) { project in
                 LineRow(title: project.name, bold: true, height: 58) { navigation.push(.project(project.id)) }
             }
@@ -41,6 +44,7 @@ struct ProjectView: View {
     @Environment(FieldBook.self) private var book
     @Environment(Navigation.self) private var navigation
     @State private var sheet: ProjectSheet?
+    @State private var deletion: DeletionRequest?
     private var current: Room? { project.rooms.last(where: \.ongoing) }
     var body: some View {
         Page {
@@ -48,6 +52,7 @@ struct ProjectView: View {
                 MoreMenu {
                     Button("Omdøb projekt") { sheet = .name }
                     Button("Del projektoversigt") { sheet = .delivery }
+                    Button("Slet projekt", systemImage: "trash", role: .destructive) { deletion = .project(project) }
                 }
             }
         } content: {
@@ -62,6 +67,9 @@ struct ProjectView: View {
                     .background(Palette.search, in: RoundedRectangle(cornerRadius: 9))
             }.padding(.top, 4).padding(.bottom, 26)
             Divider()
+            if project.rooms.isEmpty {
+                Text("Ingen rum").foregroundStyle(Palette.secondary).padding(.vertical, 16)
+            }
             ForEach(project.rooms) { room in
                 LineRow(title: room.name, value: room.ongoing ? "Registrering i gang" : "Gennemgået", bold: true, height: 61) {
                     navigation.push(room.ongoing ? .scan(project.id, room.id) : .review(project.id, room.id))
@@ -84,6 +92,7 @@ struct ProjectView: View {
                 }
             }
         }
+        .confirmingDeletion($deletion)
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .name:

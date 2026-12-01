@@ -45,6 +45,142 @@ final class PhotoImportTests: XCTestCase {
         add(attachment)
     }
 
+    private func launchDeletionTest() {
+        continueAfterFailure = false
+        app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
+        app.launch()
+        tap("Åbn projekter")
+    }
+
+    private func menu(_ item: String) {
+        tap("more")
+        tap(item)
+    }
+
+    private func confirm(_ action: String) {
+        let button = app.alerts.buttons[action]
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        button.tap()
+    }
+
+    @MainActor func testSletProjektOgRumFraBeggeRumvisninger() {
+        launchDeletionTest()
+        tap("Stationshuset")
+        tap("Start rum")
+        menu("Slet rum")
+        XCTAssertTrue(app.alerts["Slet »Rum 1«?"].exists)
+        confirm("Annuller")
+        tap("Gennemgå rum")
+        menu("Slet rum")
+        confirm("Slet rum")
+        XCTAssertTrue(app.staticTexts["Ingen rum"].waitForExistence(timeout: 5))
+        tap("Start rum")
+        menu("Slet rum")
+        confirm("Slet rum")
+        XCTAssertTrue(app.buttons["Start rum"].waitForExistence(timeout: 5))
+        menu("Slet projekt")
+        confirm("Annuller")
+        XCTAssertTrue(app.buttons["Nyt rum med foto"].exists)
+        menu("Slet projekt")
+        confirm("Slet projekt")
+        XCTAssertTrue(app.buttons["Opret projekt"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Stationshuset"].exists)
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launch()
+        tap("Åbn projekter")
+        XCTAssertFalse(app.buttons["Stationshuset"].exists)
+        XCTAssertTrue(app.buttons["Skovvang Skole"].exists)
+    }
+
+    private func openGroupedPart() {
+        tap("Skovvang Skole")
+        tap("Genoptag rum")
+        tap("Gennemgå rum")
+        menu("Mulig dublet")
+        tap("Samme")
+        tap("part-R-014")
+    }
+
+    @MainActor func testSletEnObservationOgDensEksempelfoto() {
+        launchDeletionTest()
+        openGroupedPart()
+        let trash = app.buttons["Slet observation · R-014"]
+        if !trash.isHittable { app.swipeUp() }
+        tap("Slet observation · R-014")
+        confirm("Slet observation")
+        XCTAssertTrue(app.staticTexts["Radiator under vinduet"].waitForExistence(timeout: 5))
+        tap("Åbn vægfoto")
+        tap("Slet foto")
+        confirm("Slet foto")
+        XCTAssertTrue(app.buttons["Åbn vægfoto"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Åbn vægfoto"].isEnabled)
+        tap("back")
+        XCTAssertTrue(app.buttons["part-R-015"].exists)
+        XCTAssertFalse(app.buttons["part-R-014"].exists)
+    }
+
+    @MainActor func testSletHeleDenSamledeDel() {
+        launchDeletionTest()
+        openGroupedPart()
+        if !app.buttons["Vis registrering"].isHittable { app.swipeUp() }
+        tap("Vis registrering")
+        menu("Slet observation")
+        XCTAssertTrue(app.alerts["Slet »Radiator under vinduet · R-015«?"].exists)
+        confirm("Annuller")
+        tap("back")
+        menu("Slet del")
+        XCTAssertTrue(app.alerts.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Delens 2 observationer")).firstMatch.exists)
+        captureComparison("Bekræft sletning af begge observationer")
+        confirm("Slet del")
+        XCTAssertTrue(app.staticTexts["Ingen dele registreret"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Tilføj del"].exists)
+        XCTAssertFalse(app.buttons["part-R-014"].exists)
+        XCTAssertFalse(app.buttons["part-R-015"].exists)
+    }
+
+    @MainActor func testSletDelBevarerFaellesVaegfotoOgSletFotoFjernerResterendeForslag() throws {
+        launchDeletionTest()
+        let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
+        try addTestPhoto(Data(contentsOf: wall))
+        tap("Stationshuset")
+        tap("Start rum")
+        importLatest()
+        XCTAssertTrue(app.staticTexts["3 mulige dele"].waitForExistence(timeout: 20))
+        tap("Gennemgå rum")
+        tap("part-F-001")
+        menu("Slet del")
+        confirm("Slet del")
+        XCTAssertTrue(app.staticTexts["2 dele"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["part-F-001"].exists)
+        app.buttons.containing(.staticText, identifier: "Rumfotos").firstMatch.tap()
+        app.buttons.containing(.staticText, identifier: "2 fund").firstMatch.tap()
+        tap("Slet foto")
+        confirm("Annuller")
+        tap("Luk")
+        tap("Luk")
+        tap("part-F-003")
+        menu("Afvis forslag · F-003")
+        tap("Slet observation · F-003")
+        confirm("Slet observation")
+        XCTAssertFalse(app.buttons["undo-reject-F-003"].exists)
+        tap("part-F-002")
+        tap("Åbn vægfoto")
+        tap("Slet foto")
+        captureComparison("Slet vægfoto fra en bygningsdel")
+        confirm("Slet foto")
+        XCTAssertTrue(app.staticTexts["Ingen dele registreret"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.containing(.staticText, identifier: "Rumfotos").firstMatch.exists)
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launch()
+        tap("Åbn projekter")
+        tap("Stationshuset")
+        app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Ingen dele registreret"].exists)
+        XCTAssertTrue(app.buttons["Tilføj del"].exists)
+    }
+
     @MainActor func testNewPhotoRoomShowsOnlyFindsFromLatestOriginal() throws {
         continueAfterFailure = false
         app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
@@ -260,11 +396,32 @@ final class PhotoImportTests: XCTestCase {
         let room = app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch
         XCTAssertTrue(room.waitForExistence(timeout: 5))
         room.tap()
+        tap("Fortsæt registrering i rummet")
+        XCTAssertTrue(app.staticTexts["Rumfotos (2)"].exists)
+        XCTAssertTrue(app.staticTexts["Seneste foto · Mærkeplade"].exists)
+        tap("Gennemgå rum")
         tap("part-F-001")
         app.swipeUp()
         XCTAssertGreaterThanOrEqual(app.staticTexts.matching(identifier: "TYPE ZB 9137").count, 2)
         app.buttons.containing(.staticText, identifier: "Nærfoto").firstMatch.tap()
         XCTAssertTrue(app.buttons["Luk"].waitForExistence(timeout: 5))
+        tap("Slet foto")
+        confirm("Slet foto")
+        XCTAssertTrue(app.buttons["Ret"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["TYPE ZB 9137"].exists)
+        tap("back")
+        tap("Fortsæt registrering i rummet")
+        XCTAssertTrue(app.staticTexts["Rumfotos (1)"].exists)
+        app.buttons.containing(.staticText, identifier: "Rumfotos (1)").firstMatch.tap()
+        let wallPhoto = app.buttons.containing(.staticText, identifier: "3 fund").firstMatch
+        XCTAssertTrue(wallPhoto.waitForExistence(timeout: 5))
+        wallPhoto.tap()
+        tap("Slet foto")
+        confirm("Slet foto")
+        XCTAssertTrue(app.staticTexts["Ingen rumfotos"].waitForExistence(timeout: 5))
+        tap("Luk")
+        XCTAssertTrue(app.staticTexts["Ingen dele registreret"].exists)
+        XCTAssertFalse(app.staticTexts["Rumfotos (1)"].exists)
     }
 }
 #endif

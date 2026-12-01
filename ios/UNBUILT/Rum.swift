@@ -12,6 +12,7 @@ private struct CameraScene: View {
     var actionLabel = "Vis dele i rummet"
     let openPhoto: () -> Void
     let rename: () -> Void
+    var deleteRoom: (() -> Void)?
     var body: some View {
         ZStack(alignment: .top) {
             Button(action: openPhoto) { Color.clear.contentShape(Rectangle()) }
@@ -26,7 +27,14 @@ private struct CameraScene: View {
                         .padding(.bottom, 20)
                 }.allowsHitTesting(false)
             }
-            BackBar(light: true).overlay {
+            BackBar(light: true) {
+                if let deleteRoom {
+                    MoreMenu {
+                        Button("Omdøb rum", action: rename)
+                        Button("Slet rum", systemImage: "trash", role: .destructive, action: deleteRoom)
+                    }.background(.black.opacity(0.65), in: Circle())
+                }
+            }.overlay {
                 Button(action: rename) {
                     Text(name).font(.headline).multilineTextAlignment(.center)
                         .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 7)
@@ -58,17 +66,17 @@ struct ScanView: View {
     @Environment(Navigation.self) private var navigation
     @Environment(\.scenePhase) private var scenePhase
     @State private var sheet: RoomSheet?
+    @State private var deletion: DeletionRequest?
     @State private var showFinds = false
     @State private var cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video)
-    private var walls: [PhotoJob] {
-        (book.photoJobs[room.id] ?? []).filter { $0.task == PhotoAnalysis.detectionTask.task }
-    }
     var body: some View {
+        let photos = PhotoJob.originals(in: book.photoJobs[room.id] ?? [])
+        let wall = photos.last { $0.task == PhotoAnalysis.detectionTask.task }
         VStack(spacing: 0) {
-            CameraScene(name: room.name, photo: walls.last?.photo.assetPath ?? room.parts.first?.photo,
-                        actionLabel: walls.isEmpty ? "Vis dele i rummet" : "Åbn rumfotos", openPhoto: {
-                if walls.isEmpty { showFinds = true } else { sheet = .photos }
-            }, rename: { sheet = .name })
+            CameraScene(name: room.name, photo: wall?.photo.assetPath ?? room.parts.first?.photo,
+                        actionLabel: photos.isEmpty ? "Vis dele i rummet" : "Åbn rumfotos", openPhoto: {
+                if photos.isEmpty { showFinds = true } else { sheet = .photos }
+            }, rename: { sheet = .name }, deleteRoom: { deletion = .room(room, in: pid) })
                 .padding(.bottom, -10)
             VStack(spacing: 10) {
                 HStack {
@@ -97,20 +105,24 @@ struct ScanView: View {
                     try await book.ingest(bytes, photoID: UUID(), projectID: pid, roomID: room.id, fileExtension: ext,
                                           metadata: PhotoCaptureMetadata(source: source))
                 }
-                if let last = walls.last {
+                if let last = photos.last {
                     Button { sheet = .photos } label: {
                         HStack {
                             Image(systemName: "photo.stack")
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Rumfotos (\(walls.count))").font(.subheadline.weight(.semibold))
-                                Text(last.latestPhotoSummary(observation: book.photoResults[last.id])).font(.subheadline)
+                                Text("Rumfotos (\(photos.count))").font(.subheadline.weight(.semibold))
+                                if last.task == PhotoAnalysis.detectionTask.task {
+                                    Text(last.latestPhotoSummary(observation: book.photoResults[last.id])).font(.subheadline)
+                                } else {
+                                    Text(last.task == PhotoAnalysis.ocrTask.task ? "Seneste foto · Mærkeplade" : "Seneste foto · Overflade").font(.subheadline)
+                                }
                             }
                             Spacer()
                             Image(systemName: "chevron.right").font(.footnote)
                         }.multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(Rectangle())
                     }
                 }
-                if room.parts.isEmpty && walls.isEmpty {
+                if room.parts.isEmpty && photos.isEmpty {
                     ActionButton("Registrér eksempel", .cameraOutline) { book.addExamples(pid, room.id) }
                 }
                 ActionButton("Gennemgå rum", .camera) {
@@ -123,6 +135,7 @@ struct ScanView: View {
             .background(Palette.tray, in: UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12))
         }.background(Palette.tray.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        .confirmingDeletion($deletion)
         .onAppear { cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video) }
@@ -138,7 +151,7 @@ struct ScanView: View {
             if item == .name {
                 NameSheet(title: "Rumnavn", name: room.name) { name in book.updateRoom(pid, room.id) { $0.name = name } }
             } else if item == .photos {
-                RoomPhotos(room: room)
+                RoomPhotos(pid: pid, room: room)
             } else {
                 ManualPartSheet(pid: pid, room: room)
             }
@@ -147,6 +160,23 @@ struct ScanView: View {
 }
 
 extension PhotoJob {
+    /// Keep acquisition order, with the most recent capture analysis representing each original.
+    static func originals(in jobs: [PhotoJob]) -> [PhotoJob] {
+        var order: [UUID] = []
+        var selected: [UUID: PhotoJob] = [:]
+        for job in jobs.sorted(by: { $0.id < $1.id }) {
+            guard job.isCaptureAnalysis || job.task == SurfaceModel.task.task else { continue }
+            let id = job.photo.id
+            if selected[id] == nil { order.append(id) }
+            if job.isCaptureAnalysis || selected[id]?.isCaptureAnalysis != true { selected[id] = job }
+        }
+        return order.compactMap { selected[$0] }
+    }
+
+    private var isCaptureAnalysis: Bool {
+        task == PhotoAnalysis.detectionTask.task || task == PhotoAnalysis.ocrTask.task
+    }
+
     func latestPhotoSummary(observation: PhotoObservation?) -> String {
         switch state {
         case .pending: return "Seneste foto afventer analyse"
@@ -170,6 +200,7 @@ struct ReviewView: View {
     @Environment(FieldBook.self) private var book
     @Environment(Navigation.self) private var navigation
     @State private var sheet: RoomSheet?
+    @State private var deletion: DeletionRequest?
     @State private var sharing = false
     var body: some View {
         Page {
@@ -182,6 +213,7 @@ struct ReviewView: View {
                     Button("Tilføj del") { sheet = .manual }
                     Button("Omdøb rum") { sheet = .name }
                     Button("Fortsæt scanning", action: resumeRegistration)
+                    Button("Slet rum", systemImage: "trash", role: .destructive) { deletion = .room(room, in: pid) }
                 }
             }
         } content: {
@@ -191,8 +223,9 @@ struct ReviewView: View {
             if room.parts.count > 1 {
                 LineRow(title: "Sammenlign to dele") { navigation.push(.compareParts(pid, room.id)) }
             }
-            if !(book.photoJobs[room.id] ?? []).isEmpty {
-                LineRow(title: "Rumfotos", value: String(Set((book.photoJobs[room.id] ?? []).map { $0.photo.id }).count)) {
+            let originals = PhotoJob.originals(in: book.photoJobs[room.id] ?? [])
+            if !originals.isEmpty {
+                LineRow(title: "Rumfotos", value: String(originals.count)) {
                     sheet = .photos
                 }
             }
@@ -218,7 +251,8 @@ struct ReviewView: View {
                 }
             }
             ForEach(room.identity?.excludedIDs ?? [], id: \.self) { id in
-                undoRow("Afvist forslag · " + id, id: "undo-reject-" + id) {
+                let source = room.allSources.first { $0.id == id }
+                undoRow("Afvist forslag · " + id, id: "undo-reject-" + id, rejected: source) {
                     book.updateRoom(pid, room.id) { $0.excludeSource(id, excluded: false) }
                 }
             }
@@ -255,6 +289,7 @@ struct ReviewView: View {
                 }.allowsHitTesting(false).accessibilityHidden(true)
             }
         }
+        .confirmingDeletion($deletion)
         .sheet(item: $sheet, onDismiss: { sharing = false }) { item in
             switch item {
             case .type: CommonTypeView(pid: pid, room: room)
@@ -265,7 +300,7 @@ struct ReviewView: View {
             case .name:
                 NameSheet(title: "Rumnavn", name: room.name) { name in book.updateRoom(pid, room.id) { $0.name = name } }
             case .manual: ManualPartSheet(pid: pid, room: room)
-            case .photos: RoomPhotos(room: room)
+            case .photos: RoomPhotos(pid: pid, room: room)
             }
         }
     }
@@ -276,13 +311,18 @@ struct ReviewView: View {
         }
     }
 
-    private func undoRow(_ text: String, id: String, action: @escaping () -> Void) -> some View {
+    private func undoRow(_ text: String, id: String, rejected: Part? = nil, action: @escaping () -> Void) -> some View {
         VStack {
             HStack {
                 Text(text).font(.subheadline)
                 Spacer()
                 Button("Fortryd", action: action).foregroundStyle(Palette.brown).font(.headline)
                     .accessibilityIdentifier(id).frame(minHeight: 44)
+                if let rejected {
+                    TrashButton(label: "Slet observation · " + rejected.id) {
+                        deletion = .observation(rejected, room: room, pid: pid)
+                    }
+                }
             }
             Divider()
         }
@@ -426,30 +466,37 @@ struct CommonTypeView: View {
 }
 
 private struct RoomPhotos: View {
+    let pid: UUID
     let room: Room
     @Environment(FieldBook.self) private var book
     @State private var selected: PhotoSelection?
-    private func galleryJobs(_ jobs: [PhotoJob]) -> [PhotoJob] {
-        let captures = jobs.filter { $0.task == PhotoAnalysis.detectionTask.task || $0.task == PhotoAnalysis.ocrTask.task }
-        var shown = Set(captures.map { $0.photo.id })
-        let examples = jobs.filter { $0.task == SurfaceModel.task.task && shown.insert($0.photo.id).inserted }
-        return (captures + examples).sorted { $0.id < $1.id }
+    private func selection(for job: PhotoJob, number: Int) -> PhotoSelection {
+        if job.task == SurfaceModel.task.task,
+           let source = book.room(pid, room.id)?.allSources.first(where: { $0.id == job.surfaceSourceID }),
+           let name = source.photo, SurfacePhoto.fixtureID(room: room.id, name: name) == job.photo.id {
+            return PhotoSelection(example: name, caption: "Eksempelfoto · " + source.id + " · " + room.name,
+                                  source: source, roomID: room.id, pid: pid)
+        }
+        let kind = job.photo.partID.map { "Mærkeplade · " + $0 } ?? "Vægfoto"
+        return PhotoSelection(job: job, pid: pid, caption: kind + " · Foto \(number) i " + room.name)
     }
+
     var body: some View {
         Page {
             SheetHeading(title: "Rumfotos")
         } content: {
-            let jobs = book.photoJobs[room.id] ?? []
-            ForEach(galleryJobs(jobs)) { job in
-                let caption = job.photo.partID.map { "Mærkeplade · " + $0 } ?? (job.task == SurfaceModel.task.task ? "Overfladefoto" : "Vægfoto")
-                Button {
-                    selected = PhotoSelection(name: job.photo.assetPath, caption: caption + " · " + room.name)
-                } label: {
+            let jobs = PhotoJob.originals(in: book.photoJobs[room.id] ?? [])
+            if jobs.isEmpty {
+                Text("Ingen rumfotos").foregroundStyle(Palette.secondary).padding(.vertical, 16)
+            }
+            ForEach(Array(jobs.enumerated()), id: \.element.photo.id) { index, job in
+                let photo = selection(for: job, number: index + 1)
+                Button { selected = photo } label: {
                     HStack {
                         DocPhoto(name: job.photo.assetPath).aspectRatio(contentMode: .fill)
                             .frame(width: 92, height: 74).clipped()
                         VStack(alignment: .leading) {
-                            Text(caption).font(.headline)
+                            Text(photo.caption).font(.headline)
                             if job.state == .done {
                                 if job.task == PhotoAnalysis.ocrTask.task {
                                     Text(book.lines(for: job).isEmpty ? "Ingen tekst fundet" : "Tekst genkendt")
@@ -469,6 +516,6 @@ private struct RoomPhotos: View {
                 Divider()
             }
         } footer: { EmptyView() }
-        .fullScreenCover(item: $selected) { photo in PhotoView(name: photo.name, caption: photo.caption) }
+        .fullScreenCover(item: $selected) { photo in PhotoView(photo: photo) }
     }
 }

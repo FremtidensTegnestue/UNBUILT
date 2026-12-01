@@ -183,6 +183,10 @@ Hold kameraet fri til orientering. Saml tvivlsspørgsmål ved udgangen, og lad *
 | **Offlineklargøring** · ark før besøget | Projekter | Vis hvilke lokale tale- og billedressourcer der er klar eller mangler. Vælg en tilgængelig modelpakke efter behov, hent ressourcer og se status. Prøv igen efter en afbrudt hentning eller luk til projektlisten. Manuelle fund, tastatur og faste svar er tilgængelige under besøget. |
 | **Om** · informationsark | Projekter | Vis **UNBUILT by Fremtidens Tegnestue** og link til tegnestuen. **Luk** vender tilbage til projektlisten. |
 
+**Slet i feltbogen.** Åbn menuen **…** i projektet, rummet eller på delkortet, og vælg **Slet projekt**, **Slet rum** eller **Slet del**. Bekræftelsen viser navnet og hvilke oplysninger der følger med. **Annuller** fører tilbage til samme sted. Efter sletning åbnes den nærmeste visning, hvor registranten kan fortsætte.
+
+På en samlet del sletter **Slet del** alle observationerne. Papirkurven ved en enkelt observation sletter kun denne observation og dens nærfotos. Rummets vægfotos bevares i begge tilfælde. Papirkurven i fotovisningen sletter selve fotoet og forslagene fra det. Registrantens selvstændige rettelser og andre observationer bevares. For et eksempelfoto fjernes tilknytningen til den valgte observation.
+
 **Indtal note** udfylder det samme redigerbare felt som tastatur og faste svar. Registranten kan læse og rette teksten før gemning.
 
 ### Fra arkitektur til synligt resultat

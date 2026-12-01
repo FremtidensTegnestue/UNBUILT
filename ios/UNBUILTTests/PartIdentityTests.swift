@@ -211,6 +211,7 @@ final class PartIdentityTests: XCTestCase {
 
     func testDifferentModelJobsWithSamePhotoAndIndexRetainAllRawProposals() throws {
         let photoID = UUID()
+        let nextPhotoID = UUID()
         let pid: UUID, rid: UUID
         do {
             let book = open()
@@ -218,6 +219,7 @@ final class PartIdentityTests: XCTestCase {
             rid = try XCTUnwrap(book.startRoom(pid))
             let motor = try XCTUnwrap(book.motor)
             try capture(motor, roomID: rid, xs: [0], photoID: photoID, revision: "fixture/1")
+            try capture(motor, roomID: rid, xs: [], photoID: nextPhotoID)
             try capture(motor, roomID: rid, xs: [1.4], photoID: photoID, revision: "fixture/2")
         }
         for _ in 0..<2 {
@@ -227,7 +229,10 @@ final class PartIdentityTests: XCTestCase {
             XCTAssertEqual(Set(refs.compactMap(\.jobID)).count, 2)
             XCTAssertEqual(room.parts.count, 2)
             XCTAssertTrue(refs.allSatisfy { $0.photoID == photoID && $0.detection.index == 0 })
-            XCTAssertEqual(try book.motor?.observations(roomID: rid).count, 2)
+            XCTAssertEqual(try book.motor?.observations(roomID: rid).filter { $0.job.photo.id == photoID }.count, 2)
+            let originals = PhotoJob.originals(in: book.photoJobs[rid] ?? [])
+            XCTAssertEqual(originals.map(\.photo.id), [photoID, nextPhotoID])
+            XCTAssertEqual(originals.first?.revision, "fixture/2")
         }
     }
 

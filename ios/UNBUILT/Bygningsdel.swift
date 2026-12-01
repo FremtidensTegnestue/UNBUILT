@@ -4,7 +4,26 @@ import UIKit
 struct PhotoSelection: Identifiable {
     let name: String
     let caption: String
+    let deletion: DeletionRequest?
     var id: String { name }
+}
+
+extension PhotoSelection {
+    init(job: PhotoJob, pid: UUID, caption: String) {
+        name = job.photo.assetPath
+        self.caption = caption
+        let consequence = job.photo.partID == nil
+            ? "Vægfotoet og alle dets billedforslag slettes permanent fra rummet. Dele, der kun er fundet på dette foto, forsvinder fra listen. Egne registreringer og rettelser bevares."
+            : "Nærfotoet og dets billedforslag slettes permanent. Tekst, du har bekræftet fra dette foto, fjernes også."
+        deletion = DeletionRequest(item: .photo(pid, job.photo.roomID, job.photo.id), action: "Slet foto",
+                                   name: caption, consequence: consequence)
+    }
+
+    init(example name: String, caption: String, source: Part, roomID: UUID, pid: UUID) {
+        self.init(name: name, caption: caption, deletion:
+            DeletionRequest(item: .examplePhoto(pid, roomID, source.id, name), action: "Slet foto", name: caption,
+                            consequence: "Eksempelfotoet og dets billedforslag fjernes permanent fra denne observation."))
+    }
 }
 
 struct PartView: View {
@@ -17,6 +36,7 @@ struct PartView: View {
     @State private var edit = false
     @State private var surface = false
     @State private var photo: PhotoSelection?
+    @State private var deletion: DeletionRequest?
     private var sources: [Part] { room.sources(for: part.id) }
     private var isRepresentative: Bool { room.canonicalID(for: part.id) == part.id }
     private var cover: Part { part.photo == nil && isRepresentative ? sources.first { $0.photo != nil } ?? part : part }
@@ -26,13 +46,20 @@ struct PartView: View {
             BackBar {
                 MoreMenu {
                     Button("Tag nærfoto") { navigation.push(.closeup(pid, room.id, part.id)) }
-                    if let image = cover.photo {
-                        Button("Vis vægfoto") { photo = PhotoSelection(name: image, caption: part.shortLocation) }
-                    }
+                    if cover.photo != nil { Button("Vis vægfoto") { openWallPhoto(cover) } }
                     Button("Ret note") { edit = true }
                     if part.detection != nil || part.geometry != nil {
                         Button("Afvis forslag · " + part.id) {
                             if book.updateRoom(pid, room.id, { $0.excludeSource(part.id, excluded: true) }) { dismiss() }
+                        }
+                    }
+                    if isRepresentative {
+                        Button("Slet del", systemImage: "trash", role: .destructive) {
+                            deletion = .registration(part, room: room, pid: pid)
+                        }
+                    } else {
+                        Button("Slet observation", systemImage: "trash", role: .destructive) {
+                            deletion = .observation(part, room: room, pid: pid)
                         }
                     }
                 }
@@ -40,7 +67,7 @@ struct PartView: View {
         } content: {
             PageTitle(title: part.name, subtitle: room.name + " · " + part.shortLocation)
             Button {
-                if let image = cover.photo { photo = PhotoSelection(name: image, caption: part.shortLocation) }
+                openWallPhoto(cover)
             } label: {
                 Color.clear.aspectRatio(1.25, contentMode: .fit)
                     .overlay { DocPhoto(name: cover.detailPhoto, box: cover.detection?.detection.box).aspectRatio(contentMode: .fill) }
@@ -73,7 +100,7 @@ struct PartView: View {
                 ForEach(sources) { source in
                     HStack {
                         if let image = source.photo {
-                            Button { photo = PhotoSelection(name: image, caption: source.shortLocation) } label: {
+                            Button { openWallPhoto(source) } label: {
                                 DocPhoto(name: image, box: source.detection?.detection.box).aspectRatio(contentMode: .fill)
                                     .frame(width: 92, height: 72).clipped()
                             }.accessibilityLabel("Åbn foto · " + source.id)
@@ -90,6 +117,9 @@ struct PartView: View {
                             }
                         }
                         Spacer()
+                        TrashButton(label: "Slet observation · " + source.id) {
+                            deletion = .observation(source, room: room, pid: pid)
+                        }
                     }.padding(.vertical, 5)
                 }
                 Divider()
@@ -107,7 +137,7 @@ struct PartView: View {
                     return job.task == PhotoAnalysis.ocrTask.task && (owner == part.id || (isRepresentative && room.canonicalID(for: owner) == part.id))
                 }) { job in
                     NameplateResult(job: job, open: {
-                        photo = PhotoSelection(name: job.photo.assetPath, caption: "Mærkeplade · " + part.id)
+                        photo = PhotoSelection(job: job, pid: pid, caption: "Mærkeplade · " + (job.photo.partID ?? part.id))
                     }, confirm: { text in
                         book.updateRoom(pid, room.id) { stored in
                             stored.changeSource(job.photo.partID ?? part.id) {
@@ -119,7 +149,7 @@ struct PartView: View {
                 }
                 if part.platePhoto {
                     LineRow(title: "Nærfoto", value: "Mærkeplade", bold: true) {
-                        photo = PhotoSelection(name: "plate", caption: "Mærkeplade · " + part.id)
+                        openPhoto("plate", caption: "Mærkeplade · " + part.id, from: part)
                     }
                 }
                 if let answer = part.plateAnswer {
@@ -140,7 +170,24 @@ struct PartView: View {
                 }
             }
         }
-        .fullScreenCover(item: $photo) { selection in PhotoView(name: selection.name, caption: selection.caption) }
+        .confirmingDeletion($deletion)
+        .fullScreenCover(item: $photo) { selection in PhotoView(photo: selection) }
+    }
+
+    private func openWallPhoto(_ source: Part) {
+        if let name = source.photo {
+            openPhoto(name, caption: "Vægfoto · " + source.shortLocation, from: source)
+        }
+    }
+
+    private func openPhoto(_ name: String, caption: String, from source: Part) {
+        if let job = book.photoJobs[room.id]?.first(where: { $0.photo.assetPath == name }) {
+            photo = PhotoSelection(job: job, pid: pid, caption: caption)
+        } else if name.hasPrefix("originals/") {
+            photo = PhotoSelection(name: name, caption: caption, deletion: nil)
+        } else {
+            photo = PhotoSelection(example: name, caption: caption, source: source, roomID: room.id, pid: pid)
+        }
     }
 }
 
@@ -152,7 +199,8 @@ struct ManualPartSheet: View {
         let part = Part(id: book.nextPartID(prefix: "M"), name: "", wall: "", position: "", kind: "Ukendt",
                         typeSource: "Angivet af registrant", width: nil, condition: "Ikke vurderet", photo: nil)
         PartEditor(room: room.name, part: part, creating: true,
-                   wallPhotos: (book.photoJobs[room.id] ?? []).filter { $0.task == PhotoAnalysis.detectionTask.task }.map(\.photo)) { updated in
+                   wallPhotos: PhotoJob.originals(in: book.photoJobs[room.id] ?? [])
+                       .filter { $0.task == PhotoAnalysis.detectionTask.task }.map(\.photo)) { updated in
             book.updateRoom(pid, room.id) { $0.parts.append(updated) }
         }
     }
@@ -360,15 +408,22 @@ struct CloseupView: View {
 }
 
 struct PhotoView: View {
-    let name: String
-    let caption: String
+    let photo: PhotoSelection
+    @State private var deletion: DeletionRequest?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button("Luk") { dismiss() }.frame(minWidth: 44, minHeight: 44).padding(.leading, 14)
-            ZoomPhoto(name: name).padding(.horizontal, 12).accessibilityLabel(caption)
-            Text(caption).font(.body).frame(maxWidth: .infinity).padding(.vertical, 40)
+            HStack {
+                Button("Luk") { dismiss() }.frame(minWidth: 44, minHeight: 44)
+                Spacer()
+                if let request = photo.deletion {
+                    TrashButton(label: "Slet foto") { deletion = request }
+                }
+            }.padding(.horizontal, 14)
+            ZoomPhoto(name: photo.name).padding(.horizontal, 12).accessibilityLabel(photo.caption)
+            Text(photo.caption).font(.body).frame(maxWidth: .infinity).padding(.vertical, 40)
         }.foregroundStyle(.white).background(.black).preferredColorScheme(.dark)
+        .confirmingDeletion($deletion) { dismiss() }
     }
 }
 
