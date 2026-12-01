@@ -181,17 +181,39 @@ struct LineRow: View {
 
 struct DocPhoto: View {
     let name: String?
+    var box: CGRect? = nil
+    @Environment(FieldBook.self) private var book
+    @State private var thumbnail: UIImage?
     var body: some View {
-        if let name, let photo = UIImage(named: name + ".jpg") {
-            Image(uiImage: photo).resizable()
-        } else {
-            ZStack {
-                Palette.search
-                VStack(spacing: 5) { Image(systemName: "photo"); Text("Intet foto").font(.caption) }
-                    .foregroundStyle(Palette.secondary)
+        let local = name?.hasPrefix("originals/") == true
+        let image = local ? thumbnail : name.flatMap { UIImage(named: $0 + ".jpg") }
+        Group {
+            if let image {
+                Image(uiImage: image).resizable()
+            } else {
+                ZStack {
+                    Palette.search
+                    VStack(spacing: 5) { Image(systemName: "photo"); Text("Intet foto").font(.caption) }
+                        .foregroundStyle(Palette.secondary)
+                }
             }
         }
+        .task(id: PhotoKey(path: name, box: box)) {
+            thumbnail = nil
+            guard local, let name, let url = try? book.motor?.assetURL(for: name) else { return }
+            let box = self.box
+            let image = await Task.detached {
+                guard let image = try? OriginalImage.thumbnail(url, maxSize: 1024) else { return nil as UIImage? }
+                if let box {
+                    let rect = box.applying(CGAffineTransform(scaleX: CGFloat(image.width), y: CGFloat(image.height)))
+                    if let crop = image.cropping(to: rect.integral) { return UIImage(cgImage: crop) }
+                }
+                return UIImage(cgImage: image)
+            }.value
+            if !Task.isCancelled { thumbnail = image }
+        }
     }
+    private struct PhotoKey: Equatable { let path: String?; let box: CGRect? }
 }
 
 struct PartRow: View {
@@ -206,7 +228,7 @@ struct PartRow: View {
             let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                                                  : AnyLayout(HStackLayout(spacing: 12))
             layout {
-                DocPhoto(name: part.listPhoto).aspectRatio(contentMode: .fill)
+                DocPhoto(name: part.listPhoto, box: part.detection?.detection.box).aspectRatio(contentMode: .fill)
                     .frame(width: 116, height: 94).clipShape(RoundedRectangle(cornerRadius: 6))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {

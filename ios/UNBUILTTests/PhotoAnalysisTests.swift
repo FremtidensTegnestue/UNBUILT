@@ -1,0 +1,138 @@
+import XCTest
+import UIKit
+import ImageIO
+import UniformTypeIdentifiers
+@testable import UNBUILT
+
+final class PhotoAnalysisTests: XCTestCase {
+    private func image(text: String) -> Data {
+        let size = CGSize(width: 1050, height: 330)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            (text as NSString).draw(at: CGPoint(x: 50, y: 80), withAttributes: [
+                .font: UIFont.monospacedSystemFont(ofSize: 64, weight: .semibold),
+                .foregroundColor: UIColor.black
+            ])
+        }
+    }
+
+    @MainActor
+    func testRealDetectorOCRAndIdempotentRecovery() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func open() -> FieldBook {
+            FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
+        }
+        let photoID = UUID(), plateID = UUID()
+        let location = PhotoCaptureMetadata(source: "Filer", wall: "Vestvæg", position: "Depot")
+        let bytes = try Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "music-room", withExtension: "jpg")))
+        var book: FieldBook? = open()
+        let projectID = try XCTUnwrap(book?.projects.last?.id)
+        let roomID = try XCTUnwrap(book?.startRoom(projectID))
+        let partID: String
+        do {
+            let book = try XCTUnwrap(book)
+            try await book.ingest(bytes, photoID: photoID, projectID: projectID, roomID: roomID, metadata: location)
+            let parts = try XCTUnwrap(book.room(projectID, roomID)).parts
+            let radiators = parts.filter { $0.detection?.detection.label == "radiator" }
+            XCTAssertGreaterThanOrEqual(radiators.count, 2)
+            XCTAssertTrue(parts.contains { $0.detection?.detection.label == "door" })
+            let positions = radiators.compactMap { $0.detection?.detection.box.midX }
+            XCTAssertTrue(positions.contains { $0 < 0.5 })
+            XCTAssertTrue(positions.contains { $0 > 0.6 })
+            XCTAssertEqual(Set(radiators.compactMap { $0.detection.map { NSCoder.string(for: $0.detection.box) } }).count, radiators.count)
+            XCTAssertTrue(radiators.allSatisfy { $0.wall == "Vestvæg" && $0.position == "Depot" && $0.detection?.photoID == photoID })
+            let radiator = try XCTUnwrap(radiators.first)
+            partID = radiator.id
+            let stored = try XCTUnwrap(book.motor?.assetURL(for: XCTUnwrap(radiator.photo)))
+            XCTAssertEqual(try Data(contentsOf: stored), bytes)
+
+            try await book.ingest(image(text: "SERIE KX 7842"), photoID: plateID, projectID: projectID, roomID: roomID,
+                                  partID: partID, metadata: PhotoCaptureMetadata(source: "Kamera"))
+            let plate = try XCTUnwrap(book.photoJobs[roomID]?.first { $0.photo.id == plateID })
+            XCTAssertEqual(plate.state, .done, plate.error ?? "")
+            XCTAssertTrue(book.lines(for: plate).map(\.text).joined(separator: " ").contains("7842"))
+            XCTAssertNil(book.room(projectID, roomID)?.parts.first { $0.id == partID }?.plateAnswer)
+            XCTAssertTrue(book.updateRoom(projectID, roomID) {
+                let i = $0.parts.firstIndex { $0.id == partID }!
+                $0.parts[i].name = "Registrants navn"
+                $0.parts[i].kind = "Bekræftet radiatortype"
+                $0.parts[i].typeSource = "Bekræftet af registrant"
+                $0.parts[i].plateAnswer = "Bekræftet 7842"
+            })
+            try await book.ingest(bytes, photoID: photoID, projectID: projectID, roomID: roomID, metadata: location)
+            XCTAssertEqual(book.room(projectID, roomID)?.parts.count, parts.count)
+
+            let blank = image(text: "")
+            try await book.ingest(blank, photoID: UUID(), projectID: projectID, roomID: roomID, metadata: location)
+            try await book.ingest(blank, photoID: UUID(), projectID: projectID, roomID: roomID, partID: partID, metadata: location)
+            let jobs = try XCTUnwrap(book.photoJobs[roomID])
+            XCTAssertEqual(jobs.count, 4)
+            XCTAssertTrue(jobs.allSatisfy { $0.state == .done }, jobs.compactMap(\.error).joined())
+            XCTAssertTrue(book.lines(for: try XCTUnwrap(jobs.last)).isEmpty)
+            XCTAssertEqual(book.room(projectID, roomID)?.parts.count, parts.count)
+        }
+        book = nil
+        let reopened = open()
+        let part = try XCTUnwrap(reopened.room(projectID, roomID)?.parts.first { $0.id == partID })
+        XCTAssertEqual(part.name, "Registrants navn")
+        XCTAssertEqual(part.kind, "Bekræftet radiatortype")
+        XCTAssertEqual(part.plateAnswer, "Bekræftet 7842")
+        XCTAssertEqual(reopened.photoJobs[roomID]?.count, 4)
+        let plate = try XCTUnwrap(reopened.photoJobs[roomID]?.first { $0.photo.id == plateID })
+        XCTAssertTrue(reopened.lines(for: plate).map(\.text).joined().contains("7842"))
+    }
+
+    @MainActor
+    func testEXIFRotatedWallKeepsBoxesOnTheUprightParts() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "music-room", withExtension: "jpg"))
+        let source = try XCTUnwrap(UIImage(contentsOfFile: url.path)?.cgImage)
+        let rawSize = CGSize(width: source.height, height: source.width)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let rotated = UIGraphicsImageRenderer(size: rawSize, format: format).image { _ in
+            UIImage(cgImage: source, scale: 1, orientation: .left).draw(in: CGRect(origin: .zero, size: rawSize))
+        }
+        let bytes = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(bytes, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try XCTUnwrap(rotated.cgImage), [
+            kCGImagePropertyOrientation: CGImagePropertyOrientation.right.rawValue,
+            kCGImageDestinationLossyCompressionQuality: 0.98
+        ] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        let book = FieldBook(demoOnly: true)
+        let projectID = try XCTUnwrap(book.projects.last?.id)
+        let roomID = try XCTUnwrap(book.startRoom(projectID))
+        try await book.ingest(bytes as Data, photoID: UUID(), projectID: projectID, roomID: roomID,
+                              metadata: PhotoCaptureMetadata(source: "Kamera"))
+        let boxes = try XCTUnwrap(book.room(projectID, roomID)).parts.compactMap(\.detection).map(\.detection)
+        let radiators = boxes.filter { $0.label == "radiator" }.map(\.box)
+        XCTAssertTrue(radiators.contains { $0.contains(CGPoint(x: 0.35, y: 0.62)) })
+        XCTAssertTrue(radiators.contains { $0.contains(CGPoint(x: 0.78, y: 0.62)) })
+        XCTAssertTrue(boxes.contains { $0.label == "door" && $0.box.contains(CGPoint(x: 0.10, y: 0.48)) })
+    }
+
+    func testProjectsAlreadyCompletedDetectionAtNextLaunch() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let room = Room(name: "Vest"), projectID = UUID()
+        do {
+            let motor = try LocalMotor(directory: directory)
+            _ = try motor.saveCatalogue([Project(id: projectID, name: "Test", rooms: [room])], imagePackReady: false, expectedRevision: 0)
+            let task = PhotoAnalysis.detectionTask
+            try motor.captureOriginal(image(text: ""), photoID: UUID(), roomID: room.id, fileExtension: "png",
+                                      contentType: "public.png", tasks: [task])
+            let job = try XCTUnwrap(motor.claim(task: task.task))
+            let detection = Detection(index: 3, label: "door", confidence: 0.88, box: CGRect(x: 0.2, y: 0.1, width: 0.2, height: 0.3))
+            try motor.complete(job, result: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [detection]))
+        }
+        for _ in 0..<2 {
+            let book = FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
+            XCTAssertNil(book.storageError)
+            XCTAssertEqual(book.room(projectID, room.id)?.parts.map(\.name), ["Dør"])
+        }
+    }
+}

@@ -12,6 +12,7 @@
 		1265462359E2E5688B0673FF /* Feltbog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A43BAEFC0154B448276E1503 /* Feltbog.swift */; };
 		1C924589B0442919E1C350BC /* Rum.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF59BC74C47A8FA027B4702 /* Rum.swift */; };
 		1D5A3B3C227CC62211A6F7E9 /* Aflevering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087327B301D2B7AD2F6B0FA3 /* Aflevering.swift */; };
+		2C490EECF811E6D59C35B02B /* BuildingParts.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = 8A38BEB71F4C5C3F9BBDFF96 /* BuildingParts.mlpackage */; };
 		345983811D10F8E87ECA13CF /* LocalMotor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D90D85974BE4C26CCB990E61 /* LocalMotor.swift */; };
 		444692DA98A39480392D7ABF /* LocalMotorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4DCE0996F36CA3FECA1F51 /* LocalMotorTests.swift */; };
 		52D6812A2FAA533C7BF6643F /* plate.jpg in Resources */ = {isa = PBXBuildFile; fileRef = F7A00E81BF05EEDB6EF0F150 /* plate.jpg */; };
@@ -20,14 +21,19 @@
 		7DF7EA913108B5ACA60E3D3F /* radiator-door-compare.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 25A95A15203E87547B6D27FA /* radiator-door-compare.jpg */; };
 		83C0D50E9428523B395E6207 /* radiator-door-detail.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 03EEA3EF5D6802B39EE0CCE4 /* radiator-door-detail.jpg */; };
 		859BB8CEAEDF4D6C4ECF03EE /* Bygningsdel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A8DCB5E9ED0FE7539FE4E78 /* Bygningsdel.swift */; };
+		87850F8E26B9A3F378431B01 /* music-room.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 513832CA58ADE88134536BE1 /* music-room.jpg */; };
 		978FAC04183FAF1B9F8BB3EA /* music-room.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 513832CA58ADE88134536BE1 /* music-room.jpg */; };
 		97DB25BB1C2C6B8CF7FAB837 /* radiator-door-thumb.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 909BFF5C86EB9E9118132B6C /* radiator-door-thumb.jpg */; };
+		A31F3E57A7D8FC8756C802C8 /* Fotografering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8175AD91400E1E274B690678 /* Fotografering.swift */; };
+		AF35955D484B70BAF2284BCF /* PhotoAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8428502AB27BFD1FCF8EA938 /* PhotoAnalysisTests.swift */; };
 		B19E6187F9A452A3EE12E1BC /* FeltbesoegTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30B6DBD6FBB29041FE6C2EE8 /* FeltbesoegTests.swift */; };
 		BD03F811A322FFC1C1C1CBCA /* FeltbogUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B23C7CFE94D0ABAA705D375 /* FeltbogUI.swift */; };
 		C4B5CEC5CE39D2DC6AB51C2B /* radiator-window.jpg in Resources */ = {isa = PBXBuildFile; fileRef = F2B46945A781971A67E87879 /* radiator-window.jpg */; };
 		C9C2590678EC0C63A76B7965 /* Startside.swift in Sources */ = {isa = PBXBuildFile; fileRef = D58FC8730E196D6260D473B8 /* Startside.swift */; };
 		D59E68B36ACB2BCE29CB8807 /* radiator-door.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 7C127500961813E1831C130E /* radiator-door.jpg */; };
 		E87BFF14B5C88B01A205FBF5 /* Soegning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DCBFBFEACB13A0BEC3B9F7D /* Soegning.swift */; };
+		ECFB7A80402CF983CA5A0F39 /* PhotoImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFE6F20202BFBDE640D7286 /* PhotoImportTests.swift */; };
+		F04278F62F809F450C59079E /* PhotoAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED4A8FC17D4079B98D19A43E /* PhotoAnalysis.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -60,6 +66,9 @@
 		513832CA58ADE88134536BE1 /* music-room.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "music-room.jpg"; sourceTree = "<group>"; };
 		5A5ACE965166DF7127E62CFB /* UNBUILTApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UNBUILTApp.swift; sourceTree = "<group>"; };
 		7C127500961813E1831C130E /* radiator-door.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-door.jpg"; sourceTree = "<group>"; };
+		8175AD91400E1E274B690678 /* Fotografering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fotografering.swift; sourceTree = "<group>"; };
+		8428502AB27BFD1FCF8EA938 /* PhotoAnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAnalysisTests.swift; sourceTree = "<group>"; };
+		8A38BEB71F4C5C3F9BBDFF96 /* BuildingParts.mlpackage */ = {isa = PBXFileReference; path = BuildingParts.mlpackage; sourceTree = "<group>"; };
 		909BFF5C86EB9E9118132B6C /* radiator-door-thumb.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-door-thumb.jpg"; sourceTree = "<group>"; };
 		9BABE8C18E67697B27B18AFF /* skolestue.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = skolestue.jpg; sourceTree = "<group>"; };
 		9CFEF16F18062255FD991564 /* UNBUILTUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = UNBUILTUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -70,8 +79,10 @@
 		D58FC8730E196D6260D473B8 /* Startside.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Startside.swift; sourceTree = "<group>"; };
 		D90D85974BE4C26CCB990E61 /* LocalMotor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMotor.swift; sourceTree = "<group>"; };
 		DAF59BC74C47A8FA027B4702 /* Rum.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rum.swift; sourceTree = "<group>"; };
+		ED4A8FC17D4079B98D19A43E /* PhotoAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAnalysis.swift; sourceTree = "<group>"; };
 		F2B46945A781971A67E87879 /* radiator-window.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-window.jpg"; sourceTree = "<group>"; };
 		F7A00E81BF05EEDB6EF0F150 /* plate.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = plate.jpg; sourceTree = "<group>"; };
+		FEFE6F20202BFBDE640D7286 /* PhotoImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoImportTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -82,13 +93,16 @@
 				4A8DCB5E9ED0FE7539FE4E78 /* Bygningsdel.swift */,
 				A43BAEFC0154B448276E1503 /* Feltbog.swift */,
 				1B23C7CFE94D0ABAA705D375 /* FeltbogUI.swift */,
+				8175AD91400E1E274B690678 /* Fotografering.swift */,
 				D90D85974BE4C26CCB990E61 /* LocalMotor.swift */,
+				ED4A8FC17D4079B98D19A43E /* PhotoAnalysis.swift */,
 				CB0A4D423D6732FDDD018FAB /* Projekter.swift */,
 				DAF59BC74C47A8FA027B4702 /* Rum.swift */,
 				3DCBFBFEACB13A0BEC3B9F7D /* Soegning.swift */,
 				D58FC8730E196D6260D473B8 /* Startside.swift */,
 				5A5ACE965166DF7127E62CFB /* UNBUILTApp.swift */,
 				BA63733FC9B926D9EFB6EAB2 /* Fotos */,
+				ADCF397BF88250F09A6E9B5C /* Models */,
 			);
 			path = UNBUILT;
 			sourceTree = "<group>";
@@ -97,6 +111,7 @@
 			isa = PBXGroup;
 			children = (
 				30B6DBD6FBB29041FE6C2EE8 /* FeltbesoegTests.swift */,
+				FEFE6F20202BFBDE640D7286 /* PhotoImportTests.swift */,
 			);
 			path = UNBUILTUITests;
 			sourceTree = "<group>";
@@ -109,6 +124,14 @@
 				52E4843AE7E7FECA58049A78 /* UNBUILTUITests */,
 				E83066CD78C9EB8A6158B5FA /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		ADCF397BF88250F09A6E9B5C /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				8A38BEB71F4C5C3F9BBDFF96 /* BuildingParts.mlpackage */,
+			);
+			path = Models;
 			sourceTree = "<group>";
 		};
 		BA63733FC9B926D9EFB6EAB2 /* Fotos */ = {
@@ -141,6 +164,7 @@
 			isa = PBXGroup;
 			children = (
 				AD4DCE0996F36CA3FECA1F51 /* LocalMotorTests.swift */,
+				8428502AB27BFD1FCF8EA938 /* PhotoAnalysisTests.swift */,
 			);
 			path = UNBUILTTests;
 			sourceTree = "<group>";
@@ -190,6 +214,7 @@
 			buildConfigurationList = E2B632EDE249FFED7FE9F79F /* Build configuration list for PBXNativeTarget "UNBUILTUITests" */;
 			buildPhases = (
 				4AD05E77845B6D2451551899 /* Sources */,
+				424E167901E0B99E458D8D6A /* Resources */,
 			);
 			buildRules = (
 			);
@@ -239,6 +264,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		424E167901E0B99E458D8D6A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				87850F8E26B9A3F378431B01 /* music-room.jpg in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		74C94E8C9F88DE8EBE93A0BA /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -292,6 +325,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B19E6187F9A452A3EE12E1BC /* FeltbesoegTests.swift in Sources */,
+				ECFB7A80402CF983CA5A0F39 /* PhotoImportTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -300,10 +334,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				1D5A3B3C227CC62211A6F7E9 /* Aflevering.swift in Sources */,
+				2C490EECF811E6D59C35B02B /* BuildingParts.mlpackage in Sources */,
 				859BB8CEAEDF4D6C4ECF03EE /* Bygningsdel.swift in Sources */,
 				1265462359E2E5688B0673FF /* Feltbog.swift in Sources */,
 				BD03F811A322FFC1C1C1CBCA /* FeltbogUI.swift in Sources */,
+				A31F3E57A7D8FC8756C802C8 /* Fotografering.swift in Sources */,
 				345983811D10F8E87ECA13CF /* LocalMotor.swift in Sources */,
+				F04278F62F809F450C59079E /* PhotoAnalysis.swift in Sources */,
 				0121A52B1C9BB1493E96173B /* Projekter.swift in Sources */,
 				1C924589B0442919E1C350BC /* Rum.swift in Sources */,
 				E87BFF14B5C88B01A205FBF5 /* Soegning.swift in Sources */,
@@ -317,6 +354,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				444692DA98A39480392D7ABF /* LocalMotorTests.swift in Sources */,
+				AF35955D484B70BAF2284BCF /* PhotoAnalysisTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -359,6 +397,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_KEY_CFBundleDisplayName = UNBUILT;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Fotografér rum og mærkeplader til den lokale feltbog.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -480,6 +519,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_KEY_CFBundleDisplayName = UNBUILT;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Fotografér rum og mærkeplader til den lokale feltbog.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (

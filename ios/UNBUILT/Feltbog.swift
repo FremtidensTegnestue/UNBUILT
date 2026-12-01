@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UniformTypeIdentifiers
 
 struct Part: Codable, Identifiable, Hashable {
     var id: String
@@ -17,6 +18,8 @@ struct Part: Codable, Identifiable, Hashable {
     var plateAnswer: String?
     var needsPlate = false
     var photoColor: String?
+    var detection: DetectionReference?
+    var plateConfirmationPhotoID: UUID?
 
     var asksForPlate: Bool { needsPlate && plateAnswer == nil }
     var shortLocation: String { [wall, id].filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -133,6 +136,8 @@ enum Fixtures {
     private(set) var projects: [Project] = []
     private(set) var imagePackReady = false
     var storageError: String?
+    private(set) var photoJobs: [UUID: [PhotoJob]] = [:]
+    private(set) var photoResults: [Int64: PhotoObservation] = [:]
 
     convenience init(demoOnly: Bool = false, testing: Bool = false, reset: Bool = false) {
         let defaults = demoOnly ? nil : (testing ? UserDefaults(suiteName: "unbuilt.ui-tests") : .standard)
@@ -164,6 +169,7 @@ enum Fixtures {
                 imagePackReady = pack
             }
             self.motor = motor
+            try refreshPhotos()
         } catch { storageError = error.localizedDescription }
     }
 
@@ -227,4 +233,88 @@ enum Route: Hashable {
     case projects
     case project(UUID), search(UUID), scan(UUID, UUID), review(UUID, UUID)
     case part(UUID, UUID, String), duplicate(UUID, UUID), closeup(UUID, UUID, String)
+}
+
+extension FieldBook {
+    /// RoomPlan and the photo picker share this entry point. Keep the ID, metadata and bytes for a retried capture.
+    @MainActor
+    func ingest(_ bytes: Data, photoID: UUID, projectID: UUID, roomID: UUID, partID: String? = nil,
+                fileExtension: String? = nil, metadata: PhotoCaptureMetadata) async throws {
+        guard let motor, let room = room(projectID, roomID),
+              partID.map({ id in room.parts.contains { $0.id == id } }) ?? true else {
+            throw MotorError("Rummet eller bygningsdelen findes ikke længere.")
+        }
+        let task = partID == nil ? PhotoAnalysis.detectionTask : PhotoAnalysis.ocrTask
+        try await Task.detached(priority: .userInitiated) {
+            let type = try OriginalImage.type(bytes)
+            let ext = fileExtension.flatMap { UTType(filenameExtension: $0) == type ? $0 : nil }
+            let source = try MotorPayload(schema: "field-photo/1", value: metadata)
+            try motor.captureOriginal(bytes, photoID: photoID, roomID: roomID, partID: partID,
+                                      fileExtension: ext ?? type.preferredFilenameExtension ?? "img",
+                                      contentType: type.identifier, metadata: source, tasks: [task])
+        }.value
+        try refreshPhotos()
+        try await resumePhotos()
+    }
+
+    @MainActor
+    func resumePhotos() async throws {
+        guard let motor else { return }
+        try await PhotoAnalysis.shared.drain(motor)
+        try refreshPhotos()
+    }
+
+    @MainActor
+    func retryPhoto(_ job: PhotoJob) async throws {
+        guard let motor else { return }
+        try motor.retry(job.id)
+        try refreshPhotos()
+        try await resumePhotos()
+    }
+
+    func lines(for job: PhotoJob) -> [RecognizedLine] {
+        guard let observation = photoResults[job.id], observation.result.schema == PhotoAnalysis.textSchema else { return [] }
+        return (try? observation.result.decode([RecognizedLine].self)) ?? []
+    }
+
+    /// The completed motor result is authoritative. A catalogue write may have been interrupted after completion.
+    private func refreshPhotos() throws {
+        guard let motor else { return }
+        var jobs: [UUID: [PhotoJob]] = [:]
+        var results: [Int64: PhotoObservation] = [:]
+        for project in projects {
+            for room in project.rooms {
+                jobs[room.id] = try motor.jobs(roomID: room.id)
+                for observation in try motor.observations(roomID: room.id) {
+                    results[observation.id] = observation
+                    if observation.result.schema == PhotoAnalysis.detectionsSchema {
+                        try projectDetections(observation, projectID: project.id)
+                    }
+                }
+            }
+        }
+        photoJobs = jobs
+        photoResults = results
+    }
+
+    private func projectDetections(_ observation: PhotoObservation, projectID: UUID) throws {
+        let photo = observation.job.photo
+        guard let room = room(projectID, photo.roomID) else { return }
+        let existing = (room.parts + [room.mergedPart].compactMap { $0 })
+            .compactMap(\.detection).filter { $0.photoID == photo.id }
+        let seen = Set(existing.map { $0.detection.index })
+        let detections = try observation.result.decode([Detection].self).filter { !seen.contains($0.index) }
+        guard !detections.isEmpty else { return }
+        let metadata = try? photo.metadata?.decode(PhotoCaptureMetadata.self)
+        let first = Int(nextPartID(prefix: "F").dropFirst(2)) ?? 1
+        let parts = detections.enumerated().map { offset, item in
+            Part(id: String(format: "F-%03d", first + offset), name: item.name, wall: metadata?.wall ?? "",
+                 position: metadata?.position ?? "", kind: item.name, typeSource: "Billedforslag · YOLOE",
+                 condition: "Ikke vurderet", photo: photo.assetPath,
+                 detection: DetectionReference(photoID: photo.id, detection: item))
+        }
+        guard updateRoom(projectID, room.id, { $0.parts.append(contentsOf: parts) }) else {
+            throw MotorError(storageError ?? "Billedforslagene kunne ikke gemmes.")
+        }
+    }
 }

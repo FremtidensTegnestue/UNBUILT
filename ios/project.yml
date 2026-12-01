@@ -35,6 +35,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: UNBUILT
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSCameraUsageDescription: Fotografér rum og mærkeplader til den lokale feltbog.
         SUPPORTS_MACCATALYST: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         SWIFT_OBJC_BRIDGING_HEADER: Motor/Motor.h
@@ -51,7 +52,10 @@ targets:
   UNBUILTUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [UNBUILTUITests]
+    sources:
+      - UNBUILTUITests
+      - path: UNBUILT/Fotos/music-room.jpg
+        buildPhase: resources
     dependencies:
       - target: UNBUILT
     settings:

@@ -17,6 +17,10 @@ struct UNBUILTApp: App {
                 }
             } else {
                 FieldBookView(book: book)
+                    .task {
+                        do { try await book.resumePhotos() }
+                        catch { book.storageError = error.localizedDescription }
+                    }
             }
         }
     }
