@@ -175,6 +175,27 @@ final class LocalMotor: @unchecked Sendable {
         try send(Request(op: "resolveIdentity", sources: sources, decisions: decisions, suggestions: suggestions, previousGroups: previousGroups))
     }
 
+    func beginExport(projectID: UUID, roomID: UUID?, staging: URL) throws -> ExportSnapshot {
+        struct Begin: Encodable {
+            let op = "beginExport"
+            let projectId: UUID
+            let roomId: UUID?
+            let staging: String
+        }
+        return try send(Begin(projectId: projectID, roomId: roomID, staging: staging.path))
+    }
+
+    func finishExport(staging: URL, destination: URL, reports: ExportReports, fixtures: [ExportFixture]) throws {
+        struct Finish: Encodable {
+            let op = "finishExport"
+            let staging: String
+            let destination: String
+            let reports: ExportReports
+            let fixtures: [ExportFixture]
+        }
+        let _: Bool = try send(Finish(staging: staging.path, destination: destination.path, reports: reports, fixtures: fixtures))
+    }
+
     private struct Request: Encodable {
         let op: String
         var expectedRevision: Int64? = nil
@@ -194,7 +215,7 @@ final class LocalMotor: @unchecked Sendable {
         var previousGroups: [[String]]? = nil
     }
 
-    private func send<T: Decodable>(_ request: Request) throws -> T {
+    private func send<T: Decodable>(_ request: some Encodable) throws -> T {
         let encoded = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
         var error: UnsafeMutablePointer<CChar>?
         let response = unbuilt_command(handle, encoded, &error)

@@ -111,7 +111,7 @@ final class FeltbesoegTests: XCTestCase {
         let activityList = app.otherElements["ActivityListView"]
         XCTAssertTrue(activityList.waitForExistence(timeout: 4))
         capture("11-ios-delingsark")
-        let close = app.buttons.matching(NSPredicate(format: "label == 'Luk' OR label == 'Close'")).firstMatch
+        let close = activityList.buttons.matching(NSPredicate(format: "identifier == 'header.closeButton' OR label ==[c] 'Luk' OR label ==[c] 'Close'")).firstMatch
         if close.exists { close.tap() } else { activityList.swipeDown() }
         let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: activityList)
         XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 5), .completed)

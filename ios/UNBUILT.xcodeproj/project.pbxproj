@@ -10,6 +10,7 @@
 		0121A52B1C9BB1493E96173B /* Projekter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0A4D423D6732FDDD018FAB /* Projekter.swift */; };
 		075ABCCBF45E9E2BD3350E6F /* UNBUILTApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A5ACE965166DF7127E62CFB /* UNBUILTApp.swift */; };
 		0ABDAFBFBD89F900B6577D28 /* SpatialEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68BCCD74660BF5417E766745 /* SpatialEvidence.swift */; };
+		0F977E05F6458AA3A61044DF /* ExportPackage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95C268F6657168C53D3148DC /* ExportPackage.swift */; };
 		1265462359E2E5688B0673FF /* Feltbog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A43BAEFC0154B448276E1503 /* Feltbog.swift */; };
 		1C924589B0442919E1C350BC /* Rum.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF59BC74C47A8FA027B4702 /* Rum.swift */; };
 		1D5A3B3C227CC62211A6F7E9 /* Aflevering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087327B301D2B7AD2F6B0FA3 /* Aflevering.swift */; };
@@ -21,6 +22,7 @@
 		465806FC69AE61FE06F08B1A /* PartIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0231B15D5DB828877D88CE6C /* PartIdentityTests.swift */; };
 		52D6812A2FAA533C7BF6643F /* plate.jpg in Resources */ = {isa = PBXBuildFile; fileRef = F7A00E81BF05EEDB6EF0F150 /* plate.jpg */; };
 		5AA61452028C187B064FDE0F /* radiator-window-detail.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 1CDAD8428E8F87F776C764BA /* radiator-window-detail.jpg */; };
+		678A5F629EB542FC9441D84B /* ExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DD51C14FED7792D3C57534E /* ExportTests.swift */; };
 		6A0B5ED6DE467A09418AAA2F /* skolestue.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 9BABE8C18E67697B27B18AFF /* skolestue.jpg */; };
 		7DF7EA913108B5ACA60E3D3F /* radiator-door-compare.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 25A95A15203E87547B6D27FA /* radiator-door-compare.jpg */; };
 		83C0D50E9428523B395E6207 /* radiator-door-detail.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 03EEA3EF5D6802B39EE0CCE4 /* radiator-door-detail.jpg */; };
@@ -78,7 +80,9 @@
 		8175AD91400E1E274B690678 /* Fotografering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fotografering.swift; sourceTree = "<group>"; };
 		8428502AB27BFD1FCF8EA938 /* PhotoAnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAnalysisTests.swift; sourceTree = "<group>"; };
 		8A38BEB71F4C5C3F9BBDFF96 /* BuildingParts.mlpackage */ = {isa = PBXFileReference; path = BuildingParts.mlpackage; sourceTree = "<group>"; };
+		8DD51C14FED7792D3C57534E /* ExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportTests.swift; sourceTree = "<group>"; };
 		909BFF5C86EB9E9118132B6C /* radiator-door-thumb.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-door-thumb.jpg"; sourceTree = "<group>"; };
+		95C268F6657168C53D3148DC /* ExportPackage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportPackage.swift; sourceTree = "<group>"; };
 		9BABE8C18E67697B27B18AFF /* skolestue.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = skolestue.jpg; sourceTree = "<group>"; };
 		9CFEF16F18062255FD991564 /* UNBUILTUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = UNBUILTUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A43BAEFC0154B448276E1503 /* Feltbog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feltbog.swift; sourceTree = "<group>"; };
@@ -101,6 +105,7 @@
 			children = (
 				087327B301D2B7AD2F6B0FA3 /* Aflevering.swift */,
 				4A8DCB5E9ED0FE7539FE4E78 /* Bygningsdel.swift */,
+				95C268F6657168C53D3148DC /* ExportPackage.swift */,
 				A43BAEFC0154B448276E1503 /* Feltbog.swift */,
 				1B23C7CFE94D0ABAA705D375 /* FeltbogUI.swift */,
 				8175AD91400E1E274B690678 /* Fotografering.swift */,
@@ -176,6 +181,7 @@
 		EE347BE7BF06D407A463ACCF /* UNBUILTTests */ = {
 			isa = PBXGroup;
 			children = (
+				8DD51C14FED7792D3C57534E /* ExportTests.swift */,
 				AD4DCE0996F36CA3FECA1F51 /* LocalMotorTests.swift */,
 				0231B15D5DB828877D88CE6C /* PartIdentityTests.swift */,
 				8428502AB27BFD1FCF8EA938 /* PhotoAnalysisTests.swift */,
@@ -319,6 +325,7 @@
 				"$(SRCROOT)/../motor/Cargo.lock",
 				"$(SRCROOT)/../motor/src/lib.rs",
 				"$(SRCROOT)/../motor/src/capture.rs",
+				"$(SRCROOT)/../motor/src/export.rs",
 				"$(SRCROOT)/../motor/src/identity.rs",
 				"$(SRCROOT)/../motor/src/store.rs",
 				"$(SRCROOT)/../motor/src/schema.sql",
@@ -352,6 +359,7 @@
 				1D5A3B3C227CC62211A6F7E9 /* Aflevering.swift in Sources */,
 				2C490EECF811E6D59C35B02B /* BuildingParts.mlpackage in Sources */,
 				859BB8CEAEDF4D6C4ECF03EE /* Bygningsdel.swift in Sources */,
+				0F977E05F6458AA3A61044DF /* ExportPackage.swift in Sources */,
 				1265462359E2E5688B0673FF /* Feltbog.swift in Sources */,
 				BD03F811A322FFC1C1C1CBCA /* FeltbogUI.swift in Sources */,
 				A31F3E57A7D8FC8756C802C8 /* Fotografering.swift in Sources */,
@@ -372,6 +380,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				678A5F629EB542FC9441D84B /* ExportTests.swift in Sources */,
 				444692DA98A39480392D7ABF /* LocalMotorTests.swift in Sources */,
 				465806FC69AE61FE06F08B1A /* PartIdentityTests.swift in Sources */,
 				AF35955D484B70BAF2284BCF /* PhotoAnalysisTests.swift in Sources */,

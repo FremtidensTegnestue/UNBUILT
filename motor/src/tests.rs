@@ -218,3 +218,97 @@ fn failed_file_publication_retains_original_and_unrelated_files() -> Result<()> 
     fs::remove_dir_all(dir)?;
     Ok(())
 }
+
+#[test]
+fn export_freezes_room_files_jobs_and_revision_before_writing_reports() -> Result<()> {
+    use std::{fs, io::Read};
+    let root = std::env::temp_dir().join(format!(
+        "unbuilt-export-{}-{}",
+        std::process::id(),
+        SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
+    ));
+    fs::create_dir_all(root.join("spatial/a/e"))?;
+    fs::create_dir(root.join("originals"))?;
+    let mut db = open(root.join("catalogue.sqlite").to_str().unwrap())?;
+    let project = json!({"id":"project", "rooms":[{"id":"a", "geometry":[{"epochID":"e", "assetPath":"spatial/a/e/room.json"}]}, {"id":"b"}]});
+    let save = json!({"op":"saveCatalogue","projects":[project], "expectedRevision":0,"imagePackReady":false});
+    call(&mut db, save.clone())?;
+    let frame = json!({"epochID":"e", "geometryPath":"spatial/a/e/p.room.json", "depthPath":"spatial/a/e/p.depth.json"});
+    let metadata = json!({"schema":"field-photo/1", "json":json!({"spatial":{"schema":"arkit-keyframe/1", "json":frame.to_string()}}).to_string()});
+    let photo = json!({"photoId":"p", "roomId":"a", "assetPath":"originals/p.HEIC", "contentType":"public.heic", "metadata":metadata});
+    let foreign = json!({"photoId":"q", "roomId":"b", "assetPath":"originals/foreign.png"});
+    for (original, value) in [("p.HEIC", "original"), ("foreign.png", "private")] {
+        fs::write(root.join("originals").join(original), value)?;
+    }
+    for file in ["room.json", "p.room.json", "p.depth.json"] {
+        fs::write(root.join("spatial/a/e").join(file), file)?
+    }
+    for (photo, task) in [
+        (&photo, "detect"),
+        (&photo, "other task"),
+        (&foreign, "detect"),
+    ] {
+        call(
+            &mut db,
+            json!({"op":"enqueue","task":task,"revision":"1","photo":photo}),
+        )?;
+    }
+    let job = call(&mut db, json!({"op":"claim","task":"detect"}))?;
+    call(
+        &mut db,
+        json!({"op":"complete","id":job["id"],"attempt":job["attempt"],"result":{"schema":"building-part-boxes/1","json":"[]"}}),
+    )?;
+    let staging = root.join("stage.partial");
+    let begin = json!({"op":"beginExport","projectId":"project", "roomId":"a", "staging": staging});
+    let snapshot = call(&mut db, begin.clone())?;
+    assert_eq!(snapshot["revision"], 1);
+    assert_eq!(snapshot["rooms"][0]["photos"].as_array().unwrap().len(), 1);
+    assert_eq!(snapshot["rooms"][0]["jobs"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        snapshot["rooms"][0]["observations"][0]["result"]["json"],
+        "[]"
+    );
+    assert_eq!(snapshot["project"]["rooms"].as_array().unwrap().len(), 1);
+    let mut update = save.clone();
+    update["expectedRevision"] = json!(1);
+    call(&mut db, update)?;
+    fs::write(root.join("spatial/a/e/room.json"), "later revision")?;
+    fs::remove_file(root.join("originals/p.HEIC"))?;
+    let destination = root.join("delivery.zip");
+    call(
+        &mut db,
+        json!({"op":"finishExport","staging":staging, "destination":destination, "fixtures":[], "reports":{"html":"html","csv":"csv","json":"json"}}),
+    )?;
+    assert!(!staging.exists());
+    let mut archive = zip::ZipArchive::new(fs::File::open(&destination)?)?;
+    assert_eq!(archive.len(), 8);
+    assert!(archive.by_name("originals/foreign.png").is_err());
+    let mut frozen = String::new();
+    archive
+        .by_name("originals/p.HEIC")?
+        .read_to_string(&mut frozen)?;
+    assert_eq!(frozen, "original");
+    frozen.clear();
+    archive
+        .by_name("spatial/a/e/room.json")?
+        .read_to_string(&mut frozen)?;
+    assert_eq!(frozen, "room.json");
+    let persisted: Value = serde_json::from_reader(archive.by_name("evidens.json")?)?;
+    assert_eq!(persisted, snapshot);
+    let failure = call(&mut db, begin.clone()).unwrap_err().to_string();
+    assert!(failure.contains("originals/p.HEIC"), "{failure}");
+    fs::remove_file(staging)?;
+    // A forged path may not import another room's geometry, even if its file exists.
+    let mut corrupt = save;
+    corrupt["expectedRevision"] = json!(2);
+    corrupt["projects"][0]["rooms"][0]["geometry"][0]["assetPath"] = json!("spatial/b/e/room.json");
+    call(&mut db, corrupt)?;
+    assert!(call(&mut db, begin)
+        .unwrap_err()
+        .to_string()
+        .contains("valgte scanning"));
+    drop(archive);
+    drop(db);
+    fs::remove_dir_all(root)?;
+    Ok(())
+}

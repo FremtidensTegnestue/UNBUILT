@@ -21,6 +21,17 @@ pub struct Photo {
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Command {
     LoadCatalogue,
+    BeginExport {
+        project_id: String,
+        room_id: Option<String>,
+        staging: std::path::PathBuf,
+    },
+    FinishExport {
+        staging: std::path::PathBuf,
+        destination: std::path::PathBuf,
+        reports: crate::export::Reports,
+        fixtures: Vec<crate::export::Fixture>,
+    },
     ResolveIdentity {
         sources: Vec<crate::identity::Source>,
         decisions: Vec<crate::identity::Decision>,
@@ -106,7 +117,7 @@ const JOB_SELECT: &str =
     "SELECT j.id,p.id,p.room,p.asset,p.part,p.metadata,p.content_type,j.task,j.revision,j.state,j.attempt,j.error
     FROM jobs j JOIN photos p ON p.id=j.photo";
 
-fn photo_row(r: &Row, start: usize) -> rusqlite::Result<Photo> {
+pub(super) fn photo_row(r: &Row, start: usize) -> rusqlite::Result<Photo> {
     let meta: String = r.get(start + 4)?;
     let metadata = serde_json::from_str(&meta).map_err(|e| {
         rusqlite::Error::FromSqlConversionFailure(
@@ -324,28 +335,42 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
             }
             observation(&tx, id)?
         }
-        Jobs { room_id } => {
-            let mut query = tx.prepare(&format!("{JOB_SELECT} WHERE p.room=?1 ORDER BY j.id"))?;
-            let rows = query
-                .query_map([room_id], job_row)?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            Value::Array(rows)
-        }
-        Observations { room_id } => {
-            let mut query = tx.prepare(
-                "SELECT o.job FROM observations o JOIN jobs j ON j.id=o.job
-                 JOIN photos p ON p.id=j.photo WHERE p.room=?1 ORDER BY o.job",
-            )?;
-            let ids = query
-                .query_map([room_id], |r| r.get(0))?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            Value::Array(
-                ids.into_iter()
-                    .map(|id| observation(&tx, id))
-                    .collect::<Result<Vec<_>>>()?,
-            )
+        Jobs { room_id } => Value::Array(room_jobs(&tx, &room_id)?),
+        Observations { room_id } => Value::Array(room_observations(&tx, &room_id)?),
+        BeginExport {
+            project_id,
+            room_id,
+            staging,
+        } => crate::export::begin(&tx, &project_id, room_id.as_deref(), &staging)?,
+        FinishExport {
+            staging,
+            destination,
+            reports,
+            fixtures,
+        } => {
+            crate::export::finish(&staging, &destination, reports, fixtures)?;
+            Value::Bool(true)
         }
     };
     tx.commit()?;
     Ok(output)
+}
+
+pub(super) fn room_jobs(db: &Connection, room: &str) -> Result<Vec<Value>> {
+    let mut query = db.prepare(&format!("{JOB_SELECT} WHERE p.room=?1 ORDER BY j.id"))?;
+    let rows = query
+        .query_map([room], job_row)?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+pub(super) fn room_observations(db: &Connection, room: &str) -> Result<Vec<Value>> {
+    let mut query = db.prepare(
+        "SELECT o.job FROM observations o JOIN jobs j ON j.id=o.job
+         JOIN photos p ON p.id=j.photo WHERE p.room=?1 ORDER BY o.job",
+    )?;
+    let ids = query
+        .query_map([room], |r| r.get(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    ids.into_iter().map(|id| observation(db, id)).collect()
 }

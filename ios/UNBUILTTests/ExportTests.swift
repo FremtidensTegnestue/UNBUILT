@@ -1,0 +1,105 @@
+import XCTest
+import ImageIO
+import UniformTypeIdentifiers
+@testable import UNBUILT
+
+final class ExportTests: XCTestCase {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    override func tearDownWithError() throws {
+        if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
+    }
+
+    private func imageBytes(_ type: UTType) throws -> Data {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "radiator-door", withExtension: "jpg"))
+        let image = try OriginalImage.thumbnail(url, maxSize: 64)
+        let bytes = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(bytes, type.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        XCTAssertEqual(try OriginalImage.type(bytes as Data), type)
+        return bytes as Data
+    }
+
+    func testMergedEvidenceAndSecondaryOCRRemainAttachedToOnePhysicalPart() throws {
+        let motor = try LocalMotor(directory: directory)
+        let sources = Fixtures.radiators()
+        let secondary = sources[1].id
+        let photoID = UUID(), zeroID = UUID()
+        var rejected = sources[0]
+        rejected.id = "X-001"
+        rejected.photo = "skolestue"
+        var formerSecondary = sources[1]
+        formerSecondary.plateAnswer = "Registranten har rettet teksten"
+        formerSecondary.plateConfirmationPhotoID = photoID
+        var room = Room(name: "Vest / øst", parts: [sources[0], rejected], pair: sources.map(\.id),
+                        duplicateAnswer: .same, mergedPart: formerSecondary, mergedIndex: 1)
+        room.excludeSource(rejected.id, excluded: true)
+        let project = Project(name: "Et & andet projekt", rooms: [room, Room(name: "Udeladt rum")])
+        _ = try motor.saveCatalogue([project], imagePackReady: true, expectedRevision: 0)
+        let book = FieldBook(openMotor: { motor }, legacyDefaults: nil)
+        XCTAssertNil(book.storageError)
+        XCTAssertEqual(book.room(project.id, room.id)?.parts.map(\.id), [sources[0].id])
+        let tasks = [PhotoAnalysis.ocrTask]
+        try motor.captureOriginal(imageBytes(.heic), photoID: photoID, roomID: room.id, partID: secondary,
+                                  fileExtension: "HEIC", contentType: "public.heic", tasks: tasks)
+        let job = try XCTUnwrap(motor.claim(task: tasks[0].task))
+        let lines = [RecognizedLine(text: "Maskinens tekst", confidence: 0.9, box: .zero)]
+        try motor.complete(job, result: MotorPayload(schema: PhotoAnalysis.textSchema, value: lines))
+        try motor.captureOriginal(imageBytes(.png), photoID: zeroID, roomID: room.id,
+                                  fileExtension: "png", contentType: "public.png", tasks: [PhotoAnalysis.detectionTask])
+        let zero = try XCTUnwrap(motor.claim(task: PhotoAnalysis.detectionTask.task))
+        try motor.complete(zero, result: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [Detection]()))
+        let snapshot = try motor.beginExport(projectID: project.id, roomID: room.id, staging: directory.appendingPathComponent("test.partial"))
+        var fixtures: [String: ExportFixture] = [:]
+        let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "  Anna  ", fixtures: &fixtures)
+        XCTAssertEqual(manifest.registeredBy, "Anna")
+        XCTAssertEqual(manifest.rooms.count, 1)
+        let exported = try XCTUnwrap(manifest.rooms.first)
+        XCTAssertEqual(exported.parts.count, 1)
+        XCTAssertEqual(exported.originals.count, 2)
+        let part = try XCTUnwrap(exported.parts.first)
+        XCTAssertEqual(part.sources.map(\.id), sources.map(\.id))
+        XCTAssertEqual(part.sources.last?.plateAnswer, "Registranten har rettet teksten")
+        XCTAssertEqual(part.ocr.first?.sourceID, secondary)
+        XCTAssertEqual(part.ocr.first?.lines, lines)
+        XCTAssertEqual(part.photos.first { $0.photoID == photoID }?.path, job.photo.assetPath)
+        XCTAssertEqual(Set(fixtures.keys), ["radiator-door.jpg", "radiator-window.jpg", "skolestue.jpg"])
+        XCTAssertEqual(exported.excludedSources.map(\.id), [rejected.id])
+        XCTAssertEqual(exported.excludedPhotos.map(\.path), ["fotos/skolestue.jpg"])
+        XCTAssertFalse(part.uncheckedFields.contains { $0.contains("Mærkeplade") })
+        XCTAssertTrue(part.differingFields.contains("bredde"))
+        XCTAssertEqual(exported.decisions.first?.answer, .same)
+        let zip = try ExportPackage.create(motor: motor, projectID: project.id, roomID: room.id)
+        defer { try? FileManager.default.removeItem(at: zip.deletingLastPathComponent()) }
+        XCTAssertEqual(zip.lastPathComponent, "Vest - øst.zip")
+        try FileManager.default.removeItem(at: motor.assetURL(for: zero.photo.assetPath))
+        XCTAssertThrowsError(try ExportPackage.create(motor: motor, projectID: project.id, roomID: room.id)) {
+            XCTAssertTrue($0.localizedDescription.contains(zero.photo.assetPath), $0.localizedDescription)
+        }
+    }
+
+    /// The standard fixture is always exercised. An explicitly supplied local catalogue can be
+    /// replayed from a disposable copy and its ZIP attachments inspected outside the simulator.
+    func testReopenedCatalogueDeliversProjectAndIndividualRooms() throws {
+        let fm = FileManager.default
+        let input = ProcessInfo.processInfo.environment["UNBUILT_TEST_DELIVERY_INPUT"]
+        if let input { try fm.copyItem(at: URL(fileURLWithPath: input, isDirectory: true), to: directory) }
+        let book = FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
+        XCTAssertNil(book.storageError)
+        let motor = try XCTUnwrap(book.motor)
+        for project in book.projects {
+            for id in [nil] + project.rooms.map({ Optional($0.id) }) {
+                let zip = try ExportPackage.create(motor: motor, projectID: project.id, roomID: id)
+                defer { try? fm.removeItem(at: zip.deletingLastPathComponent()) }
+                XCTAssertGreaterThan(try zip.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0, 0)
+                if input != nil {
+                    let attachment = XCTAttachment(contentsOfFile: zip)
+                    attachment.name = zip.lastPathComponent
+                    attachment.lifetime = .keepAlways
+                    add(attachment)
+                }
+            }
+        }
+    }
+}
