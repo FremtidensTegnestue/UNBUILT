@@ -6,6 +6,7 @@ struct ExportSnapshot: Decodable {
         let roomId: UUID
         let photos: [MotorPhoto]
         let files: [String]
+        let jobs: [PhotoJob]
         let observations: [PhotoObservation]
     }
     let project: Project
@@ -17,6 +18,7 @@ struct ExportReports: Encodable {
     let html: String
     let csv: String
     let json: String
+    let navigation: [ArchiveNavigation.File]
 }
 
 struct ExportFixture: Encodable {
@@ -80,10 +82,10 @@ enum ExportPackage {
         try fm.createDirectory(at: folder, withIntermediateDirectories: false)
         do {
             let staging = folder.appendingPathComponent("aflevering.partial")
-            let snapshot = try motor.beginExport(projectID: projectID, roomID: roomID, staging: staging)
+            let snapshot = try motor.beginExport(projectID: projectID, roomID: roomID, staging: staging, registeredBy: registeredBy)
             var fixtures: [String: ExportFixture] = [:]
             let manifest = try manifest(from: snapshot, registeredBy: registeredBy, fixtures: &fixtures)
-            let reports = try reports(manifest)
+            let reports = try reports(manifest, snapshot: snapshot, roomID: roomID)
             let name = (roomID == nil ? snapshot.project.name : manifest.rooms.first?.name) ?? "Oversigt"
             let allowed = CharacterSet.alphanumerics.union(.init(charactersIn: "-_ "))
             let stem = String(name.components(separatedBy: allowed.inverted).joined(separator: "-").prefix(50))
@@ -98,11 +100,12 @@ enum ExportPackage {
         }
     }
 
-    static func reports(_ manifest: Manifest) throws -> ExportReports {
+    static func reports(_ manifest: Manifest, snapshot: ExportSnapshot, roomID: UUID?) throws -> ExportReports {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return ExportReports(html: html(manifest), csv: csv(manifest),
-                             json: String(decoding: try encoder.encode(manifest), as: UTF8.self))
+                             json: String(decoding: try encoder.encode(manifest), as: UTF8.self),
+                             navigation: try ArchiveNavigation.files(manifest, snapshot: snapshot, roomID: roomID))
     }
 
     static func manifest(from snapshot: ExportSnapshot, registeredBy: String,
@@ -204,7 +207,7 @@ enum ExportPackage {
                 fields.append("Type ikke bekræftet")
             }
             if p.width == nil { fields.append("Bredde ikke målt") }
-            if p.width != nil && p.widthSource.localizedCaseInsensitiveContains("estimat") { fields.append("Bredde kun estimeret") }
+            if p.width != nil && ArchiveNavigation.widthStatus(p) == "estimated" { fields.append("Bredde kun estimeret") }
             if p.surface?.value == nil { fields.append("Synlig overflade ikke fastlagt") }
             if p.condition.isEmpty || p.condition == "Ikke vurderet" { fields.append("Tilstand ikke vurderet") }
             if p.asksForPlate && !plateAnswered { fields.append("Mærkeplade ikke afklaret") }

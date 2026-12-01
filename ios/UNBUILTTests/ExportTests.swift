@@ -79,6 +79,87 @@ final class ExportTests: XCTestCase {
         }
     }
 
+    func testNavigationResolvesUnsafeIDsAliasesAndScopesDuplicateRoomNames() throws {
+        let motor = try LocalMotor(directory: directory)
+        let sources = Fixtures.radiators("A/../Æ`del\n", "R-099")
+        let name = "Musik [øst](../)\n# titel"
+        var grouped = Room(name: name, parts: [sources[0]], pair: sources.map(\.id), duplicateAnswer: .same,
+                           mergedPart: sources[1], mergedIndex: 1)
+        var estimated = sources[0]
+        estimated.widthSource = "Anslået af registrant"
+        estimated.note = "privat i andet rum"
+        let other = Room(name: name, parts: [estimated])
+        try grouped.reconcile(using: motor)
+        let project = Project(name: "Test", rooms: [grouped, other])
+        _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
+        for scope in [nil, Optional(grouped.id)] {
+            let stage = directory.appendingPathComponent(UUID().uuidString)
+            let snapshot = try motor.beginExport(projectID: project.id, roomID: scope, staging: stage)
+            var fixtures: [String: ExportFixture] = [:]
+            let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
+            let files = Dictionary(uniqueKeysWithValues: try ArchiveNavigation.files(manifest, snapshot: snapshot, roomID: scope)
+                .map { ($0.path, $0.content) })
+            func data(_ path: String) throws -> [String: Any] {
+                let text = try XCTUnwrap(files[path])
+                return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+            }
+            let map = try data("manifest.json")
+            XCTAssertEqual(map["scope"] as? String, scope == nil ? "project" : "room")
+            XCTAssertEqual(map["physicalPartCount"] as? Int, scope == nil ? 2 : 1)
+            let ids = try data("del-id.json")
+            XCTAssertEqual((ids[sources[0].id] as? [[String: Any]])?.count, scope == nil ? 2 : 1)
+            let alias = try XCTUnwrap((ids[sources[1].id] as? [[String: Any]])?.first)
+            XCTAssertEqual(alias["canonicalID"] as? String, sources[0].id)
+            let path = try XCTUnwrap(alias["passport"] as? String)
+            XCTAssertFalse(path.contains(".."))
+            let passport = try data(path)
+            XCTAssertEqual(passport["aliases"] as? [String], [sources[1].id])
+            XCTAssertEqual(passport["humanIdentityStatus"] as? String, "see_confirmed_pairs")
+            let observations = try XCTUnwrap(passport["sources"] as? [[String: Any]])
+            XCTAssertEqual(observations.count, 2)
+            let photoPaths = observations.flatMap { ($0["photos"] as? [[String: Any]]) ?? [] }.compactMap { $0["path"] as? String }
+            XCTAssertEqual(Set(photoPaths), Set(fixtures.keys.map { "fotos/" + $0 }))
+            let roomGuide = "rum/" + grouped.id.uuidString.lowercased() + "/README.md"
+            let content = try XCTUnwrap(files[roomGuide])
+            let localPath = "dele/" + URL(fileURLWithPath: path).lastPathComponent
+            XCTAssertTrue(content.contains("](\(localPath))"))
+            let url = URL(fileURLWithPath: "/" + roomGuide).deletingLastPathComponent().appendingPathComponent(localPath)
+            XCTAssertEqual(url.standardizedFileURL.path, "/" + path)
+            let all = files.values.joined()
+            XCTAssertEqual(all.contains(estimated.note), scope == nil)
+            XCTAssertEqual(all.contains(other.id.uuidString), scope == nil)
+            XCTAssertEqual(all.contains("\"status\" : \"estimated\""), scope == nil)
+        }
+    }
+
+    func testBundledMusicRoomPassportsHaveExamplePhotos() throws {
+        let book = FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
+        let project = try XCTUnwrap(book.projects.first)
+        let room = try XCTUnwrap(project.rooms.first)
+        let motor = try XCTUnwrap(book.motor)
+        let snapshot = try motor.beginExport(projectID: project.id, roomID: room.id, staging: directory.appendingPathComponent("demo.partial"))
+        var fixtures: [String: ExportFixture] = [:]
+        let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
+        let files = try ArchiveNavigation.files(manifest, snapshot: snapshot, roomID: room.id)
+        let passports = files.filter { $0.path.contains("/dele/") }
+        XCTAssertEqual(passports.count, 2)
+        for file in passports {
+            let passport = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
+            let sources = try XCTUnwrap(passport["sources"] as? [[String: Any]])
+            let photos = try XCTUnwrap(sources.first?["photos"] as? [[String: Any]])
+            XCTAssertEqual(photos.first?["kind"] as? String, "example")
+            let path = try XCTUnwrap(photos.first?["path"] as? String)
+            XCTAssertTrue(fixtures.keys.contains(String(path.dropFirst("fotos/".count))))
+        }
+        let zip = try ExportPackage.create(motor: motor, projectID: project.id, roomID: room.id)
+        defer { try? FileManager.default.removeItem(at: zip.deletingLastPathComponent()) }
+        XCTAssertEqual(zip.lastPathComponent, "Musiklokale.zip")
+        let attachment = XCTAttachment(contentsOfFile: zip)
+        attachment.name = "Musiklokale-demo.zip"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     /// The standard fixture is always exercised. An explicitly supplied local catalogue can be
     /// replayed from a disposable copy and its ZIP attachments inspected outside the simulator.
     func testReopenedCatalogueDeliversProjectAndIndividualRooms() throws {

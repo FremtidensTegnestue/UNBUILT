@@ -24,6 +24,8 @@ pub enum Command {
     BeginExport {
         project_id: String,
         room_id: Option<String>,
+        #[serde(default)]
+        registered_by: String,
         staging: std::path::PathBuf,
     },
     FinishExport {
@@ -357,8 +359,15 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
         BeginExport {
             project_id,
             room_id,
+            registered_by,
             staging,
-        } => crate::export::begin(&tx, &project_id, room_id.as_deref(), &staging)?,
+        } => crate::export::begin(
+            &tx,
+            &project_id,
+            room_id.as_deref(),
+            &registered_by,
+            &staging,
+        )?,
         FinishExport {
             staging,
             destination,

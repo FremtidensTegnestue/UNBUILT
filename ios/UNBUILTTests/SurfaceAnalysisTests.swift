@@ -96,7 +96,7 @@ final class SurfaceAnalysisTests: XCTestCase {
             XCTAssertEqual(manualRecord.surfaces?.first?.value, "Olieret træ")
             XCTAssertEqual(manualRecord.surfaces?.first?.status, "Angivet af registrant")
             XCTAssertTrue(book.surfacePhotos(room: room, sources: [unpictured]).isEmpty)
-            let reports = try ExportPackage.reports(manifest)
+            let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: rid)
             for report in [reports.csv, reports.html] {
                 for text in [photoID.uuidString, accepted.crop.description, accepted.revision, "Bekræftet af registrant", "Olieret træ"] {
                     XCTAssertTrue(report.contains(text), text)

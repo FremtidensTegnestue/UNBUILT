@@ -26,6 +26,7 @@ targets:
           - $(SRCROOT)/../motor/src/lib.rs
           - $(SRCROOT)/../motor/src/capture.rs
           - $(SRCROOT)/../motor/src/export.rs
+          - $(SRCROOT)/../motor/src/export-guide.md
           - $(SRCROOT)/../motor/src/identity.rs
           - $(SRCROOT)/../motor/src/store.rs
           - $(SRCROOT)/../motor/src/jobs_v2.sql

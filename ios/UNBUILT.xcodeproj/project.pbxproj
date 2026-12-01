@@ -47,6 +47,7 @@
 		E87BFF14B5C88B01A205FBF5 /* Soegning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DCBFBFEACB13A0BEC3B9F7D /* Soegning.swift */; };
 		ECFB7A80402CF983CA5A0F39 /* PhotoImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFE6F20202BFBDE640D7286 /* PhotoImportTests.swift */; };
 		F04278F62F809F450C59079E /* PhotoAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED4A8FC17D4079B98D19A43E /* PhotoAnalysis.swift */; };
+		F975F2B18E09EBAD7D55DAD8 /* ArchiveNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ABBEF3651865620562BC9EF /* ArchiveNavigation.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -71,6 +72,7 @@
 		03EEA3EF5D6802B39EE0CCE4 /* radiator-door-detail.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-door-detail.jpg"; sourceTree = "<group>"; };
 		087327B301D2B7AD2F6B0FA3 /* Aflevering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Aflevering.swift; sourceTree = "<group>"; };
 		1A50B49EDF5D99A9D02ABE9B /* SurfaceAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceAnalysis.swift; sourceTree = "<group>"; };
+		1ABBEF3651865620562BC9EF /* ArchiveNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveNavigation.swift; sourceTree = "<group>"; };
 		1B23C7CFE94D0ABAA705D375 /* FeltbogUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeltbogUI.swift; sourceTree = "<group>"; };
 		1CDAD8428E8F87F776C764BA /* radiator-window-detail.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-window-detail.jpg"; sourceTree = "<group>"; };
 		1F23B78F87414C9119DCDBF4 /* PartIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartIdentity.swift; sourceTree = "<group>"; };
@@ -116,6 +118,7 @@
 			isa = PBXGroup;
 			children = (
 				087327B301D2B7AD2F6B0FA3 /* Aflevering.swift */,
+				1ABBEF3651865620562BC9EF /* ArchiveNavigation.swift */,
 				4A8DCB5E9ED0FE7539FE4E78 /* Bygningsdel.swift */,
 				95C268F6657168C53D3148DC /* ExportPackage.swift */,
 				A43BAEFC0154B448276E1503 /* Feltbog.swift */,
@@ -346,6 +349,7 @@
 				"$(SRCROOT)/../motor/src/lib.rs",
 				"$(SRCROOT)/../motor/src/capture.rs",
 				"$(SRCROOT)/../motor/src/export.rs",
+				"$(SRCROOT)/../motor/src/export-guide.md",
 				"$(SRCROOT)/../motor/src/identity.rs",
 				"$(SRCROOT)/../motor/src/store.rs",
 				"$(SRCROOT)/../motor/src/jobs_v2.sql",
@@ -378,6 +382,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1D5A3B3C227CC62211A6F7E9 /* Aflevering.swift in Sources */,
+				F975F2B18E09EBAD7D55DAD8 /* ArchiveNavigation.swift in Sources */,
 				2C490EECF811E6D59C35B02B /* BuildingParts.mlpackage in Sources */,
 				859BB8CEAEDF4D6C4ECF03EE /* Bygningsdel.swift in Sources */,
 				7ACF5AA6E7B6BD57796A105F /* DMS46.mlpackage in Sources */,

@@ -17,6 +17,13 @@ pub struct Reports {
     html: String,
     csv: String,
     json: String,
+    navigation: Vec<ReportFile>,
+}
+
+#[derive(Deserialize)]
+pub struct ReportFile {
+    path: String,
+    content: String,
 }
 
 #[derive(Deserialize)]
@@ -131,10 +138,89 @@ fn asset_paths(room: &Value, photos: &[store::Photo]) -> Result<BTreeSet<String>
     Ok(paths)
 }
 
+// Catalogue names and IDs are quoted data, including embedded backticks and newlines.
+fn literal(value: &str) -> String {
+    let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    let fence = "`".repeat(value.split(|c| c != '`').map(str::len).max().unwrap_or(0) + 1);
+    format!("{fence} {value} {fence}")
+}
+
+fn readme(
+    project_name: &str,
+    rooms: &[Value],
+    room_scope: bool,
+    registered_by: &str,
+) -> Result<String> {
+    let count = |room: &Value| room["parts"].as_array().map_or(0, Vec::len);
+    let total: usize = rooms.iter().map(count).sum();
+    let mut links = Vec::new();
+    let mut names = std::collections::BTreeMap::new();
+    for room in rooms {
+        *names.entry(room["name"].as_str()).or_insert(0) += 1;
+    }
+    for room in rooms.iter().take(30) {
+        let id = field(room, "id")?.to_ascii_lowercase();
+        if id.is_empty() || !id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-') {
+            return Err("Ugyldigt rum-ID.".into());
+        }
+        let name = room["name"].as_str();
+        let disambiguator = if names[&name] > 1 {
+            format!(" · rum-ID {id}")
+        } else {
+            String::new()
+        };
+        let n = count(room);
+        links.push(format!(
+            "- {}{disambiguator} · {} · [Åbn rumoversigt](rum/{id}/README.md)",
+            literal(name.unwrap_or("Ukendt")),
+            if n == 1 {
+                "1 del".into()
+            } else {
+                format!("{n} dele")
+            }
+        ));
+    }
+    if rooms.len() > links.len() {
+        links.push(format!(
+            "- [Find alle {} rum i arkivkortet](manifest.json)",
+            rooms.len()
+        ));
+    } else if links.is_empty() {
+        links.push("Ingen rum registreret.".into());
+    }
+    let example = rooms.iter().filter_map(|r| r["identity"]["groups"].as_array()).flatten()
+        .find_map(|group| Some((group.get(1)?.as_str()?, group.get(0)?.as_str()?)))
+        .map_or_else(|| "- Hvilke fotos dokumenterer en del? Følg delpasset fra rumoversigten.".into(),
+            |(alias, canonical)| format!("- Hvilke fotos hører til {}? ID-registeret henviser til {}. Åbn dette pas og læs kildernes fotostier.", literal(alias), literal(canonical)));
+    Ok(format!(
+        include_str!("export-guide.md"),
+        project_name = literal(project_name),
+        registrant = literal(if registered_by.trim().is_empty() {
+            "Ikke angivet"
+        } else {
+            registered_by.trim()
+        }),
+        scope = if room_scope {
+            "Ét udvalgt rum"
+        } else {
+            "Hele projektet"
+        },
+        room_count = rooms.len(),
+        count_label = if total == 1 {
+            "1 fysisk bygningsdel".into()
+        } else {
+            format!("{total} fysiske bygningsdele")
+        },
+        rooms = links.join("\n"),
+        example = example
+    ))
+}
+
 pub fn begin(
     db: &Connection,
     project_id: &str,
     room_id: Option<&str>,
+    registered_by: &str,
     staging: &Path,
 ) -> Result<Value> {
     let (revision, projects): (i64, String) = db.query_row(
@@ -146,6 +232,7 @@ pub fn begin(
         .into_iter()
         .find(|p| p["id"] == project_id)
         .ok_or("Projektet findes ikke længere.")?;
+    let project_name = project["name"].as_str().unwrap_or("Ukendt").to_owned();
     let rooms = project["rooms"]
         .as_array_mut()
         .ok_or("Projektets rum kunne ikke læses.")?;
@@ -155,11 +242,14 @@ pub fn begin(
             return Err("Rummet findes ikke i projektet.".into());
         }
     }
+    let guide = readme(&project_name, rooms, room_id.is_some(), registered_by)?;
     let root = Path::new(db.path().ok_or("Kataloget mangler en filsti.")?)
         .parent()
         .ok_or("Katalogmappe mangler.")?
         .canonicalize()?;
     let mut zip = ZipWriter::new(File::create_new(staging)?);
+    zip.start_file("README.md", options(guide.len() as u64))?;
+    zip.write_all(guide.as_bytes())?;
     let mut evidence = Vec::new();
     let mut query = db.prepare(
         "SELECT id,room,asset,part,metadata,content_type FROM photos WHERE room=?1 ORDER BY id",
@@ -202,6 +292,20 @@ pub fn finish(
     }
     let file = OpenOptions::new().read(true).write(true).open(staging)?;
     let mut zip = ZipWriter::new_append(file)?;
+    for report in reports.navigation {
+        let components: Vec<_> = report.path.split('/').collect();
+        let allowed = matches!(
+            components.as_slice(),
+            ["manifest.json" | "del-id.json"]
+                | ["rum", _, "README.md" | "fotos.json"]
+                | ["rum", _, "dele", _]
+        );
+        if !allowed || !components.iter().all(|s| safe_component(s)) {
+            return Err("Ugyldig sti til arkivets navigation.".into());
+        }
+        zip.start_file(&report.path, options(report.content.len() as u64))?;
+        zip.write_all(report.content.as_bytes())?;
+    }
     for fixture in fixtures {
         if !safe_component(&fixture.name)
             || !fixture.name.ends_with(".jpg")

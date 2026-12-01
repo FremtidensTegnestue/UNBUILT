@@ -277,11 +277,12 @@ fn export_freezes_room_files_jobs_and_revision_before_writing_reports() -> Resul
     let destination = root.join("delivery.zip");
     call(
         &mut db,
-        json!({"op":"finishExport","staging":staging, "destination":destination, "fixtures":[], "reports":{"html":"html","csv":"csv","json":"json"}}),
+        json!({"op":"finishExport","staging":staging, "destination":destination, "fixtures":[], "reports":{"html":"html","csv":"csv","json":"json","navigation":[{"path":"manifest.json","content":"{}"}]}}),
     )?;
     assert!(!staging.exists());
     let mut archive = zip::ZipArchive::new(fs::File::open(&destination)?)?;
-    assert_eq!(archive.len(), 8);
+    assert_eq!(archive.len(), 10);
+    assert_eq!(archive.by_index(0)?.name(), "README.md");
     assert!(archive.by_name("originals/foreign.png").is_err());
     let mut frozen = String::new();
     archive

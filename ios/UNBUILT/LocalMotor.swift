@@ -177,14 +177,15 @@ final class LocalMotor: @unchecked Sendable {
         try send(Request(op: "resolveIdentity", sources: sources, decisions: decisions, suggestions: suggestions, previousGroups: previousGroups))
     }
 
-    func beginExport(projectID: UUID, roomID: UUID?, staging: URL) throws -> ExportSnapshot {
+    func beginExport(projectID: UUID, roomID: UUID?, staging: URL, registeredBy: String = "") throws -> ExportSnapshot {
         struct Begin: Encodable {
             let op = "beginExport"
+            let registeredBy: String
             let projectId: UUID
             let roomId: UUID?
             let staging: String
         }
-        return try send(Begin(projectId: projectID, roomId: roomID, staging: staging.path))
+        return try send(Begin(registeredBy: registeredBy, projectId: projectID, roomId: roomID, staging: staging.path))
     }
 
     func finishExport(staging: URL, destination: URL, reports: ExportReports, fixtures: [ExportFixture]) throws {
