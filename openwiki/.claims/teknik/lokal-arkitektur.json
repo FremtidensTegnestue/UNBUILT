@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:af5acf70e9548d9cd7c5075edac50e66870b4c10d09f056f8f2b094d1d817cdd",
+  "claims": [
+    {
+      "id": "claim_d882bf22e0ea4fe1879503ce41df274a",
+      "statement": "RoomPlan er baseret på ARKit, kamera og LiDAR og understøtter rumdimensioner og USD/USDZ.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L5-L6",
+          "version": "repo-lines-v1:sha256:1109bad3626aa5e1024e21ed2e75bbf5d070ba55fa0d90d761873a7578ff7bca:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTg5ZmE5M2JlNDZmOTA3MTg0ZGQ2YmE1NTAxMGFhNzAwNDJmMWMzMWY1NzVkYjU1ZmJjYjg0ZjA5NzZhZjYxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDhkYzY0NTg4ZjIwZjlmYzUzZmI4ZmQzNTU2ZWMxYmQ3MzhlNTQ0ODI5ODg4YzliZTBhNmUyZmY0MDZiMDQzYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjE5MTc5NTk4MjFjYmM5MGJlMGZjYWMyNzc4N2Q1NWM4NWU2ZmRjNjE5MGRjNWQxYzgyYmI5ZjQ3YjNmNzMyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWY0OWNhZTY2MDE5NjI4ZDZlNDQyNzRkNDNhZDhlMjVmYWRmMzFkZDM3MjdjOWIxY2QxODRjN2VhNGFmOWY3NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9013b993fbd24aa29fa5e58dd845d4c4",
+      "statement": "Det foreslåede forløb adskiller kontinuerlig geometri, materialeanalyse af udvalgte billeder, aktiv tracking og rapportering efter scanning.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L471-L482",
+          "version": "repo-lines-v1:sha256:24188fa814da414a98ffc821ef177125d6a7df2e80a37a919cc43e63e669b138:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3MTM1NzM2NDg3NzVkMjRiMWY0NzdhOGY3ZWZkZDc3ZDNmOWZlYWE4ZWFiZWMyNDNhYTIxYmE4OTQ4NDZlZTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2MDZjYjUzNWY5NmY5NjBiNTM2YzgzMjdlNGE5NGY5YTQ4MTM2YzhjNTY1ZmMxN2UyZjljOGMyYmI3NGE0ZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhM2NmNTE5MjM1NGY3MTYxNWFjNTEwMzRiM2U5N2MyMGVkYTk5NjQzZmNhZjViYmU2ZDQxYWQ1OWJkMTIxNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyZTZiYjZlN2NiNTY3Yzk1MTAwYmM3N2JkYzg5YzBjZmE0MzI3MDE0NWQyZTRkYzdlNjNmNDNlNDVjNTFlNDAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ed7e32c8aef44e0eab96513102eb444b",
+      "statement": "Konceptet foreslår en native Swift-stak med SwiftData til lokal lagring, Core ML og MLX Swift til modeller og PDFKit til rapport.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L484-L509",
+          "version": "repo-lines-v1:sha256:48004e2a5f906d96c37dfd1a8ef6cf0ffa0226bb985cd9b6f8e99acc518d1a8b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5ZTJjYjE0ZWQyMzc2YjhmN2UwMzkwNGM4N2E3M2ExODBhNTJlMWNhNDUyNjY5MzFkYjNlNThmZjQ2MmUyNTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlOGJhNDVhOTZmZWNjNDA0MjRlODFhMjc5NjI2NTM2NzQwZTQ0ZTJmNTRkYTI0ODc0ZTk5MzZjN2ExY2ZiNTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0ZWExMzQzYzFlOTczYWY4NjkyMGQyNTgxNDFkOWUxMDFkZTE0NTNiZThlNWY4NDg5OTk1YWZhNjgzMDdmOWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE1NTdkZjhmYTU1YWI5MGM3MzkzZWIzZmM5MjAwNzdiMDRmOGRkZDBlZDEzZGI2OTUyMzY3YzRkYWVhNWY0ZGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e20a0992ae1642ee890abfeae6df34a4",
+      "statement": "Modelbibliotekets cirka 2 GB er et estimat med foreløbige budgetter for flere af pakkerne.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L181-L233",
+          "version": "repo-lines-v1:sha256:fca50a3f2aa697dc5c07be74b03f0221281d1474a636715533cfc84b1e91341e:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxMzMwYTg5NTQ2NTBhYTY2NWI1NWZlM2Q2NzE1OWE3MTk4OTI2NDIyZTU3ZTFkYmYyNzM5NWIxZjFlYjg2MjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0N2QzYjQzNjE5N2I4MTRmZDY4OTE3Njg1NjQ4YmUxNmZmYmQ2ZDMyYjVhYzY5Y2E3MGU3ZTYwMzQ4ZDBjZTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyNWE0NWNlNTFkZDMwZWU1NWI0ZmNmZWYxNzVlZThkYjFhMTFiMzliNDRlZWU4YjdlNmU0Mzg2M2FjYzdmODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzY2ZiMWQ3YjE2ZTFhMTUyNDFkZTM2ZjM3MWIxMGRhNWQ4ZWVjMWRkMmFjOWVlY2JiNDRkNjhkMTRkZjJlMDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_651adbefdabb4bfabf149ec47c4c25a7",
+      "statement": "Apple viser lokal billedanalyse og en særskilt serverbaseret Private Cloud Compute-mulighed.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L7-L7",
+          "version": "repo-lines-v1:sha256:7758b974de126b27c400460ba514f6bd6f7f1ca4e49ddccf3ba4b2540b4abe9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzc1OGI5NzRkZTEyNmIyN2M0MDA0NjBiYTUxNGY2YmQ2ZjdmMWNhNGU0OWRkY2NmM2JhNGIyNTQwYjRhYmU5ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzc1OGI5NzRkZTEyNmIyN2M0MDA0NjBiYTUxNGY2YmQ2ZjdmMWNhNGU0OWRkY2NmM2JhNGIyNTQwYjRhYmU5ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZThlMjUzZDRkMTAyZjQzMDk1ZjlkMmExNjA1MjE5MmZhMjJjZjI2OTRhN2IyZTQyMGMyNzM3NjdiM2UzNDM2OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjU5NzFlYzA3MzBhNzg2ZjY3OTE4MDdmOTY0M2UzMjcyZTk3ODc3NTU0YWQ0OWU0OWFjNDliNmVmNTExYzJlNyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T08:25:52.810Z"
+  }
+}

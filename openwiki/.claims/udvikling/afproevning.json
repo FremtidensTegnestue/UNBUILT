@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:4863bb919aa55d7b638027bab250fd24b42657204e11d94b3362967a3f1e97c3",
+  "claims": [
+    {
+      "id": "claim_f842c77494994f5fbe55c654e3dd14b3",
+      "statement": "Udviklingsplanen begynder med manuel registrering og eksport, føjer AI til i fase 2 og henlægger 3D-sammenlægning og automatisk mængdeberegning til fase 3.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L538-L559",
+          "version": "repo-lines-v1:sha256:5c0eab460152c94bd2e19391a3bd9b850d45bfbb289b3f3a75ee9a79d90ff81e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMTEwNjAzYzEwNjc1ZmU4MDk4YzJiYTU0MWMxNDJjZTU5MzgxOGIwNjBmYjZiOTM4ODg5NDI2YTg1NWQxYjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmYjhiMjUwZjc4M2I1NDcyY2NhMzM4ZjJiZDdmZjM2NjM5NzlhMmQzZmUwYTZmYWRlMWY1YmZiMWE2Njc0MGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhM2NmNTE5MjM1NGY3MTYxNWFjNTEwMzRiM2U5N2MyMGVkYTk5NjQzZmNhZjViYmU2ZDQxYWQ1OWJkMTIxNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxMDJlOGI4ZjcwNDIxMDA2OGQxYmUzODIyMDQyOWI5YjMzZTBhYjllNjEwN2MwYWU4Y2FmNjM5M2NhNzgzZGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_781280f9ea024cf28d25b670cbbd13af",
+      "statement": "Fase 4 omfatter platformintegration, BIM og EPD, og fase 5 foreslår egen model baseret på frivilligt delte, fagligt verificerede data.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L561-L579",
+          "version": "repo-lines-v1:sha256:1d4efa6eb0196c699330b062cfa56f1ffdcb5d2be2adac4fd46bab2d45f98f4b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiOTk0OGJiMzgyMzQxZjhhYTA3ZWI0MDhkNzlmYTc0MTY0N2NmYzA1Y2NhOWY4YTc0ZGQzZTVmMTk3YmFmNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyNTIxMWE0Y2UzM2YwMjMyYWMzZDU0MDIwMTE0ODNhMzZjY2Y2Y2ZlNGI2NzdlNDMwZDA0NjU2MjVlMGUwNDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjZjM4NzlhZjVkZTk2NWM4MzQ1YzU5NGY4MWNhMDNhMDRlNWI2MGIzODFjZmVkYzM0OGQ4ZWJkOTQ5NGI1ZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhMjA1M2M2NGQ4MjMwMWU5Yzg0OWY5MjYzMTZjZDk0MzM2ZDZjMTQ0MjBmZTNhYmNmMjc5YTJkODI3NThjNzEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_27660015cd914af59e3ff740997cc480",
+      "statement": "Materialegenkendelse, mængdeberegning og sammenkædning i 3D er centrale åbne spørgsmål; konceptnoten dokumenterer ingen fysisk test på iPhone 16 Pro.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L612-L618",
+          "version": "repo-lines-v1:sha256:c1cb65f36f41be127a1a5c0be28d66aa1b4ba21cae8fc33023a150d44c224ab2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjhmMmZjNWNlZTY0ZTYyNzFkNTFmNTZiNDdhNjFhMDVjOTZkN2Q0MmQ3ZWQ2ZDNkNjU3ZDlhYWJkOWJlMmYyOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmMwMDMwYzNmZmJhY2I2Mjk1ZjdiOWZiYTc5ZGFjNDMzYjgzZGMxNWJiZjQyN2EyZDlkZjk3YzljY2ZjNGJmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2QyYjMwMzJiZDFjN2ZhYmM4NWZiNWE3NjE2ODFlNDkxZmI1ZGI4YTFhNjUzMWU5NDE2ZjcyYjg5OTkwY2E1MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE5ZGExNWRiYjczMzc5ZWMxNTczZjRjZDQ3NDc2MTA4MGEwZmQ2MjYwNjMyNzFjN2Y2OGViZTFmMWE1MzViNSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T08:25:52.810Z"
+  }
+}

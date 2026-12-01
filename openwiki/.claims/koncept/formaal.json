@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:3d37458edf40c3a13b9640570631371bcfe775a303d9e5fa852e7c684bae54d3",
+  "claims": [
+    {
+      "id": "claim_0c415940129d4d0c95b91ccc4d10c1d9",
+      "statement": "ReMaterial er en arbejdstitel i en konceptskitse med fiktive registreringer.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L243-L275",
+          "version": "repo-lines-v1:sha256:178851624911e02286df8f1bf99ff97db21fdddce219cf3357a831914a88a589:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2NWNhMDI1MDFjYmFlOGEyYWUzYzY3ZDM3ZTE2OTYwZmZmZDU5Mzg5YWUzNGY5NTAwN2VkMGU2Y2JkNDBiNTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5NWZmM2VkYmMxZTJmNjY1Mjc4MGFiNjMyNzE4ZjZmYmUwMDg5OWM4MzU0ZjAzZDA1NzdhYjE4ZmNhMzg1MzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhM2NmNTE5MjM1NGY3MTYxNWFjNTEwMzRiM2U5N2MyMGVkYTk5NjQzZmNhZjViYmU2ZDQxYWQ1OWJkMTIxNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzYWYyMmZkN2M5YTE5OWFmOWM2MDQ3Y2NkZTFiYWMxMWQ1NjAxY2NjYjMyZDdiNGEwNmY2MTgwOTljMmQ2YWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9bd3d215928e4c63b218d99e2e72f40b",
+      "statement": "Privatpersoner, kommuner, håndværkere og arkitekter er nævnt som målgrupper for lokal kortlægning.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L612-L620",
+          "version": "repo-lines-v1:sha256:cf97595d8915d8a139d5beb6e3cb47bd2ad7b2c6f5993f9f9c62eb495c21a11d:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjhmMmZjNWNlZTY0ZTYyNzFkNTFmNTZiNDdhNjFhMDVjOTZkN2Q0MmQ3ZWQ2ZDNkNjU3ZDlhYWJkOWJlMmYyOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTM5MGE3NjJkNzBkNGVlNzQ1MTVlNmVlNDVhMGZhMTkzNDkxNTZjNDFjZTU5OTYyODQwMTQ3ODlmMjk3MDgzNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2QyYjMwMzJiZDFjN2ZhYmM4NWZiNWE3NjE2ODFlNDkxZmI1ZGI4YTFhNjUzMWU5NDE2ZjcyYjg5OTkwY2E1MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_24e3b2bd514a41318ac74af84f6e35b5",
+      "statement": "Målene omfatter lokal behandling, udskiftelige modeller, åben eksport, brugerens dataejerskab og iPhone 16 Pro som minimumshardware.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L592-L612",
+          "version": "repo-lines-v1:sha256:56709bb56dfe98958f1d3f9f40ecac813f62241712af59487162be7c4a58ffb2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1YWQ0Yjg2N2IxYzc0MDk1Y2RhMjI5YjY0OGRjODc3ZTZjZTkxZWVkM2QzNzQ4MDcwMDQ3NWQ4YWQyZjExNzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4ZjJmYzVjZWU2NGU2MjcxZDUxZjU2YjQ3YTYxYTA1Yzk2ZDdkNDJkN2VkNmQzZDY1N2Q5YWFiZDliZTJmMjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmZGJjMDYyY2Q3OGI3NzlkNTg0ZDgyMzViZjlkYmVmZDRjNzQ1YTFkZjEwZDY3Zjg2N2Q2MmVkOGU3M2RiOGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhZjJiN2NlZTk0ODgxNjE0OTNiMjc1YjU4Yjc1Y2IzMGVjMzJiNjQzNzE2ZmZmMzg5OGFiNWRjZjJhOTVlMmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fb5e0b407ea747c9a94f7fe25f1c7532",
+      "statement": "Konceptnotens modelvalg er hverken fysisk afprøvet på iPhone 16 Pro eller vurderet på danske bygninger.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L614-L618",
+          "version": "repo-lines-v1:sha256:14ab3de38f7cf02e3c8b063c3e182737c1fe7ec09c4572983eaccdb215280597:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODIxNjZmOTY5YzE3OGM3ZDBkZDEwNDQxN2FjZWQ1ZDk1YWFmZjhjZTFlZjcyNzcxMWUyODdlODA1Y2Q2MDc2ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmMwMDMwYzNmZmJhY2I2Mjk1ZjdiOWZiYTc5ZGFjNDMzYjgzZGMxNWJiZjQyN2EyZDlkZjk3YzljY2ZjNGJmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODYzODg1MTgzNjM1MzFlMDIyNzg3NGQ2MTdmOGEyMzk2MGE5ODZhMjA1NzkxZTE1MDQ4N2UzZTdhOWVjMDRkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE5ZGExNWRiYjczMzc5ZWMxNTczZjRjZDQ3NDc2MTA4MGEwZmQ2MjYwNjMyNzFjN2Y2OGViZTFmMWE1MzViNSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T08:25:52.810Z"
+  }
+}

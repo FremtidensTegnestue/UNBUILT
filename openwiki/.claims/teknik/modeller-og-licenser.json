@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:626cc986ff8f75055ab375a5b0728409ae58d5b274e4e7851cb5d4c688bb30da",
+  "claims": [
+    {
+      "id": "claim_b4f81774f6a8408381c870ae076d6321",
+      "statement": "YOLOE-26s-seg er kandidat til komponentklasser, mens DMS er kandidat til materialer og har 46 oprindelige klasser.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L55-L65",
+          "version": "repo-lines-v1:sha256:a4c84a6618edbb0889454d0f208e03c6b82c2815fcc4623988f9c33b20dd64c7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzNzVlMWMwNGYwYzUyMjhjN2Y0NmE2MjYzYTJkM2IwMjQwYTc5MjZkNGM2ZjRiOGM0Mzk1Yzc1MWRiOTNhN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0YzUwMzk3NDkwYTdlMWM3YjQ3NWEzOWQyMmIyNGIyOGViZjVmMTRmZjM5YTg1OWVhYmNiM2ZiZjdmYzNkMGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxY2RjZmVkNzc0ZTdjODdmY2I5YzI5NTE1YzY5ODU5MDJmNTQ4MWY0MzcwODBhOGNjYjBmNDA1ZGE2YTNmZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc1OTI5MTRjYWEzOWQ5OWMwYTZjNWVmMjYxYTU2MjRlYzgwOGI0MzIwYzVmZWU1NGYyYTE5NGI2ZmQ5MmFjYmEifQ"
+        },
+        {
+          "resource": "repo://kilder/primaerkilder.md#L8-L9",
+          "version": "repo-lines-v1:sha256:b63f65121c3d0d3ac281a5066bb885b11fc4dc5a08369479a659ee7324cabb33:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzk3OWRiNTVkZmJkNzk3NjEwZWIyOThhM2YwODE4NGZkYzM3NDljNTE5MzQ2NWVkNjNkZmZiMTczNTNlOWIxYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWFkZWZhMDY0ZGJjMzNkYmEzODVhYmJkNDhlNzAxOGJmY2ExMjMyNzQ0ZTE4MzllZWZjY2RlOTgyZmUzMjljNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDNjZmE2MTJhYmI5NjNiMzNlMTUzMGYyNWFhOGUwZTc0ZGY0MzNiZDRmNjRmODhiMWQ3OTMzMjEzNDA4Nzg0NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGVlZmUwMDgyMDk2ZjUyNjcxYmNlNTk4OGRhZDQ3MDIxODM0YTA4NDFlYWYzYmYyYWM2MzcwN2M4ODQ0ZDJiMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d5cf5bed8e274b88b6667866b6066b07",
+      "statement": "EdgeTAM-forfatternes oplyste 16 billeder/s gælder modellen på iPhone 15 Pro Max, ikke den samlede scanner.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L10-L10",
+          "version": "repo-lines-v1:sha256:6c849ec67a4442a9c5a379c3be728fbedeaa124d33436cfdb37286639032e886:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmM4NDllYzY3YTQ0NDJhOWM1YTM3OWMzYmU3MjhmYmVkZWFhMTI0ZDMzNDM2Y2ZkYjM3Mjg2NjM5MDMyZTg4NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmM4NDllYzY3YTQ0NDJhOWM1YTM3OWMzYmU3MjhmYmVkZWFhMTI0ZDMzNDM2Y2ZkYjM3Mjg2NjM5MDMyZTg4NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWY0OWNhZTY2MDE5NjI4ZDZlNDQyNzRkNDNhZDhlMjVmYWRmMzFkZDM3MjdjOWIxY2QxODRjN2VhNGFmOWY3NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDFlNmY3ZWRhMmU0ZDhjNGMyNTU3M2JjM2Y4N2FlMzNkOWI3MTY3OTY3YWQxYmFhNmUzMzRkMWQ5NGQ0YmM5MiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e6c438e2db534ce5b6af5d0c76050bd4",
+      "statement": "Den valgte Qwen-variant er en 4-bit MLX-model til billed-til-tekst under Apache-2.0.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L11-L11",
+          "version": "repo-lines-v1:sha256:b67e31c9ce2b65d7dd4ce18c9655b7e392e22d4d66022fcf6d852a7c693b0b5e:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjY3ZTMxYzljZTJiNjVkN2RkNGNlMThjOTY1NWI3ZTM5MmUyMmQ0ZDY2MDIyZmNmNmQ4NTJhN2M2OTNiMGI1ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjY3ZTMxYzljZTJiNjVkN2RkNGNlMThjOTY1NWI3ZTM5MmUyMmQ0ZDY2MDIyZmNmNmQ4NTJhN2M2OTNiMGI1ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjU5NzFlYzA3MzBhNzg2ZjY3OTE4MDdmOTY0M2UzMjcyZTk3ODc3NTU0YWQ0OWU0OWFjNDliNmVmNTExYzJlNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWY1N2E0ZTk3ZjQxNmUyMDAzMWI1NTMxNzgxNzM3MWY1NmQyNTdiMWEwMjEzZDJmMzc5NDRhZDI5MDE2MjUxMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3b3f3a36d22b44a7b73f1d7fac3de1d1",
+      "statement": "DMS har særskilte vilkår for data, vægte og originale fotografier.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L9-L9",
+          "version": "repo-lines-v1:sha256:1adefa064dbc33dba385abbd48e7018bfca1232744e1839eefccde982fe329c6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWFkZWZhMDY0ZGJjMzNkYmEzODVhYmJkNDhlNzAxOGJmY2ExMjMyNzQ0ZTE4MzllZWZjY2RlOTgyZmUzMjljNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWFkZWZhMDY0ZGJjMzNkYmEzODVhYmJkNDhlNzAxOGJmY2ExMjMyNzQ0ZTE4MzllZWZjY2RlOTgyZmUzMjljNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzQ0ZTA3NGZkZmFhMDU0M2Y2OGJlNjFjZGI1ZGM4NDlmODNiZDViNzc0NWM3ZThjZWZiNjRhMTM0ZGJhOGNkOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGVlZmUwMDgyMDk2ZjUyNjcxYmNlNTk4OGRhZDQ3MDIxODM0YTA4NDFlYWYzYmYyYWM2MzcwN2M4ODQ0ZDJiMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f211e518bd8243fc9ab233baf952711e",
+      "statement": "Konceptet foretrækker MIT eller Apache-2.0 til kernen og peger på uafklarede spørgsmål ved kombination med GPL eller AGPL og App Store-distribution.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/eksisterende-loesninger.md#L212-L218",
+          "version": "repo-lines-v1:sha256:7de08411390d674d88013f012a13a95dc14d1388cf5da295ff579d899be51eb4:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTVmYTRiNmM5OTk4NzQ0ZGQzZThkMjA5NWQ1Yjk3ZWQyODJhNWViNTZiNzIyZTQ2OTYxOGZjZjliMzZmZTYzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDgzNTk2ZmU2MzRhZTc3MWY3OGZjNDZiMzllMDAzMTdmZWYwZGQ0ZjRlOTk1ODhiNTg2ODQ0YmJjYmYzNjk1NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWRmODk4OGQzODdhZTYyYTQ1YWY4MjYwYThiNTM0YTkxNTkyMDE2YmVhZTVhZmI5YWQ1MTU3ZTE5NDlmMDQ4MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGM5N2FlYjFlNjQzZDJmZGYzZDJhMjgyYzQ0ZmNiNTY1MmRkN2E2YjBlMWFhMzJkNjExMTRkYzgzNjU2YmY2YyJ9"
+        },
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L515-L530",
+          "version": "repo-lines-v1:sha256:c642bad343e131d24af50548c07cbc387f120f7ada9727bd5903987e7d2c4b2a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyMjIxZjkyYzAxYWFmNTRjODVjMzY2MmRiYzQ4NzU1NGZkNGE2NTc5MzAyODg1ZjU4OTI3ZGY1ZmE5NjAyNjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiYjJiOGJlZmQ5MzFiMGU3M2FjMDM0NGYxZDU4NWQ1MDAzZjViYmZmY2NhOGQ3OTBlYmQ0NzI5OGJiOGMxMmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjNzAwZGQyOTE4YzJiNWI1MjQ3YjJhNDA5ZWRlMGJkMzI1MmI0NDI5N2MzMWQzYmIyOWJhN2I1MmY5NDViODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiMThkYzViYzQ5MjZlYTZhZjQwOTI3ZDdmMzBiZGY5MjE5Nzc0MzY1MThjMGRkZThiYzA4YmNjMDI1N2U3YzAifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T08:25:52.810Z"
+  }
+}

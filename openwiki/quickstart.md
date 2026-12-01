@@ -1,0 +1,38 @@
+---
+type: overview
+title: Start her
+description: Start her for at finde UNBUILTs produktidé, arbejdsgang, tekniske muligheder, kilder og åbne feltafprøvninger.
+tags: [overview, material-mapping, circular-construction]
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-12-01T08:25:52.810Z
+sources:
+  - id: openwiki-source-01c266091cf87667b8bdccd9
+    resource: repo://kilder/koncept-og-arkitektur.md
+  - id: openwiki-source-a02a69ed61dd0b0f734c388a
+    resource: repo://kilder/primaerkilder.md
+generated: { by: "codex", at: "2026-12-01T08:25:52.810Z" }
+---
+
+# Start her
+
+**UNBUILT** er et forslag til en gratis, åben iPhone-app, der skal hjælpe med at finde bygningsdele til muligt genbrug. Forestil dig en fyldningsdør før en ombygning. En registrant scanner rummet, tager et nærfoto, kontrollerer målene og kan dele et materialepas, hvor »malet træ« stadig står som et forslag. Modtageren kan finde døren og se, hvad der mangler en faglig vurdering.
+
+Wikiens emne er konceptet, som kaldes **ReMaterial** i de to originalnoter. Lokalt feltarbejde uden konto og analyse på telefonen er produktmål. Noterne beskriver fiktive eksempelregistreringer og dokumentationsstudier. Der foreligger endnu ingen afprøvning af den samlede scanner på en iPhone 16 Pro. [Konceptskitse](../kilder/koncept-og-arkitektur.md#L243-L277) · [Afgrænsning](../kilder/koncept-og-arkitektur.md#L590-L620)
+
+## Find dit spørgsmål
+
+| Hvis du vil … | Læs |
+| --- | --- |
+| forstå, hvem en registrering skal hjælpe, og hvor den faglige vurdering begynder | [Formål og målgruppe](koncept/formaal.md) |
+| følge en dør fra første rumscanning til brugerens kontrol | [Registrering i bygningen](feltarbejde/registrering.md) |
+| finde felter i et materialepas eller indholdet af en projekt-ZIP | [Materialepas og eksport](feltarbejde/materialepas-og-eksport.md) |
+| se, hvad der tænkes at køre på telefonen og hvornår | [Lokal arkitektur](teknik/lokal-arkitektur.md) |
+| undersøge kandidater til genkendelse, tracking og danske beskrivelser | [Modeller og licenser](teknik/modeller-og-licenser.md) |
+| vurdere overlap med ReUseX og genbrug af eksempelvis House Scan | [Eksisterende løsninger](landskab/eksisterende-loesninger.md) |
+| se, hvad der først bør testes i et rigtigt rum | [Udviklingsfaser og afprøvning](udvikling/afproevning.md) |
+| kontrollere et udsagn hos den oprindelige afsender | [Kilder og evidens](landskab/kildeoversigt.md) |
+
+## Hvad ved vi allerede?
+
+Apple dokumenterer rumscanning med mål og USDZ-eksport. Det danske ReUseX-forløb har arbejdet med klassifikation og metadata om bygningsdele. Det åbne spørgsmål for UNBUILT er, om telefonen kan kombinere geometri, pålidelige forslag om materialer og genfinding af objekter i én brugbar offline arbejdsgang. Første foreslåede forsøg er ét rum med manuel registrering, kontrolmål og en aflevering til en anden person. [Primærkilder](../kilder/primaerkilder.md) · [Feltforsøget](udvikling/afproevning.md)

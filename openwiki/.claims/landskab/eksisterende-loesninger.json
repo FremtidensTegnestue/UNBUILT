@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:0a3abec88e8cc0ab40b8deaadc18865977b53cce8636817111a1f71a6c63e699",
+  "claims": [
+    {
+      "id": "claim_61cca504dfad440aacd39e3b9c0fe927",
+      "statement": "ReUseX gik fra rapporteret arealberegning i 2024 til en videreudvikling med klassifikation, metadata og taleafprøvning i 2025–26; ConTech Lab omtaler GitHub som en tidligere version.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L23-L25",
+          "version": "repo-lines-v1:sha256:d70d5c9def7805a154467f46b2957374716b8a05e31887ca8044de118711a22f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTRiZTJiYzAxNmM3ZmIyYzg4MmUwMjliZDJlNTMxMjZlNzQ0OGU2NjFiOWU0Y2M2OTk4Y2NiNmI3YTc2NjVmOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWZlNGQzMzJlZGZhOGZmNTA2OWUzNDQ1NGFmNmY1MTVkZjU1NTk1MDFlMjJjNWRlNzdmZDcwZDBiZmRiNGU1MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDFlMTk2ZmI5OWNjYTliODUyOTY2YjJiYzU1NzM3ZjA5ZTAxYzk2OGYwYjZlNzBmZmUyODM4Y2Y2MjM5ZGY1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_112d92e766294605bdc2f25f7c6061c0",
+      "statement": "ReUseX arbejder med semantiske punktskyer og CSV/MaterialEPAS; lokal afvikling af hele kæden på iPhone er uafklaret.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L14-L14",
+          "version": "repo-lines-v1:sha256:f4379b7af1bb687425a0dbb599d97e592f8d4c4784cf707a2455b1b2ca42070c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjQzNzliN2FmMWJiNjg3NDI1YTBkYmI1OTlkOTdlNTkyZjhkNGM0Nzg0Y2Y3MDdhMjQ1NWIxYjJjYTQyMDcwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjQzNzliN2FmMWJiNjg3NDI1YTBkYmI1OTlkOTdlNTkyZjhkNGM0Nzg0Y2Y3MDdhMjQ1NWIxYjJjYTQyMDcwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDFlNmY3ZWRhMmU0ZDhjNGMyNTU3M2JjM2Y4N2FlMzNkOWI3MTY3OTY3YWQxYmFhNmUzMzRkMWQ5NGQ0YmM5MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGRmNzMxNzEyODJlMzhhYTQ2MjIyY2I5MzM5MTg0OTBlZDJmYjAyZmQ4ZGJiZDM4NzJkZDc3NDA4MTRiY2M0MSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7868fb558fe8402ea93ef5c25d6fec98",
+      "statement": "House Scan og iOS-RoomPlan er MIT-referencer for iPhone-scanning, hvor iOS-RoomPlan dokumenterer SwiftData og USDZ.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L13-L13",
+          "version": "repo-lines-v1:sha256:732fdb1094009f6cc7599224a7a1dbf184b9ec75eed9b74a95b1be68d6db4bf9:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzMyZmRiMTA5NDAwOWY2Y2M3NTk5MjI0YTdhMWRiZjE4NGI5ZWM3NWVlZDliNzRhOTViMWJlNjhkNmRiNGJmOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzMyZmRiMTA5NDAwOWY2Y2M3NTk5MjI0YTdhMWRiZjE4NGI5ZWM3NWVlZDliNzRhOTViMWJlNjhkNmRiNGJmOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGVlZmUwMDgyMDk2ZjUyNjcxYmNlNTk4OGRhZDQ3MDIxODM0YTA4NDFlYWYzYmYyYWM2MzcwN2M4ODQ0ZDJiMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWJkMTUwY2ZmMWEyZmUxOWJhY2MyMzNmOTBjMjY4NTE3ZTEzMTBiOTYzZTZjMDFjNWMxNTJjYjU0YjA2MWU1OSJ9"
+        },
+        {
+          "resource": "repo://kilder/primaerkilder.md#L20-L20",
+          "version": "repo-lines-v1:sha256:b897a2b41291edd8f3c7c75d34f866e1366299be73b127bc1367289880462f7d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjg5N2EyYjQxMjkxZWRkOGYzYzdjNzVkMzRmODY2ZTEzNjYyOTliZTczYjEyN2JjMTM2NzI4OTg4MDQ2MmY3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjg5N2EyYjQxMjkxZWRkOGYzYzdjNzVkMzRmODY2ZTEzNjYyOTliZTczYjEyN2JjMTM2NzI4OTg4MDQ2MmY3ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDc1ZDM1ODRjNTMyZDE3NmMxYzRkMWZhNDAzY2RiMWZkM2FlYWI1MjlhMDQ4ZWMxOGM3NmFmODgwNTM2ZTUyOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTRjYWQ1OTFjZGM5ZTc5OTIwYzg0NTA1YTY4YjY4M2I2ZmE4ZDI5ZmZiODIwYTAzMDE1MTc2MGJiMTJkYmQ5YSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_fc0c315530dd4294b05296f04d38d267",
+      "statement": "Skops dokumentation for offlinefeltarbejde fastlægger ikke, hvor AI-inferensen afvikles.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L16-L16",
+          "version": "repo-lines-v1:sha256:d7e38fdf79bf5a9e734efc84b3f661e621f9fb0a822680f47179cbb457fe4c58:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDdlMzhmZGY3OWJmNWE5ZTczNGVmYzg0YjNmNjYxZTYyMWY5ZmIwYTgyMjY4MGY0NzE3OWNiYjQ1N2ZlNGM1OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDdlMzhmZGY3OWJmNWE5ZTczNGVmYzg0YjNmNjYxZTYyMWY5ZmIwYTgyMjY4MGY0NzE3OWNiYjQ1N2ZlNGM1OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTRjNGVhNTQ4OWVhZTEzY2NkZTU3OWEzMTM4NjhmYTA0MTM0YzlkZTVmMWNkNzY5Njk4OGFlMDhkZGI5ZmQyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDc1ZDM1ODRjNTMyZDE3NmMxYzRkMWZhNDAzY2RiMWZkM2FlYWI1MjlhMDQ4ZWMxOGM3NmFmODgwNTM2ZTUyOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1712b28bddf845aeb238cd346f8ebe55",
+      "statement": "Reround beskriver en brugerbekræftet foto-til-QR-arbejdsgang, mens Upcycling Forum dokumenterer mobil registrering og API.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L15-L17",
+          "version": "repo-lines-v1:sha256:4df73171282e38aa46222cb933918490ed2fb02fd8dbbd3872dd7740814bcc41:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmRjM2FiYzg2MWM2MWIwNTI2MTBkYzg0NWRiYjQzMjdkNWIwNzRjOWE3NTAyMzhmYzdjMzUwYjE3MTEyNGI3MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTNmMDdhZDYyN2QzZThjMjc1YmUxYTIxYmRmMTI0N2ZjMjRkZGI5MzI1ZDA5Nzg0Yzg4ZjY5YjNmMjMzZDJmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWY1N2E0ZTk3ZjQxNmUyMDAzMWI1NTMxNzgxNzM3MWY1NmQyNTdiMWEwMjEzZDJmMzc5NDRhZDI5MDE2MjUxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2ZjMTY1MmU0MjkzZjYwNWRkOWJkYzdhMTQyNmU1NjcxN2ZkMTQyNGIxZjYzOTViM2RhNzhjZjRmNDYwNzkyOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7901059bbcfe4dddb041a21681e9564c",
+      "statement": "Landskabsnotens sammenligning bygger på dokumentation og omfatter ikke installerede eller afprøvede løsninger.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/eksisterende-loesninger.md#L220-L234",
+          "version": "repo-lines-v1:sha256:d3f0ab101c8f235d92426c84bd001e4e4cd23e21f65201dac157fcebd194fc3e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkZjg5NWEwNzFmYmQ3MWJkZmQ5ODMxNWUzMzAzMzdhZGI3ZjQyYTA5YTY1ODkyNzA0MjAyMTYwNWI2MmIyMzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzY2M4ZWJhYmViZjViOTk1NTk2MGNiYzEzMmRkNWZkYTJhNGM4NmFhYjhjNGI3ZDU5NzI2Y2RlNTAzYWRkMmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2ODZmMWEyOTJkNGE1NGIxMGY1ZjJiMmZhMjQwMWI2ZmJlYmEyMGQwNmRkOTQ1YWM3ZGJiYzRlOWNkYTQxYTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3OTFjYWJkN2QwZjllNWQzMWFmODMxMTEwM2ZkMjRhMWJiNjc5MmY5ZWQ1NGNjMWNmYmI0ODI5NDk1ZjkzYTIifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T08:25:52.810Z"
+  }
+}

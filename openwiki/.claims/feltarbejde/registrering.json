@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:38096a2c1be7222c91389aa4c09f30b092cbf82593f970fc4e3397592137d8fb",
+  "claims": [
+    {
+      "id": "claim_d86d4ffe051742d791adc0aa0039bf85",
+      "statement": "Konceptet foreslår nærfoto eller brugerbekræftelse, når automatiske materiale- eller komponentforslag er usikre.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L275-L277",
+          "version": "repo-lines-v1:sha256:eae62b8862ff7828ba5390ea397ad17f4d33ac74dac9209a560291442f95b4d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTk1ZmYzZWRiYzFlMmY2NjUyNzgwYWI2MzI3MThmNmZiZTAwODk5YzgzNTRmMDNkMDU3N2FiMThmY2EzODUzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTFlMzQ1MDE5NmE2ZjliZjAzN2ZiZGZjZDQ4NGZkZGY2ZjRhOGMzNWRhYzdlYjExMTFlOTFiMGNkMzBkOWUwOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2QyOTNhNmNmODFlYmQzNGMyNTgyYTI3MTE0ZjhiOTU4NzY5ZDA3MzU4N2NhM2FhZjdlZmMyMjFmMTdkMTQ2ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGIzNDIyODg0MmExOWNmNGU5NTY1YzIzMDg3ZDNlYzk2MmUxNjRjODA0YzQ0NTA2ZjY5Y2EwNGExNzI3MTZiNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_129e738457f643738010936efeeed2e1",
+      "statement": "Komponenttype og materialetype er særskilte klassifikationsopgaver, og den foreslåede taksonomi er ikke valideret som en models dækningsgrad.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L279-L323",
+          "version": "repo-lines-v1:sha256:533882370071c1f1f4f18a362d98d5e4833edae7ab498c5b5019acd9d9311b4d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4NTg4YTgzNjFmMTc2Y2Y4OWJiZGM4MGQ0ZGI4MjNkMWY5MmQxOTVmMmVlNzg0NTBlY2RlMTIyYjM3MDc3ZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjNjJlZmI5OThlZmEwNmE3OGJiZmYwMWRmMTE2MDhlYTk5ZjVjODdmZmM1NWRmYmNkNDE1OGJiMjU0ZmRlZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUzYWYyMmZkN2M5YTE5OWFmOWM2MDQ3Y2NkZTFiYWMxMWQ1NjAxY2NjYjMyZDdiNGEwNmY2MTgwOTljMmQ2YWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjliYTQzM2EyZGI3ODhiOGNlZDVjMGQ3ZDNjNGM5MGRhYmEzYzI3OTY3YmRlMzBkYTRiNzU4MWQ4OTdlYWE2MGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a6527ab4c6bc4956bc1ad7696237864e",
+      "statement": "Aktiv sporing kombineret med 3D-position er foreslået til at mindske dubletter; sammenlægning af observationer ligger i fase 3.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L128-L136",
+          "version": "repo-lines-v1:sha256:5a5c2fc360b89e63fae40774861cf375835dcbf3c429ac8491ff131a5b79b126:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmI3ODYzMzRmOTY3M2MwYjk2N2M5ODFhNDZkMmE4ZjEyNTk3YzQzYTExZWEyYjJlMmZmNTA2ODliNGM4MGMxOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODU4OTdhMjdmNmZlYzBiZDYwNTE2ZjMxODFlNzhjYjkyMjdkNzVmNTc3NjMwMWIzMTc3YzU1ZmI0MDFlYmY2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjdmYjJiZDVjNjNiMmQ3NWRiNzA3YTkwM2IwMWU0NjFhY2EzMmRiYTcxMmI4MjRmMzk1OGQzYjhhMmExOTBhOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGIxOGRjNWJjNDkyNmVhNmFmNDA5MjdkN2YzMGJkZjkyMTk3NzQzNjUxOGMwZGRlOGJjMDhiY2MwMjU3ZTdjMCJ9"
+        },
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L554-L559",
+          "version": "repo-lines-v1:sha256:3be3a560a334971492a6f2c0122a02e6e3080c4c5f8d381ecb2c2b7229307122:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDMwNzc4NDc0ZmVmODkwNjdjZjk1NWQyYjllMGQ0OGU0NTliMTRlNjQ1OWY3YzA0ODFhMTYwYWI2MTAxNWUxNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWZiOGIyNTBmNzgzYjU0NzJjY2EzMzhmMmJkN2ZmMzY2Mzk3OWEyZDNmZTBhNmZhZGUxZjViZmIxYTY2NzQwZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDg3YmYzZjI2OGJkYTQzYjU5NTNmYzQ4OTk2ODQwMTYyYjc5NzA5MDI5MmIwYjE3YzA0NDAwYzliMDIwMWIyMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDEwMmU4YjhmNzA0MjEwMDY4ZDFiZTM4MjIwNDI5YjliMzNlMGFiOWU2MTA3YzBhZThjYWY2MzkzY2E3ODNkZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5b1ad0d911404ba9bdfa2dabd5ae7e9a",
+      "statement": "Synlige overflader kan ikke med sikkerhed identificere skjulte konstruktioner, asbest, PCB eller bly.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L614-L618",
+          "version": "repo-lines-v1:sha256:14ab3de38f7cf02e3c8b063c3e182737c1fe7ec09c4572983eaccdb215280597:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODIxNjZmOTY5YzE3OGM3ZDBkZDEwNDQxN2FjZWQ1ZDk1YWFmZjhjZTFlZjcyNzcxMWUyODdlODA1Y2Q2MDc2ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmMwMDMwYzNmZmJhY2I2Mjk1ZjdiOWZiYTc5ZGFjNDMzYjgzZGMxNWJiZjQyN2EyZDlkZjk3YzljY2ZjNGJmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODYzODg1MTgzNjM1MzFlMDIyNzg3NGQ2MTdmOGEyMzk2MGE5ODZhMjA1NzkxZTE1MDQ4N2UzZTdhOWVjMDRkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE5ZGExNWRiYjczMzc5ZWMxNTczZjRjZDQ3NDc2MTA4MGEwZmQ2MjYwNjMyNzFjN2Y2OGViZTFmMWE1MzViNSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T08:25:52.810Z"
+  }
+}

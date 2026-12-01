@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:76580bb192e842c447d05086ee0066b9ea59421eaeb290a613a14c164c9fed54",
+  "claims": [
+    {
+      "id": "claim_75181242d8e44dda9e0ce37fcaca3ac9",
+      "statement": "Originalerne er de indsendte koncept- og landskabsnoter; den daterede kildenote adskiller dokumentationslæsning fra praktiske forsøg.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L1-L4",
+          "version": "repo-lines-v1:sha256:3a0155c5535737c96394ace64a1421edd452f528fa7685e816bebb2f1158b82e:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTg5NWYxN2Y5ZTQzYmY3YWI4ZDMzZmNmMTQ0YTE5M2VhZDZkODY2MTIzNTEyNGVlZDUzZmQ4Nzk1N2NhMDNmMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTE2MWEwNGY1YTk3YWJlYTE3Yjc3YjYzMTFkOTgzYmE5ZmRiYWY4MTk5YjM3NGE5N2Y3N2Y4ZjJkOWYwZjdjZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDNjZmE2MTJhYmI5NjNiMzNlMTUzMGYyNWFhOGUwZTc0ZGY0MzNiZDRmNjRmODhiMWQ3OTMzMjEzNDA4Nzg0NyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_73f6cd1612794969a4fcdb97e98ac2fe",
+      "statement": "ConTech Labs projektbeskrivelse henviser til den offentlige ReUseX-kode som en tidligere version.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L23-L25",
+          "version": "repo-lines-v1:sha256:d70d5c9def7805a154467f46b2957374716b8a05e31887ca8044de118711a22f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTRiZTJiYzAxNmM3ZmIyYzg4MmUwMjliZDJlNTMxMjZlNzQ0OGU2NjFiOWU0Y2M2OTk4Y2NiNmI3YTc2NjVmOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWZlNGQzMzJlZGZhOGZmNTA2OWUzNDQ1NGFmNmY1MTVkZjU1NTk1MDFlMjJjNWRlNzdmZDcwZDBiZmRiNGU1MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDFlMTk2ZmI5OWNjYTliODUyOTY2YjJiYzU1NzM3ZjA5ZTAxYzk2OGYwYjZlNzBmZmUyODM4Y2Y2MjM5ZGY1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8d4078856f9a4fbebb709d094457f7c9",
+      "statement": "RoomPlan-, DMS-, EdgeTAM- og Qwen-kilderne beskriver hver enkelt komponent, mens den samlede modelkæde ikke er fysisk afprøvet i noterne.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L612-L618",
+          "version": "repo-lines-v1:sha256:c1cb65f36f41be127a1a5c0be28d66aa1b4ba21cae8fc33023a150d44c224ab2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjhmMmZjNWNlZTY0ZTYyNzFkNTFmNTZiNDdhNjFhMDVjOTZkN2Q0MmQ3ZWQ2ZDNkNjU3ZDlhYWJkOWJlMmYyOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmMwMDMwYzNmZmJhY2I2Mjk1ZjdiOWZiYTc5ZGFjNDMzYjgzZGMxNWJiZjQyN2EyZDlkZjk3YzljY2ZjNGJmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2QyYjMwMzJiZDFjN2ZhYmM4NWZiNWE3NjE2ODFlNDkxZmI1ZGI4YTFhNjUzMWU5NDE2ZjcyYjg5OTkwY2E1MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE5ZGExNWRiYjczMzc5ZWMxNTczZjRjZDQ3NDc2MTA4MGEwZmQ2MjYwNjMyNzFjN2Y2OGViZTFmMWE1MzViNSJ9"
+        },
+        {
+          "resource": "repo://kilder/primaerkilder.md#L5-L11",
+          "version": "repo-lines-v1:sha256:f3074d534f1eb752868b1294617b895c445edbcca0e227ec77a7c2fab1adcdbf:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTg5ZmE5M2JlNDZmOTA3MTg0ZGQ2YmE1NTAxMGFhNzAwNDJmMWMzMWY1NzVkYjU1ZmJjYjg0ZjA5NzZhZjYxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjY3ZTMxYzljZTJiNjVkN2RkNGNlMThjOTY1NWI3ZTM5MmUyMmQ0ZDY2MDIyZmNmNmQ4NTJhN2M2OTNiMGI1ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjE5MTc5NTk4MjFjYmM5MGJlMGZjYWMyNzc4N2Q1NWM4NWU2ZmRjNjE5MGRjNWQxYzgyYmI5ZjQ3YjNmNzMyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWY1N2E0ZTk3ZjQxNmUyMDAzMWI1NTMxNzgxNzM3MWY1NmQyNTdiMWEwMjEzZDJmMzc5NDRhZDI5MDE2MjUxMSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T08:25:52.810Z"
+  }
+}

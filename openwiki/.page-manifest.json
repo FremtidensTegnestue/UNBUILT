@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "pages": {
+    "/openwiki/feltarbejde/materialepas-og-eksport.md": {
+      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
+      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
+      "pageVersion": "sha256:bb9e35574b45e5469cc7b0ee4b6270a652c40920f9b66dde2417524f6ed4b5ba",
+      "completedBy": "codex",
+      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+    },
+    "/openwiki/feltarbejde/registrering.md": {
+      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
+      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
+      "pageVersion": "sha256:38096a2c1be7222c91389aa4c09f30b092cbf82593f970fc4e3397592137d8fb",
+      "completedBy": "codex",
+      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+    },
+    "/openwiki/koncept/formaal.md": {
+      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
+      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
+      "pageVersion": "sha256:3d37458edf40c3a13b9640570631371bcfe775a303d9e5fa852e7c684bae54d3",
+      "completedBy": "codex",
+      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+    },
+    "/openwiki/landskab/eksisterende-loesninger.md": {
+      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
+      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
+      "pageVersion": "sha256:0a3abec88e8cc0ab40b8deaadc18865977b53cce8636817111a1f71a6c63e699",
+      "completedBy": "codex",
+      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+    },
+    "/openwiki/landskab/kildeoversigt.md": {
+      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
+      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
+      "pageVersion": "sha256:76580bb192e842c447d05086ee0066b9ea59421eaeb290a613a14c164c9fed54",
+      "completedBy": "codex",
+      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+    },
+    "/openwiki/quickstart.md": {
+      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
+      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
+      "pageVersion": "sha256:459efdb06f1c36046314caaa61d62829bdd2c7aa4df48ad5e73719a378292141",
+      "completedBy": "codex",
+      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+    },
+    "/openwiki/teknik/lokal-arkitektur.md": {
+      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
+      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
+      "pageVersion": "sha256:af5acf70e9548d9cd7c5075edac50e66870b4c10d09f056f8f2b094d1d817cdd",
+      "completedBy": "codex",
+      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+    },
+    "/openwiki/teknik/modeller-og-licenser.md": {
+      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
+      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
+      "pageVersion": "sha256:626cc986ff8f75055ab375a5b0728409ae58d5b274e4e7851cb5d4c688bb30da",
+      "completedBy": "codex",
+      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+    },
+    "/openwiki/udvikling/afproevning.md": {
+      "gitHead": "697528d037c38d7523319d7dbb7f9b135ef1240e",
+      "sourceFingerprint": "sha256:2e1353c7f726cd57bbfafb39c0b8c12b2a6ea2888c99427996898c2c03d77be6",
+      "pageVersion": "sha256:4863bb919aa55d7b638027bab250fd24b42657204e11d94b3362967a3f1e97c3",
+      "completedBy": "codex",
+      "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
+    }
+  }
+}

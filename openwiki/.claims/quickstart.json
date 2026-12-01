@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:459efdb06f1c36046314caaa61d62829bdd2c7aa4df48ad5e73719a378292141",
+  "claims": [
+    {
+      "id": "claim_1bafb50769c74c3faf98ce54ce1646b2",
+      "statement": "UNBUILT bygger på et koncept om gratis lokal ressourcekortlægning, offentlig kode og åbne formater; notens registreringer er fiktive.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L243-L277",
+          "version": "repo-lines-v1:sha256:754d7307c679d59b70aa2b3fde92c6c8e12120099e1073812d420e3f19d6c2c0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2NWNhMDI1MDFjYmFlOGEyYWUzYzY3ZDM3ZTE2OTYwZmZmZDU5Mzg5YWUzNGY5NTAwN2VkMGU2Y2JkNDBiNTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxZTM0NTAxOTZhNmY5YmYwMzdmYmRmY2Q0ODRmZGRmNmY0YThjMzVkYWM3ZWIxMTExZTkxYjBjZDMwZDllMDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhM2NmNTE5MjM1NGY3MTYxNWFjNTEwMzRiM2U5N2MyMGVkYTk5NjQzZmNhZjViYmU2ZDQxYWQ1OWJkMTIxNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiMzQyMjg4NDJhMTljZjRlOTU2NWMyMzA4N2QzZWM5NjJlMTY0YzgwNGM0NDUwNmY2OWNhMDRhMTcyNzE2YjQifQ"
+        },
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L592-L612",
+          "version": "repo-lines-v1:sha256:56709bb56dfe98958f1d3f9f40ecac813f62241712af59487162be7c4a58ffb2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1YWQ0Yjg2N2IxYzc0MDk1Y2RhMjI5YjY0OGRjODc3ZTZjZTkxZWVkM2QzNzQ4MDcwMDQ3NWQ4YWQyZjExNzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4ZjJmYzVjZWU2NGU2MjcxZDUxZjU2YjQ3YTYxYTA1Yzk2ZDdkNDJkN2VkNmQzZDY1N2Q5YWFiZDliZTJmMjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmZGJjMDYyY2Q3OGI3NzlkNTg0ZDgyMzViZjlkYmVmZDRjNzQ1YTFkZjEwZDY3Zjg2N2Q2MmVkOGU3M2RiOGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhZjJiN2NlZTk0ODgxNjE0OTNiMjc1YjU4Yjc1Y2IzMGVjMzJiNjQzNzE2ZmZmMzg5OGFiNWRjZjJhOTVlMmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ef201fba2bf5417188d653f3e81218a1",
+      "statement": "Der foreligger endnu ikke i noterne en fysisk iPhone 16 Pro-test eller en præcisionssammenligning på danske bygninger.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L614-L618",
+          "version": "repo-lines-v1:sha256:14ab3de38f7cf02e3c8b063c3e182737c1fe7ec09c4572983eaccdb215280597:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODIxNjZmOTY5YzE3OGM3ZDBkZDEwNDQxN2FjZWQ1ZDk1YWFmZjhjZTFlZjcyNzcxMWUyODdlODA1Y2Q2MDc2ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmMwMDMwYzNmZmJhY2I2Mjk1ZjdiOWZiYTc5ZGFjNDMzYjgzZGMxNWJiZjQyN2EyZDlkZjk3YzljY2ZjNGJmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODYzODg1MTgzNjM1MzFlMDIyNzg3NGQ2MTdmOGEyMzk2MGE5ODZhMjA1NzkxZTE1MDQ4N2UzZTdhOWVjMDRkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE5ZGExNWRiYjczMzc5ZWMxNTczZjRjZDQ3NDc2MTA4MGEwZmQ2MjYwNjMyNzFjN2Y2OGViZTFmMWE1MzViNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_bbf878a091bc45ee902f3f3773f73692",
+      "statement": "Apple dokumenterer rumscanning med USDZ, og ConTech Lab beskriver klassifikation og metadata i ReUseX-forløbet.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L23-L25",
+          "version": "repo-lines-v1:sha256:d70d5c9def7805a154467f46b2957374716b8a05e31887ca8044de118711a22f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTRiZTJiYzAxNmM3ZmIyYzg4MmUwMjliZDJlNTMxMjZlNzQ0OGU2NjFiOWU0Y2M2OTk4Y2NiNmI3YTc2NjVmOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWZlNGQzMzJlZGZhOGZmNTA2OWUzNDQ1NGFmNmY1MTVkZjU1NTk1MDFlMjJjNWRlNzdmZDcwZDBiZmRiNGU1MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDFlMTk2ZmI5OWNjYTliODUyOTY2YjJiYzU1NzM3ZjA5ZTAxYzk2OGYwYjZlNzBmZmUyODM4Y2Y2MjM5ZGY1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://kilder/primaerkilder.md#L6-L6",
+          "version": "repo-lines-v1:sha256:08dc64588f20f9fc53fb8fd3556ec1bd738e544829888c9be0a6e2ff406b043b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDhkYzY0NTg4ZjIwZjlmYzUzZmI4ZmQzNTU2ZWMxYmQ3MzhlNTQ0ODI5ODg4YzliZTBhNmUyZmY0MDZiMDQzYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDhkYzY0NTg4ZjIwZjlmYzUzZmI4ZmQzNTU2ZWMxYmQ3MzhlNTQ0ODI5ODg4YzliZTBhNmUyZmY0MDZiMDQzYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTc5YjI2N2E4MTRhMWRlZTE3YWNlM2EzZTdkY2U1MDI4MDBiZjQ2NjA5N2MzOWYwMzUyNTQ0MjUwMWEwZDYwNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWY0OWNhZTY2MDE5NjI4ZDZlNDQyNzRkNDNhZDhlMjVmYWRmMzFkZDM3MjdjOWIxY2QxODRjN2VhNGFmOWY3NCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T08:25:52.810Z"
+  }
+}

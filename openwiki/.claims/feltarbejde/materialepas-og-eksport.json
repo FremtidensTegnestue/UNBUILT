@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:bb9e35574b45e5469cc7b0ee4b6270a652c40920f9b66dde2417524f6ed4b5ba",
+  "claims": [
+    {
+      "id": "claim_c9bae0042a4b412aaca047ad4cc48e9f",
+      "statement": "Konceptnotens dørpas har fiktive mål, afventer bekræftelse og adskiller synlig tilstand fra genbrugs- og miljøvurdering.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L331-L383",
+          "version": "repo-lines-v1:sha256:3e24b8676a978ec3a2f14677121f69d9ad90f81c45bae7898173099f4a41f2e8:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxODA4ZjY0NWNlYjMwNzBkNTcxZDZlNzRmM2M3NDA3OTgwNmFlMmI2ZDI3MDVjNmExNDE0OWRhNDBlN2FhZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4ZjBjYTgyODQ4YzM4ODI1YjNhOTA5N2JhMTRiNDg2Y2Q5ZDg2ODgwZTA4MjhkYzIzMjdlNWU2MjIwZjhmMDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1ZTRjMjQ1MTFkZjJkZjlmYmUwZDc5NGM1NWQ1MTRjZjgwYTgxYjBlMDE5NjA2YzcyYTEzOGRiNDU2NzkxYjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlN2RjZWQ2MzI2ZTk2M2JiYTYyOWFmOWQ2NmYwZjVlOGM4NGU0Mjg0NmEzNjEyYzU0NjQ0MWQ2MTY3NWJjZTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_864565876c19407a9dbefb4c4ce471ed",
+      "statement": "Materialepasset skal kunne rettes manuelt og knytte model og brugerens verificering til den enkelte oplysning.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L381-L385",
+          "version": "repo-lines-v1:sha256:ecc265e39eb08c37ea1d5c13c6332a78f5e4be4f0f5aa124a4ca0592f197987c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTNiOGEyMTFiODBmZDU3MWE3N2UyOTQxMWFlYmFjYmI4ZmY0NzI3YjVlNmEyMjQxODQ4MWJjMDZlOTIyYWEyYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTFjNDM1NzZkMjNhNWU1Y2Q1ZGU2MmFhMjI1ZmUwYTc1OGJiYTkxZDEwZGQ3MjViY2YxZmI4YTIyOTk0Y2VhNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjY2ZGM0Mzk4MWI1NWFmNDYxMjc2OTkzOTZhMWNhN2RmYzA2MGNjZjQ4ZDYyMzNkMzgxZjdlMDA5MTI0Y2U2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDIxNzYzN2Y0ZWEyZGFhNTcwMDgxYjE1OTA4ODRmYmNmNTAyNjM0OWY3YzNkNmEzMThhZjhhYTU2MzljNjg0OCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_69b45082088c427f9f96607724690c1f",
+      "statement": "Den foreslåede projektpakke indeholder PDF, XLSX, CSV, JSON, USDZ, billeder og plantegninger, mens IFC og EPD er senere muligheder.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/koncept-og-arkitektur.md#L407-L439",
+          "version": "repo-lines-v1:sha256:b410c7724e3abbee6712e5bc05b67ab27d741f307ad0540e8b104f76f696a79d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2YTdkM2ZjMmE4NGRkYzE5MGI3NjBhMzAyNjk3MzU5NDMxZjA4ZDdiZTJhMTNjYjkxNzM1M2I0ZTZjODEwM2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3ODdmNWEwNGM2NTE5OTRhYzQzZmRhMjJlNGFjZGQ3YWViOWI0OWU5OTE1MzhjNzYwZmI4NTljOGVkZmJmMWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhM2NmNTE5MjM1NGY3MTYxNWFjNTEwMzRiM2U5N2MyMGVkYTk5NjQzZmNhZjViYmU2ZDQxYWQ1OWJkMTIxNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkN2I0ODU5M2ZmNzJiYjM1OWNmYTQ3ZDI4NDQ2NDEyMWE2MDQ1ZjljMTIwOTQ5MDExOTYyODU1ZWRhNTRhMTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b10055eb4bf94ed28f94b30e5ec13499",
+      "statement": "Upcycling Forum beskriver en API, men adgang og konkret import af UNBUILT-data er uafklaret.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/primaerkilder.md#L15-L15",
+          "version": "repo-lines-v1:sha256:fdc3abc861c61b052610dc845dbb4327d5b074c9a750238fc7c350b171124b71:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmRjM2FiYzg2MWM2MWIwNTI2MTBkYzg0NWRiYjQzMjdkNWIwNzRjOWE3NTAyMzhmYzdjMzUwYjE3MTEyNGI3MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmRjM2FiYzg2MWM2MWIwNTI2MTBkYzg0NWRiYjQzMjdkNWIwNzRjOWE3NTAyMzhmYzdjMzUwYjE3MTEyNGI3MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWY1N2E0ZTk3ZjQxNmUyMDAzMWI1NTMxNzgxNzM3MWY1NmQyNTdiMWEwMjEzZDJmMzc5NDRhZDI5MDE2MjUxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzdmNDliYjY2Y2EyY2QxNjM3ZDMyMTg5YzNhOGM4OTcxNzM4MTRiYTYzNzY5ODM0MTE1NWYwMmI4ZjUzYWVkZiJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-12-01T08:25:52.810Z"
+  }
+}
