@@ -1,0 +1,258 @@
+import SwiftUI
+
+private enum RoomSheet: String, Identifiable {
+    case name, manual, type, delivery
+    var id: String { rawValue }
+}
+
+private struct CameraScene: View {
+    let name: String
+    let openPhoto: () -> Void
+    let rename: () -> Void
+    var body: some View {
+        ZStack(alignment: .top) {
+            Button(action: openPhoto) { Color.clear.contentShape(Rectangle()) }
+                .accessibilityLabel("Vis fund på vægfoto")
+            BackBar(light: true).overlay {
+                Button(action: rename) {
+                    Text(name).font(.headline).multilineTextAlignment(.center)
+                        .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
+                }.frame(maxWidth: 170).accessibilityHint("Rediger rumnavn")
+            }
+        }
+        .background {
+            GeometryReader { geo in
+                DocPhoto(name: "music-room").aspectRatio(contentMode: .fill)
+                    .frame(width: geo.size.width, height: geo.size.height).clipped()
+            }.ignoresSafeArea(edges: .top)
+        }
+    }
+}
+
+struct ScanView: View {
+    let pid: UUID
+    let room: Room
+    @Environment(FieldBook.self) private var book
+    @Environment(Navigation.self) private var navigation
+    @State private var sheet: RoomSheet?
+    @State private var showFinds = false
+    var body: some View {
+        VStack(spacing: 0) {
+            CameraScene(name: room.name, openPhoto: { showFinds = true }, rename: { sheet = .name })
+                .padding(.bottom, -10)
+            VStack(spacing: 10) {
+                HStack {
+                    Text(room.parts.isEmpty ? "Ingen dele registreret" : "\(room.parts.count) mulig\(room.parts.count == 1 ? "" : "e") del\(room.parts.count == 1 ? "" : "e")")
+                        .font(.headline).monospacedDigit()
+                    Spacer()
+                    Button("Tilføj del") { sheet = .manual }.font(.body.weight(.medium))
+                        .padding(.horizontal, 12).frame(minHeight: 44)
+                        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.8), lineWidth: 0.8) }
+                }
+                if room.parts.isEmpty {
+                    ActionButton("Registrér eksempel", .cameraOutline) { book.addExamples(pid, room.id) }
+                }
+                ActionButton("Gennemgå rum", .camera) {
+                    book.updateRoom(pid, room.id) { $0.ongoing = false }
+                    navigation.replace(.review(pid, room.id))
+                }
+            }
+            .foregroundStyle(.white).padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 12)
+            .background(Palette.tray, in: UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12))
+        }.background(Palette.tray.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .confirmationDialog("Dele i " + room.name, isPresented: $showFinds, titleVisibility: .visible) {
+            ForEach(room.parts) { part in
+                Button(part.name + " · " + part.id) { navigation.push(.part(pid, room.id, part.id)) }
+            }
+            Button("Tilføj del") { sheet = .manual }
+            Button("Annuller", role: .cancel) {}
+        }
+        .sheet(item: $sheet) { item in
+            if item == .name {
+                NameSheet(title: "Rumnavn", name: room.name) { name in book.updateRoom(pid, room.id) { $0.name = name } }
+            } else {
+                ManualPartSheet(pid: pid, room: room)
+            }
+        }
+    }
+}
+
+struct ReviewView: View {
+    let pid: UUID
+    let room: Room
+    @Environment(FieldBook.self) private var book
+    @Environment(Navigation.self) private var navigation
+    @State private var sheet: RoomSheet?
+    @State private var sharing = false
+    var body: some View {
+        Page {
+            BackBar {
+                MoreMenu {
+                    if room.pair.count == 2 && room.mergedPart == nil {
+                        Button("Mulig dublet") { navigation.push(.duplicate(pid, room.id)) }
+                    }
+                    if !room.parts.isEmpty { Button("Ret fælles type") { sheet = .type } }
+                    Button("Tilføj del") { sheet = .manual }
+                    Button("Omdøb rum") { sheet = .name }
+                    Button("Fortsæt scanning") {
+                        book.updateRoom(pid, room.id) { $0.ongoing = true }
+                        navigation.replace(.scan(pid, room.id))
+                    }
+                }
+            }
+        } content: {
+            Button { sheet = .name } label: { PageTitle(title: room.name, subtitle: room.countText) }
+            Divider().padding(.top, 13)
+            ForEach(room.parts) { part in
+                PartRow(part: part) { navigation.push(.part(pid, room.id, part.id)) }
+            }
+            if room.parts.isEmpty {
+                Text("Ingen dele registreret").foregroundStyle(Palette.secondary).padding(.vertical, 20)
+            }
+            if let answer = room.duplicateAnswer {
+                let text = switch answer {
+                case .same: "Observationerne er samlet"
+                case .different: "Registreret som to dele"
+                case .unknown: "Dubletspørgsmålet står åbent"
+                }
+                undoRow(text, id: "undo-duplicate") { book.updateRoom(pid, room.id) { $0.undoDuplicate() } }
+            }
+            if !room.previousTypes.isEmpty {
+                undoRow("Fælles type gemt", id: "undo-type") { book.updateRoom(pid, room.id) { $0.undoType() } }
+            }
+            ForEach(room.parts.filter(\.asksForPlate)) { part in
+                Text("Åbent spørgsmål").font(.title3.weight(.semibold)).padding(.top, 40).padding(.bottom, 16)
+                Divider()
+                LineRow(title: "Kan mærkepladen aflæses?", height: 54) { navigation.push(.closeup(pid, room.id, part.id)) }
+                LineRow(title: "Tag nærfoto", height: 54) { navigation.push(.closeup(pid, room.id, part.id)) }
+            }
+        } footer: {
+            if room.parts.isEmpty { ActionButton("Tilføj del") { sheet = .manual } }
+            ActionButton("Del rumoversigt", room.parts.isEmpty ? .outline : .primary) { sheet = .delivery }
+        }
+        .overlay(alignment: .top) {
+            if sheet == .type || (sheet == .delivery && !sharing) {
+                // The exposed header identifies the room above its work sheet.
+                GeometryReader { geo in
+                    VStack(spacing: 0) {
+                        CameraScene(name: room.name, openPhoto: {}, rename: {})
+                        Color.clear.frame(height: 136)
+                    }
+                    .mask(alignment: .top) {
+                        Rectangle().frame(height: geo.safeAreaInsets.top + 180).offset(y: -geo.safeAreaInsets.top)
+                            .ignoresSafeArea(edges: .top)
+                    }
+                }.allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+        .sheet(item: $sheet, onDismiss: { sharing = false }) { item in
+            switch item {
+            case .type: CommonTypeView(pid: pid, room: room)
+            case .delivery:
+                if let project = book.project(pid) {
+                    DeliveryView(project: project, roomID: room.id) { sharing = $0 }
+                }
+            case .name:
+                NameSheet(title: "Rumnavn", name: room.name) { name in book.updateRoom(pid, room.id) { $0.name = name } }
+            case .manual: ManualPartSheet(pid: pid, room: room)
+            }
+        }
+    }
+
+    private func undoRow(_ text: String, id: String, action: @escaping () -> Void) -> some View {
+        VStack {
+            HStack {
+                Text(text).font(.subheadline)
+                Spacer()
+                Button("Fortryd", action: action).foregroundStyle(Palette.brown).font(.headline)
+                    .accessibilityIdentifier(id).frame(minHeight: 44)
+            }
+            Divider()
+        }
+    }
+}
+
+struct DuplicateView: View {
+    let pid: UUID
+    let room: Room
+    @Environment(FieldBook.self) private var book
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        Page { BackBar() } content: {
+            PageTitle(title: "Samme radiator?")
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(room.pair.compactMap { id in room.parts.first { $0.id == id } }) { part in
+                    VStack(spacing: 7) {
+                        Color.clear.aspectRatio(0.84, contentMode: .fit)
+                            .overlay { DocPhoto(name: part.comparisonPhoto).aspectRatio(contentMode: .fill) }
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        Text(part.position + " · ") + Text(part.id).foregroundColor(Palette.secondary)
+                    }.font(.subheadline).frame(maxWidth: .infinity)
+                }
+            }.padding(.top, 14)
+            Divider().padding(.vertical, 39)
+            VStack(spacing: 16) {
+                ActionButton("Samme", .outline) { answer(.same) }
+                ActionButton("En anden", .outline) { answer(.different) }
+                ActionButton("Ved ikke", .outline) { answer(.unknown) }
+            }
+        } footer: { EmptyView() }
+    }
+    private func answer(_ answer: DuplicateAnswer) {
+        book.updateRoom(pid, room.id) { $0.answerDuplicate(answer) }
+        dismiss()
+    }
+}
+
+struct CommonTypeView: View {
+    let pid: UUID
+    let room: Room
+    @Environment(FieldBook.self) private var book
+    @Environment(\.dismiss) private var dismiss
+    @State private var selection: Set<String>
+    @State private var kind: String
+    @State private var choose = false
+    init(pid: UUID, room: Room) {
+        self.pid = pid
+        self.room = room
+        _selection = State(initialValue: Set(room.parts.map(\.id)))
+        _kind = State(initialValue: room.parts.first?.kind ?? "Panelradiator")
+    }
+    var body: some View {
+        Page { EmptyView() } content: {
+            PageTitle(title: "Ret type for \(selection.count) " + (selection.count == 1 ? "del" : "dele")).padding(.top, 44)
+            ForEach(room.parts) { part in
+                Button {
+                    if selection.contains(part.id) { selection.remove(part.id) } else { selection.insert(part.id) }
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: selection.contains(part.id) ? "checkmark.square.fill" : "square")
+                            .font(.title3).foregroundStyle(Palette.brown)
+                        Text(part.position.isEmpty ? part.name : part.position) + Text(" · " + part.id).foregroundColor(Palette.secondary)
+                        Spacer()
+                    }.frame(minHeight: 62).contentShape(Rectangle())
+                }
+                .accessibilityAddTraits(selection.contains(part.id) ? [.isSelected] : [])
+                .accessibilityIdentifier("select-" + part.id)
+                Divider()
+            }
+            LineRow(title: "Type", value: kind, bold: true, height: 65) { choose = true }
+        } footer: {
+            ActionButton("Gem type") {
+                book.updateRoom(pid, room.id) { $0.applyType(kind, to: selection) }
+                dismiss()
+            }.disabled(selection.isEmpty)
+            ActionButton("Annuller", .outline) { dismiss() }
+        }
+        .presentationDetents([.fraction(0.96), .large]).presentationDragIndicator(.visible)
+        .presentationBackground(Palette.paper).presentationCornerRadius(16)
+        .confirmationDialog("Vælg type", isPresented: $choose, titleVisibility: .visible) {
+            ForEach(Array(Set([kind, "Panelradiator", "Søjleradiator", "Konvektor", "Dør", "Ukendt"])).sorted(), id: \.self) { type in
+                Button(type) { kind = type }
+            }
+            Button("Annuller", role: .cancel) {}
+        }
+    }
+}

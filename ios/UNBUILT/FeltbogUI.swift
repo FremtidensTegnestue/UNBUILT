@@ -1,0 +1,272 @@
+import SwiftUI
+import UIKit
+
+private func inkColor(_ light: UInt32, _ dark: UInt32) -> Color {
+    Color(uiColor: UIColor { traits in
+        let value = traits.userInterfaceStyle == .dark ? dark : light
+        return UIColor(red: CGFloat(value >> 16) / 255, green: CGFloat(value >> 8 & 255) / 255,
+                       blue: CGFloat(value & 255) / 255, alpha: 1)
+    })
+}
+enum Palette {
+    static let paper = inkColor(0xFAFBF9, 0x000000)
+    static let ink = inkColor(0x20211E, 0xEDEDEB)
+    static let secondary = inkColor(0x555950, 0xEDEDEB)
+    static let brown = inkColor(0x806747, 0xD6C2A5)
+    static let buttonText = inkColor(0xFAFBF9, 0x000000)
+    static let search = inkColor(0xEDEDEB, 0x262625)
+    static let tray = Color(red: 0.15, green: 0.146, blue: 0.133)
+}
+
+struct ActionButton: View {
+    enum Style { case primary, outline, camera, cameraOutline }
+    let title: String
+    var style: Style = .primary
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    @ScaledMetric(relativeTo: .headline) private var buttonSize: CGFloat = 19
+    init(_ title: String, _ style: Style = .primary, action: @escaping () -> Void) {
+        self.title = title
+        self.style = style
+        self.action = action
+    }
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.system(size: buttonSize, weight: .semibold)).multilineTextAlignment(.center)
+                .foregroundStyle(foreground)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .padding(.horizontal, 4)
+                .background(background, in: RoundedRectangle(cornerRadius: 9))
+                .overlay {
+                    if style == .outline || style == .cameraOutline {
+                        RoundedRectangle(cornerRadius: 9).strokeBorder(foreground.opacity(0.85), lineWidth: 0.8)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .opacity(enabled ? 1 : 0.45)
+    }
+    private var foreground: Color {
+        switch style {
+        case .primary: Palette.buttonText
+        case .outline: Palette.ink
+        case .camera: .black
+        case .cameraOutline: .white
+        }
+    }
+    private var background: Color {
+        switch style {
+        case .primary: Palette.brown
+        case .camera: Color(white: 0.97)
+        default: .clear
+        }
+    }
+}
+
+struct ActionGroup<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var size
+    @ViewBuilder var content: Content
+    var body: some View {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout { content }
+    }
+}
+
+struct BackBar<Trailing: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    var label: String
+    var light: Bool
+    var trailing: Trailing
+    init(_ label: String = "Tilbage", light: Bool = false, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
+        self.label = label
+        self.light = light
+        self.trailing = trailing()
+    }
+    var body: some View {
+        HStack {
+            Button { dismiss() } label: {
+                HStack(spacing: 8) { Image(systemName: "chevron.left").font(.body.weight(.medium)); Text(label) }
+                    .frame(minHeight: 44)
+            }.accessibilityIdentifier("back")
+            Spacer()
+            trailing
+        }
+        .foregroundStyle(light ? Color.white : Palette.ink)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 44)
+    }
+}
+
+struct MoreMenu<Items: View>: View {
+    @ViewBuilder var items: Items
+    var body: some View {
+        Menu { items } label: {
+            Image(systemName: "ellipsis").font(.body.weight(.semibold))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Flere handlinger").accessibilityIdentifier("more")
+    }
+}
+
+struct Page<Header: View, Content: View, Footer: View>: View {
+    @ViewBuilder var header: Header
+    @ViewBuilder var content: Content
+    @ViewBuilder var footer: Footer
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 16)
+            }.scrollDismissesKeyboard(.interactively)
+            VStack(spacing: 10) { footer }.padding(.horizontal, 18).padding(.bottom, 20)
+        }
+        .background(Palette.paper.ignoresSafeArea())
+        .foregroundStyle(Palette.ink)
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+struct PageTitle: View {
+    let title: String
+    var subtitle: String?
+    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 31
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: titleSize, weight: .bold)).accessibilityAddTraits(.isHeader)
+            if let subtitle { Text(subtitle).font(.body).foregroundStyle(Palette.secondary) }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12).padding(.leading, 3)
+    }
+}
+
+struct Chevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.subheadline.weight(.medium))
+            .foregroundStyle(Palette.secondary).accessibilityHidden(true)
+    }
+}
+
+struct LineRow: View {
+    let title: String
+    var value = ""
+    var bold = false
+    var source: String? = nil
+    var height: CGFloat = 54
+    var action: () -> Void
+    @ScaledMetric(relativeTo: .body) private var rowSize: CGFloat = 18.5
+    @ScaledMetric(relativeTo: .subheadline) private var valueSize: CGFloat = 16.5
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(title).font(.system(size: rowSize, weight: bold ? .semibold : .regular)).multilineTextAlignment(.leading)
+                        .layoutPriority(1)
+                    Spacer(minLength: 0)
+                    if !value.isEmpty {
+                        Text(value).font(.system(size: valueSize)).foregroundStyle(Palette.secondary).multilineTextAlignment(.trailing)
+                    }
+                    Chevron()
+                }
+                if let source { Text(source).font(.subheadline).foregroundStyle(Palette.secondary) }
+            }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        Divider()
+    }
+}
+
+struct DocPhoto: View {
+    let name: String?
+    var body: some View {
+        if let name, let photo = UIImage(named: name + ".jpg") {
+            Image(uiImage: photo).resizable()
+        } else {
+            ZStack {
+                Palette.search
+                VStack(spacing: 5) { Image(systemName: "photo"); Text("Intet foto").font(.caption) }
+                    .foregroundStyle(Palette.secondary)
+            }
+        }
+    }
+}
+
+struct PartRow: View {
+    let part: Part
+    var roomName: String? = nil
+    let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .headline) private var nameSize: CGFloat = 18.5
+    @ScaledMetric(relativeTo: .subheadline) private var locationSize: CGFloat = 16
+    var body: some View {
+        Button(action: action) {
+            let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                                                 : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                DocPhoto(name: part.listPhoto).aspectRatio(contentMode: .fill)
+                    .frame(width: 116, height: 94).clipShape(RoundedRectangle(cornerRadius: 6))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(part.name).font(.system(size: nameSize, weight: .semibold))
+                    Text([roomName, part.shortLocation].compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: roomName == nil ? locationSize : locationSize * 0.92)).foregroundStyle(Palette.secondary)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Chevron()
+            }
+            .multilineTextAlignment(.leading).padding(.vertical, 15).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("part-" + part.id)
+        Divider()
+    }
+}
+
+struct SheetHeading: View {
+    let title: String
+    @Environment(\.dismiss) private var dismiss
+    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 31
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.system(size: titleSize, weight: .bold)).accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button("Luk") { dismiss() }.foregroundStyle(Palette.brown).frame(minWidth: 44, minHeight: 44)
+        }.padding(.horizontal, 20).padding(.top, 25).padding(.bottom, 12)
+    }
+}
+
+struct NameSheet: View {
+    let title: String
+    @State var name: String
+    var permitsEmpty = false
+    var validate: (String) -> Bool = { _ in true }
+    let save: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).font(.title3.bold())
+            TextField(title, text: $name)
+                .textInputAutocapitalization(.sentences).autocorrectionDisabled().focused($focused)
+                .padding(10).overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.secondary, lineWidth: 0.8) }
+                .onSubmit(commit).submitLabel(.return)
+            ActionGroup {
+                ActionButton("Annuller", .outline) { dismiss() }
+                ActionButton("Gem", action: commit).disabled(!valid)
+            }
+        }.padding(18).padding(.top, 10)
+        .presentationDetents(size.isAccessibilitySize ? [.large] : [.height(195)]).presentationDragIndicator(.visible)
+        .presentationBackground(Palette.paper).foregroundStyle(Palette.ink)
+        .onAppear { focused = true }
+    }
+    private var clean: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var valid: Bool { (permitsEmpty || !clean.isEmpty) && validate(clean) }
+    private func commit() {
+        guard valid else { return }
+        dismiss()
+        save(clean)
+    }
+}

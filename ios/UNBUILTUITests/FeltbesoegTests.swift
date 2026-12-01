@@ -1,0 +1,214 @@
+import XCTest
+
+final class FeltbesoegTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
+        app.launch()
+    }
+
+    private func tap(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons[name].firstMatch
+        XCTAssertTrue(button.exists || button.waitForExistence(timeout: 4), "Mangler " + name, file: file, line: line)
+        button.tap()
+    }
+
+    private func capture(_ name: String) {
+        let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        image.name = name
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
+    private func menu(_ item: String) { tap("more"); tap(item) }
+
+    private func openReview() {
+        tap("Skovvang Skole")
+        tap("Genoptag rum")
+        tap("Gennemgå rum")
+    }
+
+    func testFeltbesoegOgAflevering() {
+        capture("01-projekter")
+        tap("Skovvang Skole")
+        capture("02-projekt")
+        tap("Genoptag rum")
+        XCTAssertTrue(app.staticTexts["2 mulige dele"].exists)
+        capture("03-scan-rum")
+        tap("Gennemgå rum")
+        capture("04-rumgennemgang")
+        tap("part-R-014")
+        capture("05-bygningsdel")
+        tap("Åbn vægfoto")
+        XCTAssertTrue(app.buttons["Luk"].waitForExistence(timeout: 3))
+        capture("06-fotovisning")
+        let unzoomed = app.screenshot().pngRepresentation
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        XCTAssertFalse(unzoomed == app.screenshot().pngRepresentation, "Dobbelttryk skal forstørre vægfotoet")
+        tap("Luk")
+        tap("back")
+        tap("Tag nærfoto")
+        capture("07-naerfoto")
+        tap("Tag om")
+        tap("Tag foto")
+        tap("Brug foto")
+        tap("part-R-014")
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Nærfoto").firstMatch.exists)
+        tap("back")
+        menu("Mulig dublet")
+        capture("08-mulig-dublet")
+        tap("Samme")
+        XCTAssertFalse(app.buttons["part-R-015"].exists)
+        tap("undo-duplicate")
+        XCTAssertTrue(app.buttons["part-R-015"].exists)
+        menu("Ret fælles type")
+        capture("09-faelles-type")
+        tap("select-R-015")
+        tap("Gem type")
+        tap("undo-type")
+        tap("Del rumoversigt")
+        capture("10-afleveringsark")
+        tap("Klargør ZIP")
+        tap("Del fil")
+        let activityList = app.otherElements["ActivityListView"]
+        XCTAssertTrue(activityList.waitForExistence(timeout: 4))
+        capture("11-ios-delingsark")
+        let close = app.buttons.matching(NSPredicate(format: "label == 'Luk' OR label == 'Close'")).firstMatch
+        if close.exists { close.tap() } else { activityList.swipeDown() }
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: activityList)
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 5), .completed)
+        XCTAssertTrue(app.buttons["Del rumoversigt"].isHittable)
+        XCTAssertFalse(app.buttons["Del fil"].isHittable)
+    }
+
+    func testAfgrænsetFællesTypeOgDubletsvar() {
+        openReview()
+        menu("Ret fælles type")
+        tap("select-R-015")
+        app.buttons.containing(.staticText, identifier: "Type").firstMatch.tap()
+        tap("Søjleradiator")
+        tap("Gem type")
+        tap("part-R-014")
+        XCTAssertTrue(app.staticTexts["Søjleradiator"].exists)
+        XCTAssertTrue(app.staticTexts["Lille bule"].exists)
+        tap("back")
+        tap("part-R-015")
+        XCTAssertTrue(app.staticTexts["Panelradiator"].exists)
+        XCTAssertTrue(app.staticTexts["Ingen synlig skade"].exists)
+        tap("back")
+        tap("undo-type")
+        tap("part-R-014")
+        XCTAssertTrue(app.staticTexts["Panelradiator"].exists)
+        tap("back")
+        menu("Mulig dublet")
+        tap("Ved ikke")
+        XCTAssertTrue(app.staticTexts["Dubletspørgsmålet står åbent"].exists)
+        tap("Del rumoversigt")
+        XCTAssertTrue(app.buttons["2 åbne spørgsmål"].exists)
+        tap("close-delivery")
+        menu("Mulig dublet")
+        tap("En anden")
+        XCTAssertTrue(app.staticTexts["Registreret som to dele"].exists)
+        XCTAssertTrue(app.buttons["part-R-014"].exists)
+        XCTAssertTrue(app.buttons["part-R-015"].exists)
+    }
+
+    func testProjektOgNavngivningAfNytRum() {
+        tap("Opret projekt")
+        app.textFields["Projektnavn"].typeText("Prøvehus")
+        tap("Gem")
+        XCTAssertTrue(app.buttons["Start rum"].waitForExistence(timeout: 3))
+        tap("Start rum")
+        tap("Rum 1")
+        let name = app.textFields["Rumnavn"]
+        name.tap()
+        name.typeText(" nord")
+        tap("Gem")
+        XCTAssertTrue(app.buttons["Rum 1 nord"].exists)
+        tap("Registrér eksempel")
+        tap("Gennemgå rum")
+        XCTAssertTrue(app.buttons["part-R-016"].exists)
+        XCTAssertTrue(app.buttons["part-R-017"].exists)
+        tap("back")
+        menu("Del projektoversigt")
+        XCTAssertTrue(app.buttons["Rum 1 nord"].exists)
+        XCTAssertTrue(app.buttons["2 dele"].exists)
+    }
+
+    func testSoegningOgIndstillinger() {
+        tap("Offlineklargøring")
+        capture("12-offlineklargoering")
+        tap("Hent billedpakke")
+        XCTAssertTrue(app.staticTexts["Billedpakken er klar"].waitForExistence(timeout: 4))
+        tap("Luk")
+        tap("Om")
+        capture("13-om")
+        tap("Luk")
+        tap("Opret projekt")
+        let name = app.textFields["Projektnavn"]
+        name.tap()
+        name.typeText("Skovvang Skole")
+        capture("14-navn")
+        tap("Annuller")
+        XCTAssertEqual(app.buttons.matching(identifier: "Skovvang Skole").count, 1)
+        tap("Skovvang Skole")
+        tap("Søg i dele")
+        capture("15-projektsoegning")
+        XCTAssertTrue(app.buttons["part-R-014"].exists)
+        XCTAssertFalse(app.buttons["part-R-015"].exists)
+        tap("part-R-014")
+        tap("back")
+        tap("Ryd søgning")
+        let query = app.textFields["Søg i dele"]
+        query.typeText("hvide døre over 80 cm\n")
+        XCTAssertFalse(app.buttons["part-D-001"].exists)
+        XCTAssertFalse(app.buttons["part-D-002"].exists)
+        XCTAssertTrue(app.buttons["part-D-003"].exists)
+        XCTAssertTrue(app.buttons["part-D-004"].exists)
+        XCTAssertTrue(app.staticTexts["Ukendt eller ukontrolleret bredde"].exists)
+    }
+
+    func testNytRumAnnullerGemOgGenstart() {
+        tap("Stationshuset")
+        tap("Start rum")
+        XCTAssertTrue(app.staticTexts["Ingen dele registreret"].exists)
+        tap("Tilføj del")
+        app.textFields["Navn"].tap()
+        app.textFields["Navn"].typeText("Armatur")
+        tap("Annuller")
+        XCTAssertTrue(app.staticTexts["Ingen dele registreret"].exists)
+        tap("Tilføj del")
+        app.textFields["Navn"].tap()
+        app.textFields["Navn"].typeText("Ventil")
+        tap("Gem")
+        XCTAssertTrue(app.staticTexts["1 mulig del"].exists)
+        tap("Gennemgå rum")
+        tap("part-M-001")
+        tap("Ret")
+        let name = app.textFields["Navn"]
+        name.tap()
+        name.typeText(" øst")
+        tap("Annuller")
+        XCTAssertTrue(app.staticTexts["Ventil"].exists)
+        tap("Ret")
+        name.tap()
+        name.typeText(" vest")
+        tap("Gem")
+        XCTAssertTrue(app.staticTexts["Ventil vest"].exists)
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launch()
+        tap("Stationshuset")
+        app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch.tap()
+        tap("part-M-001")
+        XCTAssertTrue(app.staticTexts["Ventil vest"].exists)
+        tap("back")
+        tap("back")
+        tap("back")
+        tap("Skovvang Skole")
+        tap("Genoptag rum")
+        XCTAssertTrue(app.staticTexts["2 mulige dele"].exists)
+    }
+}

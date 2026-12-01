@@ -1,0 +1,88 @@
+import SwiftUI
+
+@main
+struct UNBUILTApp: App {
+    @State private var book = FieldBook(testing: ProcessInfo.processInfo.arguments.contains("-ui-testing"),
+                                        reset: ProcessInfo.processInfo.arguments.contains("-reset-demo"))
+    var body: some Scene {
+        WindowGroup { FieldBookView(book: book) }
+    }
+}
+
+@Observable final class Navigation {
+    var path: [Route] = []
+    func push(_ route: Route) { path.append(route) }
+    func replace(_ route: Route) {
+        if !path.isEmpty { path.removeLast() }
+        path.append(route)
+    }
+}
+
+struct FieldBookView: View {
+    let book: FieldBook
+    @State var navigation = Navigation()
+    var body: some View {
+        NavigationStack(path: $navigation.path) {
+            ProjectsView()
+                .navigationDestination(for: Route.self) { route in destination(route) }
+        }
+        .preferredColorScheme(cameraActive ? .dark : nil)
+        .environment(book).environment(navigation)
+        .tint(Palette.brown).buttonStyle(.plain)
+        .environment(\.locale, Locale(identifier: "da_DK"))
+    }
+
+    private var cameraActive: Bool {
+        guard let last = navigation.path.last else { return false }
+        switch last {
+        case .scan, .closeup: return true
+        default: return false
+        }
+    }
+
+    @ViewBuilder private func destination(_ route: Route) -> some View {
+        switch route {
+        case let .project(pid):
+            if let project = book.project(pid) { ProjectView(project: project) }
+        case let .search(pid):
+            if let project = book.project(pid) { SearchView(project: project) }
+        case let .scan(pid, rid):
+            if let room = book.room(pid, rid) { ScanView(pid: pid, room: room) }
+        case let .review(pid, rid):
+            if let room = book.room(pid, rid) { ReviewView(pid: pid, room: room) }
+        case let .part(pid, rid, id):
+            if let room = book.room(pid, rid), let part = room.parts.first(where: { $0.id == id }) {
+                PartView(pid: pid, room: room, part: part)
+            }
+        case let .duplicate(pid, rid):
+            if let room = book.room(pid, rid) { DuplicateView(pid: pid, room: room) }
+        case let .closeup(pid, rid, id):
+            if let room = book.room(pid, rid), let part = room.parts.first(where: { $0.id == id }) {
+                CloseupView(pid: pid, rid: rid, part: part)
+            }
+        }
+    }
+}
+
+#Preview("Projekter") { FieldBookView(book: FieldBook(demoOnly: true)) }
+#Preview("Scanning") {
+    let book = FieldBook(demoOnly: true)
+    let project = book.projects[0], room = project.rooms[0]
+    let nav = Navigation()
+    nav.path = [.project(project.id), .scan(project.id, room.id)]
+    return FieldBookView(book: book, navigation: nav)
+}
+#Preview("Rumgennemgang") {
+    let book = FieldBook(demoOnly: true)
+    let project = book.projects[0], room = project.rooms[0]
+    let nav = Navigation()
+    nav.path = [.project(project.id), .review(project.id, room.id)]
+    return FieldBookView(book: book, navigation: nav)
+}
+#Preview("Bygningsdel · mørk") {
+    let book = FieldBook(demoOnly: true)
+    let project = book.projects[0], room = project.rooms[0]
+    let nav = Navigation()
+    nav.path = [.project(project.id), .review(project.id, room.id), .part(project.id, room.id, "R-014")]
+    return FieldBookView(book: book, navigation: nav).preferredColorScheme(.dark)
+}
