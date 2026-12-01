@@ -8,20 +8,51 @@ Du står i musiklokalet og måler radiatoren ved døren til 81 centimeter. Der e
 
 UNBUILT er en feltbog til iPhone. Mens du står foran en bygningsdel, samler du placering, fotos og mål under ét ID. Så kan arkitekten og bygherren udpege de døre, radiatorer og håndvaske, der er værd at bevare på stedet eller bruge igen et andet sted.
 
+## UNBUILT i felten
+
 <p align="center">
-  <a href="billeder/radiator-ved-doeren.webp"><img src="billeder/radiator-ved-doeren.webp" width="354" alt="Radiator ved døren, R-014. Appen viser vægfotoet og den målte bredde på 81 cm."></a><br>
-  <em>R-014 på musiklokalets vestvæg. Skærmbillede fra appens prøvekatalog på en iPhone 17 Pro-simulator.</em>
+  <a href="billeder/kameraforslag.webp"><img src="billeder/kameraforslag.webp" width="350" align="middle" alt="Kameraforhåndsvisning på et testfoto fra musiklokalet. Døren og begge radiatorer er markeret med hver sin maske og et navn."></a>
+  <a href="billeder/radiator-ved-doeren.webp"><img src="billeder/radiator-ved-doeren.webp" width="300" align="middle" alt="Radiator ved døren, R-014. Appen viser vægfotoet og den målte bredde på 81 cm."></a>
 </p>
 
-## To fotos af den samme radiator
+**Kameraforhåndsvisningen** viser, hvordan YOLOE markerer døren og begge radiatorer på et testfoto fra musiklokalet. **I feltbogen** har radiatoren ved døren fået ID’et R-014. På dens kort står der, at bredden på 81 cm er målt med målebånd. Telefonskærmene er fra appen på en iPhone 17 Pro-simulator.
 
-På en iPhone med LiDAR tegner RoomPlan vægge og åbninger op, mens du går. Swift-appen bruger en lokal Core ML-model til at lægge farve over de bygningsdele, den genkender i kamerabilledet. Ordet »Radiator« dukker op ved radiatoren. Drejer du dig mod døren, skifter forslagene med motivet. Undervejs gemmer appen vægfotos.
+På en iPhone med LiDAR tegner RoomPlan vægge og åbninger op, mens du går. Appens lokale billedmodel lægger farve over de bygningsdele, den genkender i kamerabilledet. Drejer du dig mod døren, skifter forslagene med motivet. Undervejs gemmer appen vægfotos.
 
-Kommer radiatoren med på to fotos fra forskellige vinkler i samme scanning, sammenholder Rust-motoren de to placeringer. Stemmer de overens, kan radiatoren tælle én gang i rumoversigten med begge fotos som dokumentation. Er der tvivl, kan du sammenligne billederne og vælge **Samme**, **En anden** eller **Ved ikke**. Feltbogen gemmer din afgørelse sammen med de oprindelige observationer på telefonen.
+### Er det den samme radiator?
 
-## Når kollegaen overtager
+<p align="center">
+  <a href="billeder/rumgennemgang.webp"><img src="billeder/rumgennemgang.webp" width="320" align="middle" alt="Rumgennemgangen viser to radiatorer i musiklokalet, en mulig dublet og spørgsmålet om mærkepladen."></a>
+  <a href="billeder/mulig-dublet.webp"><img src="billeder/mulig-dublet.webp" width="320" align="middle" alt="To fotos ved siden af hinanden under Samme bygningsdel? Vælg Samme, En anden eller Ved ikke."></a>
+</p>
 
-Efter besøget kan du aflevere et rum eller hele projektet som en ZIP-fil, også uden net. Dine egne feltfotos følger med som originalfiler. En kollega kan åbne arkivets `README.md`, vælge musiklokalet og følge R-014 fra rumoversigten til delens pas og videre til vægfotoet. Et AI-værktøj kan følge de samme spor gennem `manifest.json` og ID-registeret. Både dine rettelser og de spørgsmål, der stadig står åbne, følger med.
+**Rumgennemgangen** tæller to dele. R-014 hænger ved døren, R-015 under vinduet, og mærkepladen mangler stadig at blive aflæst. Åbner du **Mulig dublet**, kan du sammenligne de to vægfotos og svare **Samme**, **En anden** eller **Ved ikke**.
+
+Kommer en radiator med på to fotos fra forskellige vinkler i samme scanning, sammenholder Rust-motoren de to placeringer. Stemmer de overens, kan radiatoren tælle én gang i rumoversigten med begge fotos som dokumentation. Feltbogen gemmer din afgørelse sammen med de oprindelige observationer på telefonen.
+
+### Hvad kan du læse af fotoet?
+
+<p align="center">
+  <a href="billeder/overflade.webp"><img src="billeder/overflade.webp" width="320" align="middle" alt="DMS46 analyserer et markeret udsnit af vægfotoet for R-014 og viser forslag til den synlige overflade."></a>
+  <a href="billeder/maerkeplade.webp"><img src="billeder/maerkeplade.webp" width="320" align="middle" alt="Et tekstforslag fra Apple Vision viser TYPE ZB 9137 og knappen Brug tekstforslag."></a>
+</p>
+
+**På R-014** kan du vælge et udsnit af radiatoren. Her klassificerer DMS46 over 99 % af udsnittets pixels som »Maling, puds eller emalje«. Du kan bekræfte forslaget eller selv angive overfladen.
+
+**På en mærkeplade** kan Apple Vision læse en typebetegnelse. I en separat prøveregistrering læser appen »TYPE ZB 9137« fra et testbillede. Med **Brug tekstforslag** kan registranten føje teksten til delens kort.
+
+### Når kollegaen overtager
+
+<p align="center">
+  <a href="billeder/aflevering.webp"><img src="billeder/aflevering.webp" width="320" align="middle" alt="Del rumoversigt viser Musiklokale, to dele, ét åbent spørgsmål og knappen Klargør ZIP."></a>
+  <a href="billeder/offline-rapport.webp"><img src="billeder/offline-rapport.webp" width="320" align="middle" alt="Udsnit af den eksporterede HTML-rapport. R-014 står med mål, tilstand, uafklarede felter og et linket vægfoto."></a>
+</p>
+
+**Del rumoversigt** viser, hvad du afleverer. Her er der to dele og ét åbent spørgsmål. Med **Klargør ZIP** kan du aflevere et rum eller hele projektet, også uden net. Dine egne feltfotos følger med som originalfiler.
+
+**Modtagerens rapport** åbner direkte i en browser. Udsnittet er fra `oversigt.html` i musiklokalets udpakkede prøvearkiv. Her kan kollegaen læse, at R-014 har en lille bule, og åbne vægfotoet.
+
+Arkivets `README.md` viser vejen fra rumoversigten til hver enkelt dels pas. Et AI-værktøj kan følge de samme spor gennem `manifest.json` og ID-registeret. Både dine rettelser og de spørgsmål, der stadig står åbne, følger med.
 
 Når arkitekten senere leder efter en radiator til skolens nye øvelokale, kan hun gå direkte til vestvæggen ved døren og undersøge bulen, før R-014 kommer med på tegningen.
 
