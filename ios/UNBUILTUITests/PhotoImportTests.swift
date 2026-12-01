@@ -365,6 +365,39 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertTrue(app.buttons["Luk"].waitForExistence(timeout: 5))
     }
 
+    @MainActor func testSavedRoomPhotoOffersManualInventoryWithUnavailableLocalVision() throws {
+        launchDeletionTest()
+        let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
+        try addTestPhoto(Data(contentsOf: wall))
+        tap("Stationshuset")
+        tap("Start rum")
+        importLatest()
+        _ = try musicRoomSuggestionCount()
+        tap("Gennemgå rum")
+        tap("part-F-001")
+        tap("Åbn vægfoto")
+        tap("Find flere dele")
+        if #unavailable(iOS 27) {
+            XCTAssertTrue(app.staticTexts["Flere billedforslag kræver iOS 27 og Apple Intelligence."].waitForExistence(timeout: 5))
+        }
+        captureComparison("Fotogennemgang på simulator")
+        tap("Tilføj del manuelt")
+        let name = app.textFields["Navn"]
+        name.tap()
+        name.typeText("Nodestativ ved vinduet")
+        tap("Gem")
+        XCTAssertTrue(app.buttons["Tilføj del manuelt"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let closeReview = try XCTUnwrap(app.buttons.matching(identifier: "Luk").allElementsBoundByIndex.first(where: \.isHittable))
+        closeReview.tap()
+        tap("Luk")
+        tap("back")
+        for _ in 0..<3 where !app.buttons["part-M-001"].isHittable { app.swipeUp() }
+        tap("part-M-001")
+        XCTAssertTrue(app.staticTexts["Nodestativ ved vinduet"].exists)
+        tap("Åbn vægfoto")
+        XCTAssertTrue(app.buttons["Find flere dele"].exists)
+    }
+
     @MainActor func testImportFindsObjectsReadsIndependentLabelAndReopensOriginals() throws {
         continueAfterFailure = false
         app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]

@@ -5,6 +5,7 @@ struct PhotoSelection: Identifiable {
     let name: String
     let caption: String
     let deletion: DeletionRequest?
+    var reviewTarget: PhotoReviewTarget?
     var id: String { name }
 }
 
@@ -12,6 +13,7 @@ extension PhotoSelection {
     init(job: PhotoJob, pid: UUID, caption: String) {
         name = job.photo.assetPath
         self.caption = caption
+        reviewTarget = PhotoReviewTarget(job: job, projectID: pid)
         let consequence = job.photo.partID == nil
             ? "Vægfotoet og alle dets billedforslag slettes permanent fra rummet. Dele, der kun er fundet på dette foto, forsvinder fra listen. Egne registreringer og rettelser bevares."
             : "Nærfotoet og dets billedforslag slettes permanent. Tekst, du har bekræftet fra dette foto, fjernes også."
@@ -138,6 +140,9 @@ struct PartView: View {
                     }
                 }
                 LineRow(title: "Type", value: part.kind, bold: true, source: part.typeSource, height: 71) { edit = true }
+                if let confirmation = part.photoConfirmation {
+                    Text(confirmation.description).font(.footnote).foregroundStyle(Palette.secondary)
+                }
                 LineRow(title: "Synlig farve", value: part.visibleColor?.value ?? "Ukendt", bold: true,
                         source: part.visibleColor?.origin.label) { edit = true }
                 LineRow(title: "Tilstand", value: part.condition, bold: true, height: 50) { edit = true }
@@ -204,14 +209,20 @@ struct PartView: View {
 struct ManualPartSheet: View {
     let pid: UUID
     let room: Room
+    var original: PhotoReviewTarget?
     @Environment(FieldBook.self) private var book
     var body: some View {
         let part = Part(id: book.nextPartID(prefix: "M"), name: "", wall: "", position: "", kind: "Ukendt",
-                        typeSource: "Angivet af registrant", width: nil, condition: "Ikke vurderet", photo: nil)
+                        typeSource: "Angivet af registrant", width: nil, condition: "Ikke vurderet",
+                        photo: original.flatMap { book.original(for: $0)?.assetPath })
         PartEditor(room: room.name, part: part, creating: true,
-                   wallPhotos: PhotoJob.originals(in: book.photoJobs[room.id] ?? [])
+                   wallPhotos: original != nil ? [] : PhotoJob.originals(in: book.photoJobs[room.id] ?? [])
                        .filter { $0.task == PhotoAnalysis.detectionTask.task }.map(\.photo)) { updated in
-            book.updateRoom(pid, room.id) { $0.parts.append(updated) }
+            if let original {
+                try book.addManualPart(updated, from: original)
+            } else if !book.updateRoom(pid, room.id, { $0.parts.append(updated) }) {
+                throw MotorError(book.storageError ?? "Registreringen kunne ikke gemmes.")
+            }
         }
     }
 }
@@ -221,12 +232,13 @@ struct PartEditor: View {
     let creating: Bool
     let wallPhotos: [MotorPhoto]
     let originalEstimate: (width: Double, method: String)?
-    let save: (Part) -> Void
+    let save: (Part) throws -> Void
     @State private var draft: Part
     @State private var width: String
+    @State private var saveError: String?
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: String?
-    init(room: String, part: Part, creating: Bool, wallPhotos: [MotorPhoto] = [], save: @escaping (Part) -> Void) {
+    init(room: String, part: Part, creating: Bool, wallPhotos: [MotorPhoto] = [], save: @escaping (Part) throws -> Void) {
         self.room = room
         self.creating = creating
         self.wallPhotos = wallPhotos
@@ -280,6 +292,7 @@ struct PartEditor: View {
                 }
             }
         } footer: {
+            if let saveError { Text(saveError).font(.footnote) }
             ActionGroup {
                 ActionButton("Annuller", .outline) { dismiss() }
                 ActionButton("Gem") {
@@ -287,8 +300,8 @@ struct PartEditor: View {
                     draft.colorOverride = draft.colorOverride?.trimmingCharacters(in: .whitespacesAndNewlines)
                     if let surface = draft.surface, surface.jobID == nil { draft.surface = .manual(surface.value ?? "") }
                     draft.width = parsedWidth
-                    save(draft)
-                    dismiss()
+                    do { try save(draft); dismiss() }
+                    catch { saveError = error.localizedDescription }
                 }.disabled(!valid)
             }
         }
@@ -421,6 +434,7 @@ struct CloseupView: View {
 struct PhotoView: View {
     let photo: PhotoSelection
     @State private var deletion: DeletionRequest?
+    @State private var reviewing = false
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -432,9 +446,16 @@ struct PhotoView: View {
                 }
             }.padding(.horizontal, 14)
             ZoomPhoto(name: photo.name).padding(.horizontal, 12).accessibilityLabel(photo.caption)
-            Text(photo.caption).font(.body).frame(maxWidth: .infinity).padding(.vertical, 40)
+            Text(photo.caption).font(.body).frame(maxWidth: .infinity).padding(.vertical, 20)
+            if photo.reviewTarget != nil {
+                ActionButton("Find flere dele", .cameraOutline) { reviewing = true }
+                    .padding(.horizontal, 18).padding(.bottom, 18)
+            }
         }.foregroundStyle(.white).background(.black).preferredColorScheme(.dark)
         .confirmingDeletion($deletion) { dismiss() }
+        .sheet(isPresented: $reviewing) {
+            if let target = photo.reviewTarget { PhotoPartReviewSheet(target: target) }
+        }
     }
 }
 

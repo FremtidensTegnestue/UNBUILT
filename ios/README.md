@@ -33,6 +33,12 @@ I rummets **Tag foto** viser søgeren genkendte bygningsdele med danske navne og
 
 **Skovvang Skole** og **Registrér eksempel** viser fortsat prøvekataloget. Her kan du afprøve dubletter, fælles type, søgning og deling. Skoleinteriøret på startsiden er et AI-genereret illustrationsfoto. Prøvekatalogets dokumentationsbilleder stammer fra [skærmmockupperne](../mockups/skaerme).
 
+### Find flere dele på et rumfoto
+
+Åbn det gemte vægfoto under **Rumfotos** eller på en registrering, og vælg **Find flere dele**. På en iPhone med iOS 27 og Apple Intelligences lokale billedmodel får du forslag til synlige bygningsdele og inventar ud over kameraets faste typer. Hvert forslag har et dansk navn og en placering på billedet. Tryk **Bekræft** på den del, du kan genkende. Registreringen og dens delpas i ZIP-pakken knytter forslaget og din bekræftelse til originalfotoet.
+
+Vælg **Tilføj del manuelt** for at skrive dit eget navn og din egen type på samme foto. Den mulighed findes også på ældre iPhones, og når den lokale model er slået fra eller endnu ikke er klar.
+
 ### Scan med LiDAR
 
 Åbn et igangværende rum på en iPhone med LiDAR og vælg **Scan rum med LiDAR**. Giv kameraadgang, ret telefonen mod en oplyst væg med tydelige detaljer og bevæg den langsomt. RoomPlans kameravisning tegner de registrerede konturer på vægge og åbninger og viser rummodellen undervejs. Når sporingen er stabil, kan du trykke på **Tag billede**. Hvert tryk på den aktive knap gemmer ét foto af det aktuelle motiv sammen med kameraets placering. Du kan også gennemføre hele opmålingen uden at tage fotos. **Afslut scanning** gemmer de seneste flader og bringer dig tilbage til rummet. Efter en afbrydelse kan **Start scanning igen** åbne kameraet i samme rum. Hver start har sit eget koordinatsystem.
@@ -139,6 +145,14 @@ Byggeressourcen ligger i `ios/UNBUILT/Models/BuildingParts.mlpackage`. En gentag
 ## Test
 
 **Product → Test** kører Swift-test af Rust-broen, migration, billedanalyse og feltbesøgets brugerflade. På simulatoren opretter fotoimporttestene et vægfoto, et læsbart nærfoto og et billede uden fund i testtelefonens Fotos-bibliotek. De vælger billederne gennem iOS’ billedvælger, bekræfter et tekstforslag og genåbner originalerne efter genstart. UI-testene bruger et separat lokalt katalog og gendanner egne eksempler ved teststart.
+
+Kør fotogennemgangen med Apples billedmodel på en tilsluttet, oplåst iPhone med iOS 27, Apple Intelligence og udviklersignering. Testen importerer køkkenfotoet fra testbundtet og gemmer modellens faktiske navne og placeringer som et XCTest-bilag. Hvis modellen er utilgængelig, angiver testen årsagen som en oversprunget test.
+
+```sh
+TEST_RUNNER_UNBUILT_DEVICE_PHOTO_REVIEW=1 xcodebuild -project ios/UNBUILT.xcodeproj -scheme UNBUILT \
+  -destination "id=$PHONE_UDID" DEVELOPMENT_TEAM="$SIGNING_TEAM" -parallel-testing-enabled NO \
+  -only-testing:UNBUILTTests/PhotoPartReviewTests/testOnDeviceVisionFindsVisibleInventoryInKitchen test
+```
 
 På simulatoren fører `UNBUILTTests/PhotoViewfinderTests` musiklokalet gennem fotokameraets videodelegat og den lokale YOLOE-model. Testen vedlægger et billede af søgeren før udløsning, kontrollerer maskerne ved motivskift og verificerer, at kun den gemte original skaber observationer.
 

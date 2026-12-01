@@ -64,6 +64,7 @@ enum ArchiveNavigation {
         let visibleColor: Field<String>
         let visibleSurface: SurfacePassport?, substrateStatus = "unknown"
         let note: String?, detection: DetectionEvidence?, photos: [Photo], ocr: [ExportPackage.OCR]
+        let photoConfirmation: ConfirmedPhotoPart?
         let geometryPath: String?, sourceAnalyses: [Job]
     }
 
@@ -131,6 +132,7 @@ enum ArchiveNavigation {
                                           method: part.visibleColor?.origin.label),
                       visibleSurface: surface, note: part.note.isEmpty ? nil : part.note,
                       detection: detection, photos: photos, ocr: ocr,
+                      photoConfirmation: part.photoConfirmation,
                       geometryPath: part.geometry.flatMap { geometry[$0.epochID] }, sourceAnalyses: analyses)
     }
 

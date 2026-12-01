@@ -71,6 +71,7 @@ struct RemovedEvidence {
         if let photo = part.photo, paths.contains(photo) || examples[part.id]?.contains(photo) == true { return true }
         return (part.platePhoto && examples[part.id]?.contains("plate") == true)
             || part.detection.map { photos.contains($0.photoID) } == true
+            || part.photoConfirmation.map { photos.contains($0.photoID) } == true
             || part.plateConfirmationPhotoID.map(photos.contains) == true
             || part.surface?.jobID.map(surfaceJobs.contains) == true
     }
@@ -149,7 +150,11 @@ private extension Room {
         }
         if !retired.isEmpty { retiredPartNumbers = retired }
         sources.removeAll { removed.contains($0.id) }
+        photoPartReviews?.removeAll { removedPhotos.contains($0.photoID) }
         for i in sources.indices {
+            if let confirmation = sources[i].photoConfirmation, removedPhotos.contains(confirmation.photoID) {
+                sources[i].photoConfirmation = nil
+            }
             if sources[i].photo.map(removedPaths.contains) == true {
                 sources[i].photo = nil
                 sources[i].photoColor = nil

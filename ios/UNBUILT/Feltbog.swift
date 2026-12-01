@@ -38,6 +38,7 @@ struct Part: Codable, Identifiable, Hashable {
     var geometry: SpatialLocation?
     var geometryCategory: String?
     var surface: SurfaceDecision?
+    var photoConfirmation: ConfirmedPhotoPart?
 
     var asksForPlate: Bool { needsPlate && plateAnswer == nil }
     var shortLocation: String { [wall, id].filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -85,6 +86,7 @@ struct Room: Identifiable, Codable {
     var geometry: [RoomGeometryReference]?
     var deletedSurfaces: [RoomSurfaceID]?
     var retiredPartNumbers: [String: Int]?
+    var photoPartReviews: [PhotoPartReview]?
     var previousTypes: [String: FormerType] = [:]
     var openQuestions: [String] {
         var result = plateQuestions.map { "Kan mærkepladen aflæses? · " + $0.id }

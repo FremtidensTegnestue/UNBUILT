@@ -148,7 +148,7 @@ enum ExportPackage {
                 let entry = try native?.assetPath ?? fixturePath(path, fixtures: &fixtures)
                 photos.append(Photo(observationID: source.id, path: entry, caption: source.shortLocation, photoID: native?.id))
             }
-            if let id = source.detection?.photoID, !photos.contains(where: { $0.photoID == id }) {
+            for id in [source.detection?.photoID, source.photoConfirmation?.photoID].compactMap({ $0 }) where !photos.contains(where: { $0.photoID == id }) {
                 guard let original = originalsByID[id] else { throw MotorError("Analysens originalfoto mangler: " + id.uuidString) }
                 photos.append(Photo(observationID: source.id, path: original.assetPath, caption: source.shortLocation, photoID: id))
             }
@@ -229,7 +229,7 @@ enum ExportPackage {
                      "Målemetode", "Tilstand", "Note", "Mærkeplade", "Originalfotos", "Samlet med", "Dubletvurdering",
                      "Åbne spørgsmål", "Kilde-ID’er", "Forskelle", "Uafklarede felter", "Tekstforslag · OCR", "Registreret af", "Sammenhold af observationer",
                      "Synlig overflade", "Status for overflade", "Overfladens fotokilde og udsnit", "Beskrivelse af synlig overflade",
-                     "Synlig farve og kilde", "LiDAR-estimat · bredde × højde (cm) og fotokilde"]]
+                     "Synlig farve og kilde", "LiDAR-estimat · bredde × højde (cm) og fotokilde", "Bekræftede billedforslag fra rumfoto"]]
         for room in manifest.rooms {
             for record in room.parts {
                 let p = record.part
@@ -249,6 +249,10 @@ enum ExportPackage {
                     guard let ref = source.detection, let estimate = ref.detection.lidarFrontEstimate else { return nil }
                     return source.id + " · " + estimate.dimensions + " · " + ref.photoSource
                 }
+                let confirmations = record.sources.compactMap { source -> String? in
+                    guard let ref = source.photoConfirmation else { return nil }
+                    return source.id + " · " + ref.description + " · " + ref.photoID.uuidString
+                }
                 rows.append([manifest.project, room.name, p.id, p.name, p.wall, p.position, p.kind, p.typeSource,
                              p.width.map { String($0) } ?? "", p.width == nil ? "" : p.widthSource,
                              p.condition, p.note, plateAnswers.joined(separator: " | "), Set(record.photos.map(\.path)).sorted().joined(separator: " | "),
@@ -261,7 +265,7 @@ enum ExportPackage {
                              surfaces.filter { !$0.suggestions.isEmpty }.map { $0.sourceID + " · " + $0.sourceDescription }.joined(separator: " | "),
                              surfaces.map { $0.sourceID + " · " + $0.summary }.joined(separator: " | "),
                              record.sources.map { $0.id + " · " + ($0.visibleColor?.description ?? "Ukendt") }.joined(separator: " | "),
-                             estimates.joined(separator: " | ")])
+                             estimates.joined(separator: " | "), confirmations.joined(separator: " | ")])
             }
         }
         return "\u{feff}" + rows.map { $0.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: ",") }
@@ -303,7 +307,8 @@ enum ExportPackage {
         let fields = [("Navn", p.name), ("Væg", p.wall), ("Placering", p.position), ("Type", p.kind + " · " + p.typeSource),
                       ("Bredde", p.widthText + (p.width == nil ? "" : " · " + p.widthSource)), ("Tilstand", p.condition),
                       ("Synlig farve", p.visibleColor?.description ?? "Ukendt"),
-                      ("Note", p.note), ("Mærkeplade · angivet af registrant", p.plateAnswer ?? "")]
+                      ("Note", p.note), ("Mærkeplade · angivet af registrant", p.plateAnswer ?? ""),
+                      ("Bekræftet billedforslag", p.photoConfirmation?.description ?? "")]
         return "<dl>" + fields.filter { !$0.1.isEmpty }.map { "<dt>\(escape($0.0))</dt><dd>\(escape($0.1))</dd>" }.joined() + "</dl>"
     }
     private static func html(_ manifest: Manifest) -> String {
