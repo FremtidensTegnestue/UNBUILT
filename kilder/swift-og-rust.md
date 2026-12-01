@@ -1,0 +1,22 @@
+# Swift og Rust i den lokale iPhone-app
+
+Forslag til første prototype, 1. december 2026. Swift står for det, der sker på iPhone-skærmen og i kameraet. Rust holder styr på, hvad projektet husker fra rum til rum og efter en afbrydelse. Arbejdsdelingen konkretiserer de 23 kald fra rumscan til aflevering. [Diagram med alle 23 kald](../diagrammer/appens-arkitektur.html) · [Oprindeligt koncept](koncept-og-arkitektur.md)
+
+## Fra nøglefoto til katalog
+
+1. **Optagelse.** SwiftUI viser rumgennemgangen. Swift håndterer kamera, taleinput og én fælles ARKit-session med RoomPlan. Swift gemmer originalfotoet på telefonen sammen med et stabilt foto-ID og kameraets position og orientering i rummet. Rust registrerer foto-ID, filreference, rum og kamerastilling i projektkataloget og opretter et analysejob i en vedvarende kø. Swift kan gentage registreringen med samme foto-ID efter en afbrydelse uden at oprette et ekstra job. [Apple om RoomPlan med egen AR-session](https://developer.apple.com/documentation/roomplan/roomcapturesession/init%28arsession%3A%29)
+2. **Analyse.** Swift henter et ventende Apple-job fra Rust, læser billedet og kører detektoren med Vision og Core ML. Swift afleverer resultatet med jobbets ID. Rust gemmer observationen og markerer jobbet afsluttet i samme transaktion. Genstart kan dermed genoptage et ufærdigt job, og en gentagen aflevering giver samme observation. Når en beskrivelse er ønsket, er MLX Swift med Qwen en separat, valgfri mulighed. [MLX Swift](https://github.com/ml-explore/mlx-swift) · [Modelresearch om Qwen](modelresearch.md)
+3. **Match.** Rust sammenholder observationens billedområde, kamerastillingen og rumgeometrien med kendte dele i 3D. Et nyt foto af radiatoren ved døren kan dermed føjes til R-014. Radiatoren under vinduet beholder R-015, selv hvis begge billeder får samme typeforslag. Ved tvivl viser SwiftUI begge stedfotos, så registranten kan afgøre, om det er samme del. [Feltbesøget i musiklokalet](../mockups/index.html)
+4. **Rettelse og aflevering.** Rust ejer del-ID’er, katalogets rettelser og historikken, som gør det muligt at fortryde. Retter registranten begge radiatorers type, beholder hver del sine egne mål, fotos og tilstandsoplysninger. Bulen tilhører fortsat R-014. Rust samler katalog, fotos, rapport og rumgeometri i en ZIP. Swift åbner iOS’ delingsark, når registranten vælger at aflevere.
+
+## Hvad krydser grænsen?
+
+Swift og Rust udveksler foto- og job-ID’er, filreferencer, kamerastilling og små resultatposter. Kameraets løbende billed- og dybdebuffere bliver i den native iOS-kode. UniFFI er en kandidat til at generere Swift-bindinger til Rust-kernen. [UniFFI om Swift-bindinger](https://mozilla.github.io/uniffi-rs/latest/swift/overview.html)
+
+Rust kan selv udføre et analysejob gennem ONNX Runtime, hvis detektoren kan eksporteres til ONNX, og dens operatorer understøttes på telefonen. Begge veje afleverer samme observation med job-ID, foto-ID, modelnavn og modelversion, klasseforslag, score og enten en boks i originalfotoets koordinater eller en filreference til en maske med kendt placering i billedet. Dermed kan samme 3D-match bruges for begge veje. ONNX Runtimes Core ML Execution Provider kan sende understøttede dele af modellen til Core ML. [ONNX Runtime til mobil](https://onnxruntime.ai/docs/get-started/with-mobile.html) · [Core ML Execution Provider](https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html)
+
+## Første afprøvning på en fysisk iPhone 16 Pro
+
+Forudindlæs én detektor og sæt telefonen i flytilstand. Fotografér de to radiatorer og tag et ekstra nærfoto af R-014. Afbryd appen efter lagring af originalen og igen under et analysejob. Genåbn efter hver afbrydelse. Kontrollér, at alle originaler kan åbnes, køen afslutter hvert job én gang i kataloget, og nærfotoet knyttes til R-014, mens R-015 beholder sit ID. Ret fælles type, fortryd, og kontrollér begge dele og bulen ved døren. Aflever via delingsarket til lokal lagring og åbn ZIP-filen. Følg hver registrering tilbage til dens originalfoto.
+
+Sammenlign derefter samme detektor i Core ML og ONNX Runtime med samme vægte, billeder, forbehandling og tærskler. Sammenhold fund og placering med håndmarkerede radiatorer, og mål p95-tid pr. foto, højeste RAM-forbrug og telefonens termiske tilstand gennem gentagne rumrunder. Registrér hvilken execution provider ONNX Runtime bruger, så forskelle kan fortolkes. Målingerne skal afgøre, hvor detektoren køres i næste prototype. De er endnu ikke udført.
