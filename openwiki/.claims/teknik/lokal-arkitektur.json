@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:562d6c30d027f8c1a548be2c78154a022cdb1714a5959f57be54cb9bfda5a73a",
+  "pageVersion": "sha256:0978bcc74343467205cd47a5b9261c83e710533def85c5a2edf61222181202a3",
   "claims": [
     {
       "id": "claim_d882bf22e0ea4fe1879503ce41df274a",
@@ -51,10 +51,50 @@
           "version": "repo-lines-v1:sha256:7758b974de126b27c400460ba514f6bd6f7f1ca4e49ddccf3ba4b2540b4abe9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzc1OGI5NzRkZTEyNmIyN2M0MDA0NjBiYTUxNGY2YmQ2ZjdmMWNhNGU0OWRkY2NmM2JhNGIyNTQwYjRhYmU5ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzc1OGI5NzRkZTEyNmIyN2M0MDA0NjBiYTUxNGY2YmQ2ZjdmMWNhNGU0OWRkY2NmM2JhNGIyNTQwYjRhYmU5ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZThlMjUzZDRkMTAyZjQzMDk1ZjlkMmExNjA1MjE5MmZhMjJjZjI2OTRhN2IyZTQyMGMyNzM3NjdiM2UzNDM2OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjU5NzFlYzA3MzBhNzg2ZjY3OTE4MDdmOTY0M2UzMjcyZTk3ODc3NTU0YWQ0OWU0OWFjNDliNmVmNTExYzJlNyJ9"
         }
       ]
+    },
+    {
+      "id": "claim_47c0d82453c04e9498afc83901f76f65",
+      "statement": "I prototypeforslaget gemmer Swift originalfotoet, mens Rust registrerer ID, filreference og kamerastilling og ejer analysekøen.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/swift-og-rust.md#L7-L8",
+          "version": "repo-lines-v1:sha256:8c63c4252b49ef8e751b0fc09d6cfe44b25ba3a57294a8e6c3260dc02ee43fc1:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Y1ZTkyMTcyNWZlYTc0YWI3YzJiMzc1MmFiNjk2OWQyMGJkYjY1OGYzMzMyNDk2NDQ5NjkwODZiMWJkOTIzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTcyZThjM2U2NGMwOTI0OWZkZTM0MmNiNTcwMTBiN2JkZGQ1NGI0NmViYzZlMGFjOTE2NzBiZjM5Njk1M2Q0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmIwZTVlNWY4Y2JiNjI1NDJjY2E0NTcwN2U5YjQ4YjgxMDdkZDk1MjJlOWI1MjQ2ZTlhZGQwNDgwYTg2NjBiOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ5ZTc4ODBhYzg4MGUwOTk4YmZlNGUxNzY3ZmZlM2Y0M2FlMmM5MDc2YzliNzQwNTczMWJiNGFmZjI5YTQ1ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_578451846d62479ab0e39ecc15977c94",
+      "statement": "Forslaget lader Swift levere Apple-resultater og Rust levere ONNX-resultater i samme observationsformat til 3D-match.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/swift-og-rust.md#L14-L16",
+          "version": "repo-lines-v1:sha256:cf5287a6936bbb83dee6c544bf2263c70a2fb5a2660fdd86f6e09429f6c801ed:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWJjMGJmYTYyN2IzMThiZDRlYzNiODVjNWRhNDFjMjZkMTI5YmFlNDhmMjg3ZTdjZDE3ZGQ2NjBhODRmMWZlOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWUxOTVhNWY1NjNlNDRiZjExZjQ3YzRkMzA3NmJjY2U2OWZkNjUzZWRlNzU0NmU2NTllNTM1ZWU1NWI0MWRmMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTBjZTg0OWZjOTcwNjMxMWVlMDExODE2ZTVlN2EwMjgzYjE3NTAzYzQ2MTJjNGM2NmVkZTY0NzVlOTZiOGIwZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDUyNjYzYWUyNTIwNTUwMzY1MjZlYTA0MTRmYzE5NzM3ZTg0YTJjZTcxZGE3ZTE4MjcwYTA4ZDJiZDczZDE3OSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3cc43b6b7872410ba40caceca0b1d575",
+      "statement": "Kernen i Rust foreslås at eje stabile del-ID’er, rettelseshistorik og eksport til iOS’ delingsark.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/swift-og-rust.md#L9-L10",
+          "version": "repo-lines-v1:sha256:3fc8588691384ba7469281c47aa1990e3b5969022ab809243a699d60a4590752:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODZhYTZlMTU3YjY3NjllOGMwYmE0NzUyN2Q4ZTU4ZThiOWJmYjE2ZTQ4YTczNjZmMTQwOTg0ZmQ1ZTMzYTgzYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2NkNmIwNDRlNDIyODM4ZTAxNzk0NzQyMzY5MDhhMWMzOWUwMWRjZThlMDk0YWMyYjNiZmIwZTBhMGMzZWNlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGI0NzQwZGNhMzM3MjIyNTI0NzA0NTAzMmUyMDI0NTI3ZmRmYzY5MWU2YTc3NDU4ZTdmMWFlZGU0ZjcxZWQ1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTBjZTg0OWZjOTcwNjMxMWVlMDExODE2ZTVlN2EwMjgzYjE3NTAzYzQ2MTJjNGM2NmVkZTY0NzVlOTZiOGIwZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6128cc28024c452ba916ef360b771c04",
+      "statement": "Den foreslåede offlineprøve efterfølges af en sammenligning af samme detektor på iPhone 16 Pro.",
+      "evidence": [
+        {
+          "resource": "repo://kilder/swift-og-rust.md#L18-L22",
+          "version": "repo-lines-v1:sha256:ac69018f8404825262a86af2c1926a17769a7e780a4aebef4a1a6d1c020a5a9c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzI5ZjhhZTA3ZWMzNmMzZDQyMjZlMThiMjZlZGQzODc5ZWJkZmJmYmI4MDU0MWYzMDgwMjM5MjFkOWU4MWY1MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmU0NTQ3ZDFjMDc2NGE4OTIxNmViNGM5NzQxNjgxMzNlMjI5NzYzNDQ0OTMwNTkyYTI1ZWNhMzg5MjJjODQ1OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzllMzlmMTQ2NTU1OWIxNWZiZmRlMzk2ZjIzYTUwM2M4OWM4N2U2MDljNzZjNGVkNzEzM2FiMzIyOWJhNWJlMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T09:55:24.576Z"
+    "at": "2026-12-01T11:32:39.070Z"
   }
 }

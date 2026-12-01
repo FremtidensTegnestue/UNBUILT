@@ -16,11 +16,11 @@
       "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
     },
     "/openwiki/feltarbejde/skaermmockups.md": {
+      "gitHead": "c86728d26511deec018590147fbd5271372e27ac",
+      "sourceFingerprint": "sha256:99f26140e48dd837adfbc6e46faf19d29d26b7ae932d71d555159fc900b7b489",
       "pageVersion": "sha256:e906dad3d97f2842985396c1be296b841fb3427f3413fb4ef3ac699be6073cd3",
       "completedBy": "codex",
-      "completedRunId": "33b4b935-e621-4225-822b-d232757413a6",
-      "gitHead": "c86728d26511deec018590147fbd5271372e27ac",
-      "sourceFingerprint": "sha256:99f26140e48dd837adfbc6e46faf19d29d26b7ae932d71d555159fc900b7b489"
+      "completedRunId": "33b4b935-e621-4225-822b-d232757413a6"
     },
     "/openwiki/koncept/formaal.md": {
       "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
@@ -51,11 +51,11 @@
       "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
     },
     "/openwiki/quickstart.md": {
+      "gitHead": "c86728d26511deec018590147fbd5271372e27ac",
+      "sourceFingerprint": "sha256:99f26140e48dd837adfbc6e46faf19d29d26b7ae932d71d555159fc900b7b489",
       "pageVersion": "sha256:4cbd06d57cd71848372a203672d0c3f6001e445af6c7306ab8cba94d39ec8675",
       "completedBy": "codex",
-      "completedRunId": "33b4b935-e621-4225-822b-d232757413a6",
-      "gitHead": "c86728d26511deec018590147fbd5271372e27ac",
-      "sourceFingerprint": "sha256:99f26140e48dd837adfbc6e46faf19d29d26b7ae932d71d555159fc900b7b489"
+      "completedRunId": "33b4b935-e621-4225-822b-d232757413a6"
     },
     "/openwiki/teknik/arkitekturdiagram.md": {
       "gitHead": "2757ad6d01a7ceab27b760c71cedd09450920803",
@@ -65,11 +65,11 @@
       "completedRunId": "1f76180e-c768-408c-813f-a3fc905642e3"
     },
     "/openwiki/teknik/lokal-arkitektur.md": {
-      "gitHead": "81317e6abb65f69a3acfc56e7115da2d00ed4f53",
-      "sourceFingerprint": "sha256:fe2f19694658f0d7a3f7345891700547c7d8be492712a1d22c73a12598b9d708",
-      "pageVersion": "sha256:562d6c30d027f8c1a548be2c78154a022cdb1714a5959f57be54cb9bfda5a73a",
+      "pageVersion": "sha256:0978bcc74343467205cd47a5b9261c83e710533def85c5a2edf61222181202a3",
       "completedBy": "codex",
-      "completedRunId": "c94a2dad-3de3-4d73-98f5-f468bc498270"
+      "completedRunId": "75dcd29c-d37e-479b-9e03-732c8b38749d",
+      "gitHead": "7d1c5403a7657cdb2c27ee4da7e015f2d5ed93a7",
+      "sourceFingerprint": "sha256:8abc961bd77cd8eabf9b7d0bf85699c62958d76f00555a573c9b2258cd1c856a"
     },
     "/openwiki/teknik/modelkoersel-paa-iphone.md": {
       "gitHead": "24d6ad51294a9d68619b7d74ae62d59aedf343a2",

@@ -8,10 +8,12 @@ sources:
     resource: repo://kilder/koncept-og-arkitektur.md
   - id: openwiki-source-a02a69ed61dd0b0f734c388a
     resource: repo://kilder/primaerkilder.md
-generated: { by: "codex", at: "2026-12-01T09:55:24.576Z" }
+  - id: openwiki-source-019ca813150174d8340a09ef
+    resource: repo://kilder/swift-og-rust.md
+generated: { by: "codex", at: "2026-12-01T11:32:39.070Z" }
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T09:55:24.576Z
+    at: 2026-12-01T11:32:39.070Z
 ---
 
 # Lokal arkitektur
@@ -34,6 +36,12 @@ Denne fordeling er et forslag til at begrænse samtidige modelkørsler, varme og
 ## Den foreslåede iOS-stak
 
 Noten foreslår Swift og SwiftUI til appen, RealityKit til 3D-visning, Core ML til billedmodeller og MLX Swift eller Apples Foundation Models til beskrivelser. SwiftData er kandidat til lokal lagring og PDFKit til rapportering. Materialedata og eksport tænkes platformsuafhængigt. Den konkrete persistensmodel og koblingen mellem kamerabilleder, rumgeometri og objekt-ID skal etableres i en prototype. [Softwareforslaget](../../kilder/koncept-og-arkitektur.md#L484-L509)
+
+## Arbejdsdeling mellem Swift og Rust
+
+I prototypeforslaget gemmer Swift originalfotoet fra den fælles ARKit- og RoomPlan-session. Rust registrerer foto-ID, filreference og kamerastilling, holder styr på analysekøen og knytter fund i 3D til stabile del-ID’er. Swift kan hente et job til Vision og Core ML og aflevere observationen. En egnet ONNX-detektor kan køres fra Rust med samme resultatformat. Rust fører historik over rettelser og samler afleveringspakken, som registranten deler fra iOS.
+
+Den første prøve i flytilstand følger R-014 ved døren og R-015 under vinduet gennem en afbrydelse, en fælles typerettelse, fortrydelse og eksport. En efterfølgende måling på iPhone 16 Pro skal afgøre, hvilken modelkørsel der passer til feltarbejdet. [Læs forslaget og prøveforløbet](../../kilder/swift-og-rust.md)
 
 ## Hvad betyder offline i praksis?
 
