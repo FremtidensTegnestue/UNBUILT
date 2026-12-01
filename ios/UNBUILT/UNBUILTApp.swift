@@ -27,11 +27,26 @@ struct UNBUILTApp: App {
 }
 
 @Observable final class Navigation {
-    var path: [Route] = []
+    private var requestedRoomCamera: Route?
+    var path: [Route] = [] {
+        didSet {
+            if requestedRoomCamera != path.last { requestedRoomCamera = nil }
+        }
+    }
     func push(_ route: Route) { path.append(route) }
     func openNewRoom(projectID: UUID, roomID: UUID, startScanner: Bool) {
         push(.scan(projectID, roomID))
         if startScanner { push(.roomScanner(projectID, roomID)) }
+    }
+    func openNewRoomWithPhoto(projectID: UUID, roomID: UUID, canOpenCamera: Bool) {
+        let room = Route.scan(projectID, roomID)
+        requestedRoomCamera = canOpenCamera ? room : nil
+        push(room)
+    }
+    func takeRoomCameraRequest(projectID: UUID, roomID: UUID) -> Bool {
+        guard requestedRoomCamera == .scan(projectID, roomID) else { return false }
+        requestedRoomCamera = nil
+        return true
     }
     func replace(_ route: Route) {
         if !path.isEmpty { path.removeLast() }

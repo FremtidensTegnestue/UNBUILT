@@ -45,6 +45,12 @@ struct Detection: Codable, Hashable {
     static let labels = ["radiator", "door", "window", "sink", "toilet", "light fixture", "electrical outlet", "cabinet"]
     static let names = ["Radiator", "Dør", "Vindue", "Vask", "Toilet", "Lampe", "Stikkontakt", "Skab"]
     var name: String { Self.labels.firstIndex(of: label).map { Self.names[$0] } ?? label }
+
+    static func countedNames(_ detections: [Self]) -> [String] {
+        Dictionary(grouping: detections, by: \.name).sorted { $0.key < $1.key }.map { name, items in
+            items.count == 1 ? name : "\(name) (\(items.count))"
+        }
+    }
 }
 
 struct DetectionReference: Codable, Hashable {

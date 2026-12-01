@@ -198,14 +198,17 @@ private final class ReplayPhotoCamera: PhotoCameraDevice {
     lazy var connection = AVCaptureConnection(inputPorts: [], output: output)
     let original: Data
     let videoAvailable: Bool
+    let delaysPhoto: Bool
     private let lock = NSLock()
     private var receiver: PhotoCameraFrames?
     private var sample: CMSampleBuffer?
     private var shots = 0
+    private var pendingDelivery: ((Result<Data, Error>) -> Void)?
 
-    init(original: Data, videoAvailable: Bool = true) {
+    init(original: Data, videoAvailable: Bool = true, delaysPhoto: Bool = false) {
         self.original = original
         self.videoAvailable = videoAvailable
+        self.delaysPhoto = delaysPhoto
     }
     var receivedFrames: Bool { lock.withLock { receiver != nil } }
     var captures: Int { lock.withLock { shots } }
@@ -224,8 +227,19 @@ private final class ReplayPhotoCamera: PhotoCameraDevice {
     }
 
     func capture(_ completion: @escaping (Result<Data, Error>) -> Void) {
-        lock.withLock { shots += 1 }
-        completion(.success(original))
+        lock.withLock {
+            shots += 1
+            if delaysPhoto { pendingDelivery = completion }
+        }
+        if !delaysPhoto { completion(.success(original)) }
+    }
+
+    func deliverPendingPhoto(_ result: Result<Data, Error>) {
+        let completion = lock.withLock {
+            defer { pendingDelivery = nil }
+            return pendingDelivery
+        }
+        completion?(result)
     }
 }
 
@@ -415,6 +429,68 @@ final class PhotoViewfinderTests: XCTestCase {
         XCTAssertTrue(first.stillMatches(frame(14, 92), now: 14.1))
         XCTAssertFalse(first.stillMatches(frame(14, 155), now: 14.1))
         XCTAssertFalse(first.stillMatches(frame(14, 90), now: 15))
+    }
+
+    func testNewRoomCameraClosesOnCancelOrInterruptionAndStaysClosed() async throws {
+        let interruptions: [Notification.Name?] = [nil, UIApplication.willResignActiveNotification,
+                                                  AVCaptureSession.wasInterruptedNotification]
+        for interruption in interruptions {
+            let camera = ReplayPhotoCamera(original: Data()), live = LivePartPreview()
+            var closes = 0
+            let controller = CameraController(camera: camera, liveParts: live, closeOnInterruption: true) { result in
+                XCTAssertNil(result)
+                closes += 1
+            }
+            let (window, shutter) = try open(controller)
+            defer { window.isHidden = true }
+            try await waitFor { shutter.isEnabled }
+            if let interruption {
+                NotificationCenter.default.post(name: interruption, object: camera.session)
+            } else {
+                let cancel = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? UIButton }.first { $0.currentTitle == "Annuller" })
+                cancel.sendActions(for: .touchUpInside)
+            }
+            try await waitFor { closes == 1 && !shutter.isEnabled }
+            NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+            shutter.sendActions(for: .touchUpInside)
+            XCTAssertFalse(shutter.isEnabled)
+            XCTAssertEqual(camera.captures, 0)
+            XCTAssertEqual(closes, 1)
+        }
+    }
+
+    func testInterruptionAfterShutterWaitsForFinalPhotoResult() async throws {
+        let original = Data([1, 2, 3])
+        for fails in [false, true] {
+            let camera = ReplayPhotoCamera(original: original, delaysPhoto: true)
+            var finishes = 0
+            let controller = CameraController(camera: camera, liveParts: LivePartPreview(), closeOnInterruption: true) { result in
+                finishes += 1
+                switch result {
+                case .success(let bytes):
+                    XCTAssertFalse(fails)
+                    XCTAssertEqual(bytes, original)
+                case .failure(let error):
+                    XCTAssertTrue(fails)
+                    XCTAssertEqual(error.localizedDescription, "Kamera afbrudt")
+                case nil: XCTFail("Et udløst foto skal aflevere original eller kamerafejl.")
+                }
+            }
+            let (window, shutter) = try open(controller)
+            defer { window.isHidden = true }
+            try await waitFor { shutter.isEnabled }
+            shutter.sendActions(for: .touchUpInside)
+            try await waitFor { camera.captures == 1 }
+            NotificationCenter.default.post(name: AVCaptureSession.wasInterruptedNotification, object: camera.session)
+            let preview = try XCTUnwrap(controller.view.layer.sublayers?.compactMap { $0 as? AVCaptureVideoPreviewLayer }.first)
+            try await waitFor { preview.isHidden }
+            XCTAssertEqual(finishes, 0)
+            NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+            XCTAssertFalse(shutter.isEnabled)
+            camera.deliverPendingPhoto(fails ? .failure(MotorError("Kamera afbrudt")) : .success(original))
+            try await waitFor { finishes == 1 }
+            XCTAssertEqual(camera.captures, 1)
+        }
     }
 
     func testShutterWithoutVideoFramesStillDeliversMusicRoomForAnalysis() async throws {

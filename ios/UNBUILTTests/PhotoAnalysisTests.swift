@@ -5,6 +5,26 @@ import UniformTypeIdentifiers
 @testable import UNBUILT
 
 final class PhotoAnalysisTests: XCTestCase {
+    func testLatestPhotoStatusRequiresItsOwnCompletedResult() throws {
+        let photo = MotorPhoto(photoID: UUID(), roomID: UUID(), assetPath: "originals/room.jpg")
+        let other = MotorPhoto(photoID: UUID(), roomID: photo.roomID, assetPath: "originals/other.jpg")
+        func job(_ state: PhotoJob.State, photo: MotorPhoto, id: Int64 = 10) -> PhotoJob {
+            PhotoJob(id: id, photo: photo, task: PhotoAnalysis.detectionTask.task,
+                     revision: PhotoAnalysis.detectionTask.revision, input: nil, state: state, attempt: 1, error: nil)
+        }
+        let door = Detection(index: 0, label: "door", confidence: 1, box: .zero)
+        let result = try MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [door])
+        let done = job(.done, photo: photo)
+        let observation = PhotoObservation(job: done, result: result)
+        XCTAssertEqual(done.latestPhotoSummary(observation: observation), "Seneste foto · Dør")
+        XCTAssertEqual(job(.pending, photo: photo).latestPhotoSummary(observation: observation), "Seneste foto afventer analyse")
+        XCTAssertEqual(job(.running, photo: photo).latestPhotoSummary(observation: observation), "Analyserer seneste foto …")
+        XCTAssertEqual(job(.retryable, photo: photo).latestPhotoSummary(observation: observation), "Analyse afbrudt")
+        for stale in [job(.done, photo: other), job(.done, photo: photo, id: 11)] {
+            XCTAssertEqual(stale.latestPhotoSummary(observation: observation), "Resultatet for seneste foto er utilgængeligt")
+        }
+    }
+
     private func image(text: String) -> Data {
         let size = CGSize(width: 1050, height: 330)
         let format = UIGraphicsImageRendererFormat()

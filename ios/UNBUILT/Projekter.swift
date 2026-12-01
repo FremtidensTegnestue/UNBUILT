@@ -77,6 +77,12 @@ struct ProjectView: View {
                     navigation.openNewRoom(projectID: project.id, roomID: id, startScanner: RoomScannerSheet.canOpen)
                 }
             }
+            ActionButton("Nyt rum med foto", .outline) {
+                if navigation.path.last == .project(project.id), let id = book.startRoom(project.id) {
+                    navigation.openNewRoomWithPhoto(projectID: project.id, roomID: id,
+                                                    canOpenCamera: PhotoAcquisition.canOpenCamera())
+                }
+            }
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {

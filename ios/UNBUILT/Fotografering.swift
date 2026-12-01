@@ -5,10 +5,16 @@ import UniformTypeIdentifiers
 
 /// The caller receives the bytes produced by the camera or selected by the user.
 struct PhotoAcquisition: View {
+    private enum CameraOpening: Int, Identifiable {
+        case manual, newRoom
+        var id: Self { self }
+    }
+
     var offersCamera = true
     var roomSuggestions = false
+    var takeCameraRequest: () -> Bool = { false }
     let save: (Data, String?, String) async throws -> Void
-    @State private var camera = false
+    @State private var camera: CameraOpening?
     @State private var files = false
     @State private var picker: PhotosPickerItem?
     @State private var working = false
@@ -17,8 +23,8 @@ struct PhotoAcquisition: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                if offersCamera && UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    ActionButton("Tag foto", .camera) { Task { await openCamera() } }
+                if offersCamera && RearPhotoCamera.device != nil {
+                    ActionButton("Tag foto", .camera) { Task { await openCamera(.manual) } }
                 }
                 PhotosPicker(selection: $picker, matching: .images, preferredItemEncoding: .current) {
                     Label("Vælg foto", systemImage: "photo.on.rectangle").frame(maxWidth: .infinity, minHeight: 46)
@@ -31,6 +37,9 @@ struct PhotoAcquisition: View {
             }.disabled(working)
             if working { ProgressView("Behandler foto …").font(.footnote).tint(.white) }
             if let error { Text(error).font(.footnote).accessibilityLabel("Fotofejl. " + error) }
+        }
+        .task {
+            if takeCameraRequest() { await openCamera(.newRoom) }
         }
         .onChange(of: picker) { _, item in
             guard let item else { return }
@@ -56,9 +65,9 @@ struct PhotoAcquisition: View {
                 }
             }
         }
-        .fullScreenCover(isPresented: $camera) {
-            CameraCapture(roomSuggestions: roomSuggestions) { result in
-                camera = false
+        .fullScreenCover(item: $camera) { opening in
+            CameraCapture(roomSuggestions: roomSuggestions, closeOnInterruption: opening == .newRoom) { result in
+                camera = nil
                 if let result {
                     Task { await acquire(source: "Kamera") { (try result.get(), nil) } }
                 }
@@ -77,21 +86,30 @@ struct PhotoAcquisition: View {
         catch { self.error = error.localizedDescription }
     }
 
-    @MainActor private func openCamera() async {
-        guard await AVCaptureDevice.requestAccess(for: .video) else {
+    static func canOpenCamera(available: Bool = RearPhotoCamera.device != nil,
+                              authorization: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)) -> Bool {
+        available && (authorization == .authorized || authorization == .notDetermined)
+    }
+
+    @MainActor private func openCamera(_ opening: CameraOpening) async {
+        let allowed = await AVCaptureDevice.requestAccess(for: .video)
+        guard !Task.isCancelled else { return }
+        guard allowed else {
             error = "Giv adgang til kameraet i Indstillinger, eller vælg et eksisterende foto."
             return
         }
-        camera = true
+        camera = opening
     }
 }
 
 private struct CameraCapture: UIViewControllerRepresentable {
     let roomSuggestions: Bool
+    let closeOnInterruption: Bool
     let finish: (Result<Data, Error>?) -> Void
 
     func makeUIViewController(context: Context) -> CameraController {
-        CameraController(liveParts: roomSuggestions ? LivePartPreview() : nil, finish: finish)
+        CameraController(liveParts: roomSuggestions ? LivePartPreview() : nil,
+                         closeOnInterruption: closeOnInterruption, finish: finish)
     }
     func updateUIViewController(_ controller: CameraController, context: Context) {}
 }
@@ -145,6 +163,14 @@ protocol PhotoCameraDevice: AnyObject {
 }
 
 private final class RearPhotoCamera: NSObject, PhotoCameraDevice, AVCapturePhotoCaptureDelegate {
+    static var device: AVCaptureDevice? {
+        #if targetEnvironment(simulator)
+        nil
+        #else
+        AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+        #endif
+    }
+
     let session = AVCaptureSession()
     private let photo = AVCapturePhotoOutput()
     private let video = AVCaptureVideoDataOutput()
@@ -165,7 +191,7 @@ private final class RearPhotoCamera: NSObject, PhotoCameraDevice, AVCapturePhoto
     }
 
     private func configure(roomSuggestions: Bool) throws {
-        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
+        guard let camera = Self.device else {
             throw MotorError("Kameraet er ikke tilgængeligt.")
         }
         let input = try AVCaptureDeviceInput(device: camera)
@@ -230,6 +256,7 @@ final class CameraController: UIViewController {
     private let visibility = UISwitch()
     private let suggestionsLabel = UILabel()
     private let liveParts: LivePartPreview?
+    private let closeOnInterruption: Bool
     private var receiver: PhotoCameraFrames?
     private var polling: Task<Void, Never>?
     private var presented = false
@@ -239,9 +266,11 @@ final class CameraController: UIViewController {
     private var takingPhoto = false
     private var finished = false
 
-    init(camera: PhotoCameraDevice = RearPhotoCamera(), liveParts: LivePartPreview?, finish: @escaping (Result<Data, Error>?) -> Void) {
+    init(camera: PhotoCameraDevice = RearPhotoCamera(), liveParts: LivePartPreview?, closeOnInterruption: Bool = false,
+         finish: @escaping (Result<Data, Error>?) -> Void) {
         self.camera = camera
         self.liveParts = liveParts
+        self.closeOnInterruption = closeOnInterruption
         self.finish = finish
         super.init(nibName: nil, bundle: nil)
     }
@@ -274,7 +303,12 @@ final class CameraController: UIViewController {
         ])
         if let liveParts { addVisibilitySwitch(liveParts) }
         NotificationCenter.default.addObserver(self, selector: #selector(activate), name: UIApplication.didBecomeActiveNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(deactivate), name: UIApplication.willResignActiveNotification, object: nil)
+        let inactive = closeOnInterruption ? #selector(closeInterruptedCamera) : #selector(deactivate)
+        NotificationCenter.default.addObserver(self, selector: inactive, name: UIApplication.willResignActiveNotification, object: nil)
+        if closeOnInterruption {
+            NotificationCenter.default.addObserver(self, selector: #selector(closeInterruptedCamera),
+                                                   name: AVCaptureSession.wasInterruptedNotification, object: camera.session)
+        }
     }
 
     private func addVisibilitySwitch(_ liveParts: LivePartPreview) {
@@ -356,6 +390,18 @@ final class CameraController: UIViewController {
         shutter.isEnabled = false
         updateFrameDelivery()
         queue.async { [camera] in if camera.session.isRunning { camera.session.stopRunning() } }
+    }
+
+    @objc nonisolated private func closeInterruptedCamera() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.presented else { return }
+            if self.takingPhoto {
+                // The shutter has already stopped frame delivery. Its delegate owns the final result.
+                self.preview.isHidden = true
+                return
+            }
+            self.finishOnce(nil)
+        }
     }
 
     @objc private func toggleSuggestions() {

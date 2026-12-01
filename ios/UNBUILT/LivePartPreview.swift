@@ -195,11 +195,7 @@ final class LivePartOverlay: UIView {
             if marks.count == 6 { break }
         }
         // One focus target lets VoiceOver inspect the current suggestions on demand.
-        let counts = Dictionary(grouping: marks, by: { $0.part.detection.name })
-        let summary = counts.keys.sorted().map { name in
-            let count = counts[name]?.count ?? 0
-            return count > 1 ? "\(name) (\(count))" : name
-        }.joined(separator: ", ")
+        let summary = Detection.countedNames(marks.map(\.part.detection)).joined(separator: ", ")
         isAccessibilityElement = !marks.isEmpty
         if accessibilityValue != summary { accessibilityValue = summary }
         setNeedsDisplay()

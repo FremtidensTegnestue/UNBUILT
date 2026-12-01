@@ -91,18 +91,23 @@ struct ScanView: View {
                     Text("Kameraet er begrænset på denne iPhone. Du kan fortsætte med gemte fotos eller tilføje en del selv.").font(.footnote)
                 }
                 PhotoAcquisition(offersCamera: cameraAuthorization != .denied && cameraAuthorization != .restricted,
-                                 roomSuggestions: true) { bytes, ext, source in
+                                 roomSuggestions: true, takeCameraRequest: {
+                    navigation.takeRoomCameraRequest(projectID: pid, roomID: room.id)
+                }) { bytes, ext, source in
                     try await book.ingest(bytes, photoID: UUID(), projectID: pid, roomID: room.id, fileExtension: ext,
                                           metadata: PhotoCaptureMetadata(source: source))
                 }
                 if let last = walls.last {
                     Button { sheet = .photos } label: {
-                        HStack { Image(systemName: "photo.stack"); Text("Rumfotos (\(walls.count))"); Spacer()
-                            if last.state == .retryable { Text("Analyse afbrudt") }
-                            else if last.state == .done && !room.allSources.contains(where: { $0.detection?.photoID == last.photo.id }) {
-                                Text("Ingen fund på seneste foto")
+                        HStack {
+                            Image(systemName: "photo.stack")
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Rumfotos (\(walls.count))").font(.subheadline.weight(.semibold))
+                                Text(last.latestPhotoSummary(observation: book.photoResults[last.id])).font(.subheadline)
                             }
-                        }.font(.subheadline).frame(minHeight: 40)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote)
+                        }.multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(Rectangle())
                     }
                 }
                 if room.parts.isEmpty && walls.isEmpty {
@@ -137,6 +142,24 @@ struct ScanView: View {
             } else {
                 ManualPartSheet(pid: pid, room: room)
             }
+        }
+    }
+}
+
+extension PhotoJob {
+    func latestPhotoSummary(observation: PhotoObservation?) -> String {
+        switch state {
+        case .pending: return "Seneste foto afventer analyse"
+        case .running: return "Analyserer seneste foto …"
+        case .retryable: return "Analyse afbrudt"
+        case .done:
+            guard let observation, observation.id == id, observation.job.photo.id == photo.id,
+                  observation.result.schema == PhotoAnalysis.detectionsSchema,
+                  let detections = try? observation.result.decode([Detection].self) else {
+                return "Resultatet for seneste foto er utilgængeligt"
+            }
+            guard !detections.isEmpty else { return "Ingen fund på seneste foto" }
+            return "Seneste foto · " + Detection.countedNames(detections).joined(separator: " · ")
         }
     }
 }

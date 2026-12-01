@@ -45,6 +45,42 @@ final class PhotoImportTests: XCTestCase {
         add(attachment)
     }
 
+    @MainActor func testNewPhotoRoomShowsOnlyFindsFromLatestOriginal() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
+        app.launch()
+        let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
+        try addTestPhoto(Data(contentsOf: wall))
+        tap("Åbn projekter")
+        tap("Stationshuset")
+        tap("Nyt rum med foto")
+        XCTAssertTrue(app.buttons["Rum 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Vælg billedfil"].exists)
+        XCTAssertTrue(app.buttons["Tilføj del"].exists)
+        XCTAssertFalse(app.buttons["Tag foto"].exists)
+        XCTAssertFalse(app.buttons["Afslut scanning"].exists)
+        importLatest()
+        let finds = app.staticTexts["Seneste foto · Dør · Radiator (2)"]
+        XCTAssertTrue(finds.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Rumfotos (1)"].exists)
+        captureComparison("Seneste rumfoto · musiklokalet")
+
+        let size = CGSize(width: 350, height: 240)
+        let blank = UIGraphicsImageRenderer(size: size).pngData { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        try addTestPhoto(blank)
+        importLatest()
+        XCTAssertTrue(app.staticTexts["Ingen fund på seneste foto"].waitForExistence(timeout: 20))
+        XCTAssertFalse(finds.exists)
+        XCTAssertTrue(app.staticTexts["Rumfotos (2)"].exists)
+        XCTAssertTrue(app.staticTexts["3 mulige dele"].exists)
+        tap("back")
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.containing(.staticText, identifier: "Rum 2").firstMatch.exists)
+    }
+
     @MainActor func testRevisitSameRoomCompareTwoRegistrationsAndUndo() throws {
         continueAfterFailure = false
         app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]

@@ -11,6 +11,32 @@ final class SpatialCaptureTests: XCTestCase {
     let epoch = UUID()
 
     @MainActor
+    func testNewPhotoRoomRequestsStillCameraOnceAndReturnsToTheSameRoom() {
+        let projectID = UUID(), roomID = UUID()
+        let roomPath: [Route] = [.project(projectID), .scan(projectID, roomID)]
+        for available in [false, true] {
+            for authorization: AVAuthorizationStatus in [.authorized, .notDetermined, .denied, .restricted] {
+                let navigation = Navigation()
+                navigation.push(.project(projectID))
+                let canOpen = PhotoAcquisition.canOpenCamera(available: available, authorization: authorization)
+                navigation.openNewRoomWithPhoto(projectID: projectID, roomID: roomID, canOpenCamera: canOpen)
+                XCTAssertEqual(navigation.path, roomPath)
+                XCTAssertFalse(navigation.takeRoomCameraRequest(projectID: projectID, roomID: UUID()))
+                XCTAssertEqual(navigation.takeRoomCameraRequest(projectID: projectID, roomID: roomID),
+                               available && [.authorized, .notDetermined].contains(authorization))
+                XCTAssertFalse(navigation.takeRoomCameraRequest(projectID: projectID, roomID: roomID))
+                XCTAssertEqual(navigation.path, roomPath)
+            }
+        }
+        let navigation = Navigation()
+        navigation.push(.project(projectID))
+        navigation.openNewRoomWithPhoto(projectID: projectID, roomID: roomID, canOpenCamera: true)
+        _ = navigation.path.popLast()
+        navigation.push(.scan(projectID, roomID))
+        XCTAssertFalse(navigation.takeRoomCameraRequest(projectID: projectID, roomID: roomID))
+    }
+
+    @MainActor
     func testNewRoomOpensScannerOnlyWhenCameraCanStartAndReturnsToSavedRoom() {
         let projectID = UUID(), roomID = UUID()
         let roomPath: [Route] = [.project(projectID), .scan(projectID, roomID)]
