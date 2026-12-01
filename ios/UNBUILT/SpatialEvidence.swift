@@ -16,6 +16,8 @@ struct FrameEvidence: Codable {
     var depthPath: String?
     var depthStatus: String?
     var frameSemantics: UInt?
+    /// Portion of the upright image visible in the scanner at capture time.
+    var visibleImageRect: CGRect?
 }
 
 /// A calibrated line of sight. A wall intersection describes its backdrop, never the object's measured position.
@@ -138,7 +140,7 @@ struct SpatialProjector {
         }
     }
 
-    private func ray(_ point: CGPoint) -> SIMD3<Float>? {
+    func ray(_ point: CGPoint) -> SIMD3<Float>? {
         let k = frame.intrinsics
         guard k.count == 9, k[0] > 0, k[4] > 0, let sensor = Self.sensorPoint(point, orientation: frame.sensorToUpright)
         else { return nil }
@@ -323,7 +325,11 @@ extension LocalMotor {
         let geometry = try decoder.decode(RoomGeometry.self, from: Data(contentsOf: spatialURL(for: frame.geometryPath)))
         guard geometry.epochID == frame.epochID, geometry.roomID == photo.roomID,
               geometry.schema == "roomplan-surfaces/1" else { throw MotorError("Rumgeometrien tilhører en anden scanning.") }
-        let depth = try frame.depthPath.map { try decoder.decode(KeyframeDepth.self, from: Data(contentsOf: spatialURL(for: $0))) }
+        let expected = "spatial/\(photo.roomID.uuidString)/\(frame.epochID.uuidString)/\(photo.id.uuidString).depth.json"
+        let depth: KeyframeDepth? = try frame.depthPath.flatMap { path in
+            guard path.caseInsensitiveCompare(expected) == .orderedSame else { return nil }
+            return try decoder.decode(KeyframeDepth.self, from: Data(contentsOf: spatialURL(for: path)))
+        }
         return SpatialProjector(frame: frame, depth: depth, surfaces: geometry.surfaces)
     }
 }

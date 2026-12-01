@@ -24,6 +24,7 @@ struct Detection: Codable, Hashable {
     var spatial: SpatialLocation?
     var viewRay: DetectionRay?
     var projectionVersion: Int?
+    var lidarFrontEstimate: RadiatorFrontEstimate?
 
     /// The original serde_json catalogue round-trip can change a normalized coordinate by one ULP.
     func matchesLegacyBox(_ other: Detection) -> Bool {
@@ -57,6 +58,8 @@ struct DetectionReference: Codable, Hashable {
     let photoID: UUID
     var detection: Detection
     var jobID: Int64?
+
+    var photoSource: String { "Foto " + photoID.uuidString + " · detektion " + String(detection.index) }
 }
 
 struct RecognizedLine: Codable, Equatable {
@@ -131,12 +134,8 @@ actor PhotoAnalysis {
                     let url = try motor.assetURL(for: job.photo.assetPath)
                     let result: MotorPayload
                     if job.task == Self.detectionTask.task {
-                        var items = try detections(url)
-                        if let projector = try motor.projector(for: job.photo) {
-                            for index in items.indices {
-                                items[index] = projector.calibrated(items[index])
-                            }
-                        }
+                        let projector = try motor.projector(for: job.photo)
+                        let items = try detections(url, projector: projector)
                         result = try MotorPayload(schema: Self.detectionsSchema, value: items)
                     } else if job.task == SurfaceModel.task.task {
                         let surface = try SurfaceModel.analyze(job, url: url, model: loadSurfaceModel())
@@ -159,15 +158,22 @@ actor PhotoAnalysis {
         }
     }
 
-    private func detections(_ url: URL) throws -> [Detection] {
-        try analyze(OriginalImage.thumbnail(url, maxSize: 640), preview: false).map(\.detection)
+    private func detections(_ url: URL, projector: SpatialProjector?) throws -> [Detection] {
+        let segments = try analyze(OriginalImage.thumbnail(url, maxSize: 640), preview: false,
+                                   measureRadiators: projector?.depth != nil)
+        return segments.map { segment in
+            guard let projector else { return segment.detection }
+            var item = projector.calibrated(segment.detection)
+            if case .estimate(let result) = projector.radiatorFront(segment) { item.lidarFrontEstimate = result }
+            return item
+        }
     }
 
     private let cameraContext = CIContext(options: [.cacheIntermediates: false])
 
     /// The portrait-locked rear camera provides landscape sensor pixels. Keep one sensor buffer
     /// only while processing, and render at model resolution instead of copying a full AR frame.
-    func liveSegments(_ buffer: CVPixelBuffer) throws -> [LivePartSegment] {
+    func liveSegments(_ buffer: CVPixelBuffer, calibration: (() -> SpatialProjector)? = nil) throws -> [LivePartSegment] {
         try Task.checkCancellation()
         let upright = CIImage(cvPixelBuffer: buffer).oriented(.right)
         let scale = 640 / max(upright.extent.width, upright.extent.height)
@@ -177,10 +183,18 @@ actor PhotoAnalysis {
             throw MotorError("Kamerabilledet kunne ikke læses.")
         }
         try Task.checkCancellation()
-        return try analyze(image, preview: true)
+        var segments = try analyze(image, preview: true, measureRadiators: calibration != nil)
+        if let calibration, segments.contains(where: { $0.detection.label == "radiator" }) {
+            try Task.checkCancellation()
+            let projector = calibration()
+            for index in segments.indices {
+                segments[index].radiatorReading = projector.radiatorFront(segments[index])
+            }
+        }
+        return segments
     }
 
-    private func analyze(_ image: CGImage, preview: Bool) throws -> [LivePartSegment] {
+    private func analyze(_ image: CGImage, preview: Bool, measureRadiators: Bool) throws -> [LivePartSegment] {
         let model = try loadDetector()
         let size = CGSize(width: image.width, height: image.height)
         let side = 640
@@ -218,8 +232,10 @@ actor PhotoAnalysis {
             guard !box.isEmpty, !box.isNull else { continue }
             detections.append(Detection(index: row, label: Detection.labels[label], confidence: score, box: box))
         }
-        guard preview else { return detections.map { LivePartSegment(detection: $0, mask: nil) } }
-        let candidates = detections.sorted { $0.confidence > $1.confidence }.prefix(12)
+        let candidates = preview ? Array(detections.sorted { $0.confidence > $1.confidence }.prefix(12)) : detections
+        guard preview || (measureRadiators && candidates.contains { $0.label == "radiator" }) else {
+            return candidates.map { LivePartSegment(detection: $0, mask: nil) }
+        }
         guard let prototypes = arrays.first(where: { $0.shape.map(\.intValue) == [1, 32, 160, 160] && $0.dataType == .float32 }) else {
             return candidates.map { LivePartSegment(detection: $0, mask: nil) }
         }
@@ -229,11 +245,14 @@ actor PhotoAnalysis {
             let strides = prototypes.strides.map(\.intValue)
             return try candidates.compactMap { detection in
                 try Task.checkCancellation()
+                let measure = measureRadiators && detection.label == "radiator"
+                if !preview && !measure { return LivePartSegment(detection: detection, mask: nil) }
                 let row = NSNumber(value: detection.index)
                 let coefficients = (6..<38).map { rows[[0, row, NSNumber(value: $0)]].floatValue }
                 let mask = Self.mask(box: detection.box, content: content, values: values,
                                      strides: strides, coefficients: coefficients)
-                return mask.isEmpty ? nil : LivePartSegment(detection: detection, mask: mask)
+                if mask.isEmpty && preview && !measure { return nil }
+                return LivePartSegment(detection: detection, mask: mask.isEmpty ? nil : mask)
             }
         }
     }

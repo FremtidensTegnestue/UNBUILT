@@ -6,6 +6,11 @@ struct LivePartSegment {
     let detection: Detection
     /// Foreground runs in the upright image, normalized with origin at the top left.
     let mask: CGPath?
+    var radiatorReading: RadiatorFrontReading?
+
+    var caption: String {
+        radiatorReading.map { detection.name + " · " + $0.text } ?? detection.name
+    }
 }
 
 struct LivePartFrame {
@@ -18,6 +23,11 @@ struct LivePartFrame {
     let viewport: CGSize
     let uprightToView: CGAffineTransform
     private let scene: Scene
+
+    var visibleImageRect: CGRect {
+        CGRect(origin: .zero, size: viewport).applying(uprightToView.inverted())
+            .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
 
     init(timestamp: TimeInterval, camera: simd_float4x4, viewport: CGSize, displayTransform: CGAffineTransform) {
         self.timestamp = timestamp
@@ -178,11 +188,15 @@ final class LivePartOverlay: UIView {
         frameInfo = frame
         marks = []
         let viewport = CGRect(origin: .zero, size: frame.viewport)
-        for part in segments {
+        // Give radiator measurements and framing guidance room before ordinary object names.
+        let prioritized = segments.filter { $0.radiatorReading != nil } + segments.filter { $0.radiatorReading == nil }
+        for part in prioritized {
             let outline = part.mask?.boundingBoxOfPath ?? part.detection.box
             let box = outline.applying(frame.uprightToView).intersection(viewport)
-            guard box.width >= 12, box.height >= 8 else { continue }
-            let size = (part.detection.name as NSString).size(withAttributes: [.font: font])
+            guard !box.isEmpty, part.radiatorReading == .clipped || (box.width >= 12 && box.height >= 8) else { continue }
+            let size = (part.caption as NSString).boundingRect(
+                with: CGSize(width: max(1, viewport.width - 16), height: .greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil).size
             let width = ceil(size.width) + 12, height = ceil(size.height) + 6
             guard width + 4 <= viewport.width, height + 4 <= viewport.height else { continue }
             let x = min(max(2, box.minX), viewport.maxX - width - 2)
@@ -195,7 +209,9 @@ final class LivePartOverlay: UIView {
             if marks.count == 6 { break }
         }
         // One focus target lets VoiceOver inspect the current suggestions on demand.
-        let summary = Detection.countedNames(marks.map(\.part.detection)).joined(separator: ", ")
+        let readings = marks.filter { $0.part.radiatorReading != nil }.map(\.part.caption)
+        let names = Detection.countedNames(marks.filter { $0.part.radiatorReading == nil }.map(\.part.detection))
+        let summary = (readings + names).joined(separator: ", ")
         isAccessibilityElement = !marks.isEmpty
         if accessibilityValue != summary { accessibilityValue = summary }
         setNeedsDisplay()
@@ -223,8 +239,9 @@ final class LivePartOverlay: UIView {
         for mark in marks {
             UIColor(white: 0.06, alpha: 0.88).setFill()
             UIBezierPath(roundedRect: mark.label, cornerRadius: 5).fill()
-            let origin = CGPoint(x: mark.label.minX + 6, y: mark.label.minY + 3)
-            (mark.part.detection.name as NSString).draw(at: origin, withAttributes: attributes)
+            (mark.part.caption as NSString).draw(with: mark.label.insetBy(dx: 6, dy: 3),
+                                                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                                                attributes: attributes, context: nil)
         }
     }
 }

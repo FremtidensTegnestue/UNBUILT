@@ -152,8 +152,14 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
             return
         }
         let pixels = frame.capturedImage
-        liveParts.refresh(stamp, analyze: { try await PhotoAnalysis.shared.liveSegments(pixels) },
-                          currentFrame: { [weak self] in
+        let scene = frame.sceneDepth, smoothed = frame.smoothedSceneDepth
+        let surfaces = lastGeometry?.surfaces ?? []
+        let evidence = Self.calibration(frame, epochID: epochID, geometryPath: "", visibleRect: stamp.visibleImageRect)
+        liveParts.refresh(stamp, analyze: {
+            try await PhotoAnalysis.shared.liveSegments(pixels) {
+                SpatialProjector(frame: evidence, depth: Self.snapshotDepth(scene, smoothed).depth, surfaces: surfaces)
+            }
+        }, currentFrame: { [weak self] in
             guard let self, let current = arSession?.currentFrame else { return nil }
             return previewFrame(current)
         })
@@ -187,7 +193,8 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         guard let geometry = lastGeometry else { throw MotorError("Scanningen mangler et koordinatsystem.") }
         let folder = "spatial/\(roomID.uuidString)/\(epochID.uuidString)"
         let semantics = arSession?.configuration?.frameSemantics.rawValue
-        let evidence = try await Self.encode(frame, folder: folder, geometry: geometry, photoID: photoID, semantics: semantics)
+        let evidence = try await Self.encode(frame, folder: folder, geometry: geometry, photoID: photoID, semantics: semantics,
+                                             visibleRect: previewFrame(frame)?.visibleImageRect)
         guard book.room(projectID, roomID) != nil else { throw FieldBookItem.missing }
         for (path, data) in evidence.sidecars { try motor.writeSpatialData(data, at: path) }
         try await book.ingest(evidence.bytes, photoID: photoID, projectID: projectID, roomID: roomID,
@@ -198,8 +205,18 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
 
     private static let imageContext = CIContext(options: [.cacheIntermediates: false])
 
+    private nonisolated static func calibration(_ frame: ARFrame, epochID: UUID, geometryPath: String,
+                                                 visibleRect: CGRect?) -> FrameEvidence {
+        let camera = frame.camera, k = camera.intrinsics
+        return FrameEvidence(epochID: epochID, frameTimestamp: frame.timestamp, cameraTransform: camera.transform.columnMajor,
+                             intrinsics: (0..<3).flatMap { [k[$0].x, k[$0].y, k[$0].z] },
+                             sensorWidth: Int(camera.imageResolution.width), sensorHeight: Int(camera.imageResolution.height),
+                             sensorToUpright: CGImagePropertyOrientation.right.rawValue, geometryPath: geometryPath,
+                             visibleImageRect: visibleRect)
+    }
+
     private static func encode(_ frame: ARFrame, folder: String, geometry: RoomGeometry, photoID: UUID,
-                               semantics: UInt?)
+                               semantics: UInt?, visibleRect: CGRect?)
         async throws -> (bytes: Data, metadata: PhotoCaptureMetadata, sidecars: [String: Data]) {
         let context = imageContext
         return try await Task.detached(priority: .userInitiated) {
@@ -209,32 +226,31 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
                 .settingProperties([kCGImagePropertyOrientation as String: CGImagePropertyOrientation.up.rawValue])
             guard let bytes = context.jpegRepresentation(of: upright, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
                                                         options: [:]) else { throw MotorError("Kamerabilledet kunne ikke gemmes.") }
-            let camera = frame.camera
-            let k = camera.intrinsics
             let snapshotPath = folder + "/" + photoID.uuidString + ".room.json"
             var sidecars = [snapshotPath: try JSONEncoder().encode(geometry)]
-            var evidence = FrameEvidence(epochID: geometry.epochID, frameTimestamp: frame.timestamp, cameraTransform: camera.transform.columnMajor,
-                                         intrinsics: (0..<3).flatMap { [k[$0].x, k[$0].y, k[$0].z] },
-                                         sensorWidth: Int(camera.imageResolution.width), sensorHeight: Int(camera.imageResolution.height),
-                                         sensorToUpright: rotation.rawValue, geometryPath: snapshotPath)
+            var evidence = calibration(frame, epochID: geometry.epochID, geometryPath: snapshotPath, visibleRect: visibleRect)
             evidence.frameSemantics = semantics
-            evidence.depthStatus = "no-depth-frame"
-            for (method, candidate) in [("scene-depth", frame.sceneDepth), ("smoothed-scene-depth", frame.smoothedSceneDepth)] {
-                guard let candidate else { continue }
-                guard let depth = copyDepth(candidate, method: method) else {
-                    evidence.depthStatus = "unsupported-buffers/\(CVPixelBufferGetPixelFormatType(candidate.depthMap))/\(candidate.confidenceMap.map(CVPixelBufferGetPixelFormatType) ?? 0)"
-                    continue
-                }
+            let snapshot = snapshotDepth(frame.sceneDepth, frame.smoothedSceneDepth)
+            evidence.depthStatus = snapshot.status
+            if let depth = snapshot.depth {
                 let path = folder + "/" + photoID.uuidString + ".depth.json"
                 sidecars[path] = try JSONEncoder().encode(depth)
                 evidence.depthPath = path
-                evidence.depthStatus = method
-                break
             }
             let time = Date(timeIntervalSinceNow: frame.timestamp - ProcessInfo.processInfo.systemUptime)
             return (bytes, PhotoCaptureMetadata(source: "Rumscanning", capturedAt: time,
                                                 spatial: try MotorPayload(schema: FrameEvidence.schema, value: evidence)), sidecars)
         }.value
+    }
+
+    private nonisolated static func snapshotDepth(_ scene: ARDepthData?, _ smoothed: ARDepthData?) -> (depth: KeyframeDepth?, status: String) {
+        var status = "no-depth-frame"
+        for (method, candidate) in [("scene-depth", scene), ("smoothed-scene-depth", smoothed)] {
+            guard let candidate else { continue }
+            if let depth = copyDepth(candidate, method: method) { return (depth, method) }
+            status = "unsupported-buffers/\(CVPixelBufferGetPixelFormatType(candidate.depthMap))/\(candidate.confidenceMap.map(CVPixelBufferGetPixelFormatType) ?? 0)"
+        }
+        return (nil, status)
     }
 
     private nonisolated static func copyDepth(_ data: ARDepthData, method: String) -> KeyframeDepth? {

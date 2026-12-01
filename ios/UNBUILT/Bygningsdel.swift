@@ -127,6 +127,16 @@ struct PartView: View {
             VStack(spacing: 0) {
                 LineRow(title: "Bredde", value: part.widthText, bold: true,
                         source: part.width == nil ? "Ikke målt" : part.widthSource, height: 71) { edit = true }
+                ForEach(visibleSources) { source in
+                    if let ref = source.detection, let estimate = ref.detection.lidarFrontEstimate {
+                        LineRow(title: "LiDAR-estimat", value: estimate.dimensions, bold: true,
+                                source: "Bredde × højde · vis foto " + source.id) {
+                            if let job = book.photoJobs[room.id]?.first(where: { $0.photo.id == ref.photoID }) {
+                                photo = PhotoSelection(job: job, pid: pid, caption: "LiDAR-estimat · " + source.id)
+                            }
+                        }
+                    }
+                }
                 LineRow(title: "Type", value: part.kind, bold: true, source: part.typeSource, height: 71) { edit = true }
                 LineRow(title: "Synlig farve", value: part.visibleColor?.value ?? "Ukendt", bold: true,
                         source: part.visibleColor?.origin.label) { edit = true }
@@ -210,7 +220,7 @@ struct PartEditor: View {
     let room: String
     let creating: Bool
     let wallPhotos: [MotorPhoto]
-    let originalEstimatedWidth: Double?
+    let originalEstimate: (width: Double, method: String)?
     let save: (Part) -> Void
     @State private var draft: Part
     @State private var width: String
@@ -220,7 +230,8 @@ struct PartEditor: View {
         self.room = room
         self.creating = creating
         self.wallPhotos = wallPhotos
-        originalEstimatedWidth = part.widthSource == "Estimat · RoomPlan" ? part.width : nil
+        originalEstimate = ["Estimat · RoomPlan", Part.lidarWidthMethod].contains(part.widthSource)
+            ? part.width.map { ($0, part.widthSource) } : nil
         self.save = save
         var initial = part
         if part.width == nil { initial.widthSource = Part.unspecifiedWidthMethod }
@@ -249,8 +260,8 @@ struct PartEditor: View {
                 if !width.isEmpty {
                     Picker("Målemetode", selection: $draft.widthSource) {
                         Text(Part.unspecifiedWidthMethod).tag(Part.unspecifiedWidthMethod)
-                        if let originalEstimatedWidth, parsedWidth == originalEstimatedWidth {
-                            Text("Estimat · RoomPlan").tag("Estimat · RoomPlan")
+                        if let originalEstimate, parsedWidth == originalEstimate.width {
+                            Text(originalEstimate.method).tag(originalEstimate.method)
                         }
                         ForEach(["Målt med målebånd", "Målt med laser", "Anslået af registrant"], id: \.self) { Text($0) }
                     }.frame(maxWidth: .infinity, alignment: .leading)

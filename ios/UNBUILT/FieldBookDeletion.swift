@@ -188,13 +188,19 @@ extension Part {
     static func suggestion(id: String, reference: DetectionReference, photo: MotorPhoto) -> Part {
         let metadata = try? photo.metadata?.decode(PhotoCaptureMetadata.self)
         let item = reference.detection
+        let width = item.lidarFrontEstimate.map { Double($0.widthCM) }
         return Part(id: id, name: item.name, wall: metadata?.wall ?? item.spatial?.wallLabel ?? "",
                     position: metadata?.position ?? "", kind: item.name, typeSource: "Billedforslag · YOLOE",
+                    width: width, widthSource: width == nil ? Self.unspecifiedWidthMethod : Self.lidarWidthMethod,
                     condition: "Ikke vurderet", photo: photo.assetPath, detection: reference)
     }
 
     fileprivate mutating func detachSuggestion(_ suggestion: Part) {
         detection = nil
+        if widthSource == Self.lidarWidthMethod {
+            width = nil
+            widthSource = Self.unspecifiedWidthMethod
+        }
         if name == suggestion.name { name = "Bygningsdel " + id }
         if wall == suggestion.wall { wall = "" }
         if position == suggestion.position { position = "" }

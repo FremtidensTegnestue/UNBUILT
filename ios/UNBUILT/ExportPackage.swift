@@ -229,7 +229,7 @@ enum ExportPackage {
                      "Målemetode", "Tilstand", "Note", "Mærkeplade", "Originalfotos", "Samlet med", "Dubletvurdering",
                      "Åbne spørgsmål", "Kilde-ID’er", "Forskelle", "Uafklarede felter", "Tekstforslag · OCR", "Registreret af", "Sammenhold af observationer",
                      "Synlig overflade", "Status for overflade", "Overfladens fotokilde og udsnit", "Beskrivelse af synlig overflade",
-                     "Synlig farve og kilde"]]
+                     "Synlig farve og kilde", "LiDAR-estimat · bredde × højde (cm) og fotokilde"]]
         for room in manifest.rooms {
             for record in room.parts {
                 let p = record.part
@@ -245,6 +245,10 @@ enum ExportPackage {
                     field + ": " + record.sources.map { $0.id + " = " + sourceValue(field, $0) }.joined(separator: " / ")
                 }
                 let surfaces = record.surfaces ?? []
+                let estimates = record.sources.compactMap { source -> String? in
+                    guard let ref = source.detection, let estimate = ref.detection.lidarFrontEstimate else { return nil }
+                    return source.id + " · " + estimate.dimensions + " · " + ref.photoSource
+                }
                 rows.append([manifest.project, room.name, p.id, p.name, p.wall, p.position, p.kind, p.typeSource,
                              p.width.map { String($0) } ?? "", p.width == nil ? "" : p.widthSource,
                              p.condition, p.note, plateAnswers.joined(separator: " | "), Set(record.photos.map(\.path)).sorted().joined(separator: " | "),
@@ -256,7 +260,8 @@ enum ExportPackage {
                              surfaces.map { $0.sourceID + " · " + $0.status }.joined(separator: " | "),
                              surfaces.filter { !$0.suggestions.isEmpty }.map { $0.sourceID + " · " + $0.sourceDescription }.joined(separator: " | "),
                              surfaces.map { $0.sourceID + " · " + $0.summary }.joined(separator: " | "),
-                             record.sources.map { $0.id + " · " + ($0.visibleColor?.description ?? "Ukendt") }.joined(separator: " | ")])
+                             record.sources.map { $0.id + " · " + ($0.visibleColor?.description ?? "Ukendt") }.joined(separator: " | "),
+                             estimates.joined(separator: " | ")])
             }
         }
         return "\u{feff}" + rows.map { $0.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: ",") }
@@ -325,6 +330,13 @@ enum ExportPackage {
                 document += list("Uafklarede felter", record.uncheckedFields)
                 for source in record.sources.dropFirst() {
                     document += "<details><summary>Kilderegistrering · \(escape(source.id))</summary>\(sourceDetails(source))</details>"
+                }
+                for source in record.sources {
+                    if let ref = source.detection, let estimate = ref.detection.lidarFrontEstimate,
+                       let photo = record.photos.first(where: { $0.photoID == ref.photoID }) {
+                        document += "<p><strong>LiDAR-estimat · bredde × højde</strong><br>" + escape(estimate.dimensions)
+                            + " · " + escape(source.id) + " · " + link(photo.path, ref.photoSource) + "</p>"
+                    }
                 }
                 for photo in record.photos {
                     let caption = escape(photo.caption)

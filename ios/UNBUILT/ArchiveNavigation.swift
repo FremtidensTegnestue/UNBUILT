@@ -54,6 +54,7 @@ enum ArchiveNavigation {
     private struct DetectionEvidence: Encodable {
         let photoID: UUID, jobID: Int64?, boxIndex: Int, modelLabel: String, confidence: Double
         let box: [String: CGFloat], analysis: Job?
+        let lidarFrontEstimate: RadiatorFrontEstimate?
     }
 
     private struct Source: Encodable {
@@ -113,7 +114,7 @@ enum ArchiveNavigation {
             return DetectionEvidence(photoID: ref.photoID, jobID: ref.jobID, boxIndex: item.index,
                                      modelLabel: item.label, confidence: item.confidence,
                                      box: ["x": box.minX, "y": box.minY, "width": box.width, "height": box.height],
-                                     analysis: ref.jobID.flatMap { jobs[$0] })
+                                     analysis: ref.jobID.flatMap { jobs[$0] }, lidarFrontEstimate: item.lidarFrontEstimate)
         }
         let condition = part.condition == "Ikke vurderet" || part.condition.isEmpty ? nil : part.condition
         let type = typeStatus(part)
@@ -121,7 +122,8 @@ enum ArchiveNavigation {
                       position: part.position.isEmpty ? nil : part.position,
                       type: Field(value: type == "unknown" ? nil : part.kind, status: type, method: part.typeSource),
                       width: Field(value: part.width, status: part.widthStatus,
-                                   method: part.width == nil ? nil : part.widthSource, unit: "cm"),
+                                   method: part.width == nil ? nil : part.widthSource, unit: "cm",
+                                   photoID: part.widthSource == Part.lidarWidthMethod ? part.detection?.photoID : nil),
                       condition: Field(value: condition, status: condition == nil ? "unknown" : "recorded"),
                       nameplate: Field(value: part.plateAnswer, status: part.plateAnswer == nil ? "unknown" : "human_reported",
                                        photoID: part.plateConfirmationPhotoID),

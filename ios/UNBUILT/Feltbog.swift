@@ -15,6 +15,7 @@ struct VisibleColor {
 
 struct Part: Codable, Identifiable, Hashable {
     static let unspecifiedWidthMethod = "Målemetode ikke angivet"
+    static let lidarWidthMethod = "Estimat · LiDAR"
     var id: String
     var name: String
     var wall: String
@@ -45,7 +46,7 @@ struct Part: Codable, Identifiable, Hashable {
         guard width != nil else { return "unknown" }
         switch widthSource {
         case "Målt med målebånd", "Målt med laser": return "measured"
-        case "Estimat · RoomPlan", "Anslået af registrant": return "estimated"
+        case "Estimat · RoomPlan", Self.lidarWidthMethod, "Anslået af registrant": return "estimated"
         default: return "method_unverified"
         }
     }

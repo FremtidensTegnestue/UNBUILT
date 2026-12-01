@@ -196,6 +196,7 @@ extension LivePartPreviewTests {
         let original: Data
         let evidence: FrameEvidence
         let depth: KeyframeDepth?
+        var photoID = UUID()
     }
 
     func testRadiatorReappearsAndKeepsItsCatalogueIDInOneRoomScan() async throws {
@@ -235,13 +236,16 @@ extension LivePartPreviewTests {
             }
             let depth = KeyframeDepth(schema: "lidar-depth-mm/1", width: w, height: h,
                                       millimetersLE: samples.withUnsafeBytes { Data($0) })
+            let photoID = UUID()
             let frame = FrameEvidence(epochID: epoch, frameTimestamp: Double(index * 4), cameraTransform: pose.columnMajor,
                                       intrinsics: [focal, 0, 0, 0, focal, 0, Float(image.height) / 2, Float(image.width) / 2, 1],
                                       sensorWidth: image.height, sensorHeight: image.width, sensorToUpright: 6,
-                                      geometryPath: folder + "/room.json", depthPath: folder + "/\(UUID().uuidString).depth.json")
-            return Keyframe(original: bytes, evidence: frame, depth: depth)
+                                      geometryPath: folder + "/\(photoID.uuidString).room.json",
+                                      depthPath: folder + "/\(photoID.uuidString).depth.json")
+            return Keyframe(original: bytes, evidence: frame, depth: depth, photoID: photoID)
         }
-        try await checkRevisit(frames, geometry: geometry, caption: "Udsnit af musiklokalet · syntetiske kamerastillinger og dybdemålinger")
+        try await checkRevisit(frames, geometry: geometry, caption: "Udsnit af musiklokalet · syntetiske kamerastillinger og dybdemålinger",
+                               knownFront: SIMD2(52, 70))
     }
 
     /// Optional local replay of three originals from the same recorded scan. Never bundle field images.
@@ -254,19 +258,27 @@ extension LivePartPreviewTests {
         let frames = try ["first", "away", "back"].map { name in
             let frame = try decoder.decode(FrameEvidence.self, from: data(name + ".json"))
             let depth = try frame.depthPath.map { _ in try decoder.decode(KeyframeDepth.self, from: data(name + ".depth.json")) }
-            return Keyframe(original: try data(name + ".jpg"), evidence: frame, depth: depth)
+            let photoID = frame.depthPath.flatMap { path in
+                UUID(uuidString: String(URL(fileURLWithPath: path).lastPathComponent.dropLast(".depth.json".count)))
+            }
+            return Keyframe(original: try data(name + ".jpg"), evidence: frame, depth: depth, photoID: photoID ?? UUID())
         }
         try await checkRevisit(frames, geometry: geometry, caption: "Optagne iPhone-billeder og kamerastillinger · genafspillet med den lokale model")
     }
 
-    private func replayPreview(_ sample: Keyframe, on preview: LivePartPreview, using context: CIContext) async throws -> (String, UIImage) {
+    private func replayPreview(_ sample: Keyframe, on preview: LivePartPreview, using context: CIContext,
+                               surfaces: [ScanSurface]) async throws -> (String, UIImage, [RadiatorFrontReading]) {
         let frame = sample.evidence
         let image = try XCTUnwrap(UIImage(data: sample.original)?.cgImage)
         XCTAssertEqual(image.width, frame.sensorHeight)
         XCTAssertEqual(image.height, frame.sensorWidth)
-        let size = CGSize(width: 320, height: (320 * CGFloat(image.height) / CGFloat(image.width)).rounded())
+        let visible = frame.visibleImageRect ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+        let height = 320 * CGFloat(image.height) * visible.height / (CGFloat(image.width) * visible.width)
+        let size = CGSize(width: 320, height: height.rounded())
         preview.overlay.frame = CGRect(origin: .zero, size: size)
         let display = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 1, ty: 0)
+            .concatenating(CGAffineTransform(a: 1 / visible.width, b: 0, c: 0, d: 1 / visible.height,
+                                             tx: -visible.minX / visible.width, ty: -visible.minY / visible.height))
         let pose = try XCTUnwrap(simd_float4x4(columnMajor: frame.cameraTransform))
         let stamp = LivePartFrame(timestamp: frame.frameTimestamp, camera: pose, viewport: size, displayTransform: display)
         var buffer: CVPixelBuffer?
@@ -274,19 +286,28 @@ extension LivePartPreviewTests {
                                            [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &buffer), kCVReturnSuccess)
         let pixels = try XCTUnwrap(buffer)
         context.render(CIImage(cgImage: image).oriented(.left), to: pixels)
-        preview.refresh(stamp, analyze: { try await PhotoAnalysis.shared.liveSegments(pixels) }, currentFrame: { stamp })
+        var readings: [RadiatorFrontReading] = []
+        preview.refresh(stamp, analyze: {
+            let segments = try await PhotoAnalysis.shared.liveSegments(pixels) {
+                SpatialProjector(frame: frame, depth: sample.depth, surfaces: surfaces)
+            }
+            readings = segments.compactMap(\.radiatorReading)
+            return segments
+        }, currentFrame: { stamp })
         try await waitUntil(timeout: 45) { preview.displayed?.timestamp == stamp.timestamp }
         let labels = preview.overlay.accessibilityValue ?? ""
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let snapshot = UIGraphicsImageRenderer(size: size, format: format).image { canvas in
-            UIImage(cgImage: image).draw(in: CGRect(origin: .zero, size: size))
+            let imageRect = CGRect(x: 0, y: 0, width: 1, height: 1).applying(stamp.uprightToView)
+            UIImage(cgImage: image).draw(in: imageRect)
             preview.overlay.layer.render(in: canvas.cgContext)
         }
-        return (labels, snapshot)
+        return (labels, snapshot, readings)
     }
 
-    private func checkRevisit(_ frames: [Keyframe], geometry: RoomGeometry, caption: String) async throws {
+    private func checkRevisit(_ frames: [Keyframe], geometry: RoomGeometry, caption: String,
+                              knownFront: SIMD2<Int>? = nil) async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         func open() -> FieldBook { FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil) }
@@ -311,17 +332,22 @@ extension LivePartPreviewTests {
                 XCTAssertEqual(frame.epochID, geometry.epochID)
                 XCTAssertEqual(frame.sensorToUpright, CGImagePropertyOrientation.right.rawValue)
                 time = frame.frameTimestamp
-                let (labels, panel) = try await replayPreview(sample, on: preview, using: context)
-                let expectedLabels = i == 1 ? [] : ["Radiator"]
-                XCTAssertEqual(labels.components(separatedBy: ", ").filter { $0.hasPrefix("Radiator") },
-                               expectedLabels, "Billede \(i + 1): \(labels)")
+                let (labels, panel, readings) = try await replayPreview(sample, on: preview, using: context, surfaces: geometry.surfaces)
+                XCTAssertEqual(labels.components(separatedBy: ", ").filter { $0.hasPrefix("Radiator") }.count,
+                               i == 1 ? 0 : 1, "Billede \(i + 1): \(labels)")
+                if let knownFront, i != 1 {
+                    guard case .estimate(let measured) = readings.first else { return XCTFail("Liveforslag: " + labels) }
+                    XCTAssertTrue(labels.contains(measured.dimensions))
+                    XCTAssertEqual(measured.widthCM, knownFront.x, accuracy: 5)
+                    XCTAssertEqual(measured.heightCM, knownFront.y, accuracy: 5)
+                }
                 panels.append(panel)
                 XCTAssertEqual(try motor.jobs(roomID: rid).map(\.photo.id), photoIDs)
                 let captureReport: String
                 if i == 1 {
                     captureReport = "ingen optagelse"
                 } else {
-                    let photoID = UUID()
+                    let photoID = sample.photoID
                     try motor.writeSpatial(geometry, at: frame.geometryPath)
                     if let depth = sample.depth { try motor.writeSpatial(depth, at: XCTUnwrap(frame.depthPath)) }
                     let metadata = PhotoCaptureMetadata(source: "Test · rumscanning", spatial: try MotorPayload(schema: FrameEvidence.schema, value: frame))
@@ -333,6 +359,11 @@ extension LivePartPreviewTests {
                     let radiators = detections.filter { $0.name == "Radiator" }
                     XCTAssertEqual(radiators.count, 1)
                     for part in radiators {
+                        if let knownFront {
+                            let estimate = try XCTUnwrap(part.lidarFrontEstimate, labels)
+                            XCTAssertEqual(estimate.widthCM, knownFront.x, accuracy: 5)
+                            XCTAssertEqual(estimate.heightCM, knownFront.y, accuracy: 5)
+                        }
                         XCTAssertEqual(part.viewRay?.epochID, geometry.epochID)
                         if sample.depth != nil {
                             XCTAssertEqual(part.spatial?.method, "scene-depth")
@@ -349,6 +380,17 @@ extension LivePartPreviewTests {
                 if i == 0 { expectedID = id }
                 XCTAssertEqual(canonical.map(\.id), [try XCTUnwrap(expectedID)])
                 let sources = room.sources(for: id)
+                if knownFront != nil, i == 0 {
+                    let estimate = try XCTUnwrap(sources.first?.detection?.detection.lidarFrontEstimate)
+                    XCTAssertEqual(sources.first?.width, Double(estimate.widthCM))
+                    XCTAssertEqual(sources.first?.widthStatus, "estimated")
+                    XCTAssertTrue(book.updateRoom(pid, rid) { room in
+                        room.changeSource(id) { part in
+                            part.width = 83
+                            part.widthSource = "Målt med målebånd"
+                        }
+                    })
+                }
                 XCTAssertEqual(Set(sources.compactMap { $0.detection?.photoID }), Set(photoIDs))
                 XCTAssertEqual(Set(sources.map(\.id)).count, photoIDs.count)
                 counts.append("\(id) · \(canonical.count) radiator · \(sources.count) \(sources.count == 1 ? "billedkilde" : "billedkilder")")
@@ -375,12 +417,153 @@ extension LivePartPreviewTests {
             XCTAssertEqual(job.state, .done)
             XCTAssertEqual(try Data(contentsOf: motor.assetURL(for: job.photo.assetPath)), sample.original)
         }
+        if knownFront != nil {
+            let manual = try XCTUnwrap(sources.first { $0.id == canonicalID })
+            XCTAssertEqual(manual.width, 83)
+            XCTAssertEqual(manual.widthStatus, "measured")
+            let other = try XCTUnwrap(sources.first { $0.id != canonicalID })
+            XCTAssertEqual(other.widthStatus, "estimated")
+            try await attachMeasuredPart(manual, in: room, projectID: pid, book: book)
+            try checkFrontExport(motor, projectID: pid, roomID: rid, canonicalID: canonicalID, sources: sources)
+            XCTAssertTrue(book.updateRoom(pid, rid) { room in
+                room.changeSource(other.id) { $0.width = nil; $0.widthSource = Part.unspecifiedWidthMethod }
+            })
+            let reloaded = FieldBook(openMotor: { motor }, legacyDefaults: nil)
+            XCTAssertNil(reloaded.storageError)
+            let cleared = try XCTUnwrap(reloaded.room(pid, rid)?.allSources.first { $0.id == other.id })
+            XCTAssertNil(cleared.width)
+            XCTAssertNotNil(cleared.detection?.detection.lidarFrontEstimate)
+            try await checkSelectedFrames(frames[0], geometry: geometry, book: reloaded, projectID: pid)
+        }
         report.append("Genåbnet katalog: \(canonicalID), \(sources.count) billedkilder fra to originaler, to fuldførte billedjob.")
         let details = XCTAttachment(string: report.joined(separator: "\n"))
         details.name = "Genbesøg – observationer"
         details.lifetime = .keepAlways
         add(details)
         attachRevisit(panels, counts: counts, caption: caption)
+    }
+
+    private func attachMeasuredPart(_ part: Part, in room: Room, projectID: UUID, book: FieldBook) async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let host = UIHostingController(rootView: PartView(pid: projectID, room: room, part: part)
+            .environment(book).environment(Navigation()))
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        func scroller(_ view: UIView) -> UIScrollView? {
+            if let scroll = view as? UIScrollView, scroll.contentSize.height > scroll.bounds.height { return scroll }
+            return view.subviews.lazy.compactMap(scroller).first
+        }
+        try await waitUntil { scroller(host.view) != nil }
+        let scroll = try XCTUnwrap(scroller(host.view))
+        scroll.setContentOffset(CGPoint(x: 0, y: scroll.contentSize.height - scroll.bounds.height), animated: false)
+        // The source thumbnails load asynchronously after scrolling the part card into view.
+        try await Task.sleep(for: .milliseconds(200))
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let proof = XCTAttachment(image: image)
+        proof.name = "Genåbnet del – kontrolmål og to fotoestimater"
+        proof.lifetime = .keepAlways
+        add(proof)
+    }
+
+    private func checkSelectedFrames(_ sample: Keyframe, geometry: RoomGeometry, book: FieldBook, projectID: UUID) async throws {
+        let motor = try XCTUnwrap(book.motor), original = sample.evidence, roomID = geometry.roomID
+        let folder = "spatial/\(roomID.uuidString)/\(geometry.epochID.uuidString)"
+        for scenario in ["clipped", "missing-depth", "another-photo-depth", "changed-depth"] {
+            let id = UUID()
+            var precedingWidth: Int?
+            var frame = FrameEvidence(epochID: original.epochID, frameTimestamp: original.frameTimestamp + 10,
+                                      cameraTransform: original.cameraTransform, intrinsics: original.intrinsics,
+                                      sensorWidth: original.sensorWidth, sensorHeight: original.sensorHeight,
+                                      sensorToUpright: original.sensorToUpright, geometryPath: folder + "/\(id.uuidString).room.json")
+            try motor.writeSpatial(geometry, at: frame.geometryPath)
+            if scenario == "clipped" || scenario == "changed-depth" {
+                var previewDepth = try XCTUnwrap(sample.depth)
+                frame.depthPath = folder + "/\(id.uuidString).depth.json"
+                try motor.writeSpatial(previewDepth, at: try XCTUnwrap(frame.depthPath))
+                if scenario == "clipped" {
+                    frame.visibleImageRect = CGRect(x: 0.25, y: 0, width: 0.5, height: 1)
+                } else {
+                    // The displayed preview is 25% nearer than the saved keyframe.
+                    let mm = (0..<(previewDepth.width * previewDepth.height)).map { pixel -> UInt16 in
+                        let z = previewDepth.meters(x: pixel % previewDepth.width, y: pixel / previewDepth.width) ?? 0
+                        return UInt16((z * 750).rounded()).littleEndian
+                    }
+                    previewDepth = KeyframeDepth(schema: previewDepth.schema, width: previewDepth.width, height: previewDepth.height,
+                                                 millimetersLE: mm.withUnsafeBytes { Data($0) })
+                }
+                let preview = LivePartPreview(defaults: try settings(), now: { frame.frameTimestamp })
+                let before = try motor.jobs(roomID: roomID).count
+                let (labels, image, readings) = try await replayPreview(
+                    Keyframe(original: sample.original, evidence: frame, depth: previewDepth), on: preview,
+                    using: CIContext(), surfaces: geometry.surfaces)
+                XCTAssertEqual(try motor.jobs(roomID: roomID).count, before)
+                if scenario == "clipped" {
+                    XCTAssertEqual(readings, [.clipped])
+                    XCTAssertTrue(labels.contains("Få hele radiatoren med"), labels)
+                    XCTAssertFalse(labels.contains(" cm"))
+                    let proof = XCTAttachment(image: image)
+                    proof.name = "Beskåret søger – få hele radiatoren med"
+                    proof.lifetime = .keepAlways
+                    add(proof)
+                } else {
+                    guard case .estimate(let nearer) = readings.first else { return XCTFail(labels) }
+                    precedingWidth = nearer.widthCM
+                }
+            } else if scenario == "another-photo-depth" {
+                frame.depthPath = original.depthPath
+            }
+            let metadata = PhotoCaptureMetadata(source: "Test · rumscanning", spatial: try MotorPayload(schema: FrameEvidence.schema, value: frame))
+            try await book.ingest(sample.original, photoID: id, projectID: projectID, roomID: roomID, metadata: metadata)
+            let job = try XCTUnwrap(book.photoJobs[roomID]?.first { $0.photo.id == id })
+            XCTAssertEqual(job.state, .done, job.error ?? "")
+            let detections = try XCTUnwrap(book.photoResults[job.id]).result.decode([Detection].self)
+            let radiator = try XCTUnwrap(detections.first { $0.label == "radiator" })
+            if let precedingWidth {
+                let saved = try XCTUnwrap(radiator.lidarFrontEstimate)
+                XCTAssertGreaterThan(saved.widthCM, precedingWidth + 6)
+                XCTAssertEqual(saved.widthCM, 52, accuracy: 5)
+            } else {
+                XCTAssertNil(radiator.lidarFrontEstimate, scenario)
+            }
+            XCTAssertEqual(try Data(contentsOf: motor.assetURL(for: job.photo.assetPath)), sample.original)
+        }
+    }
+
+    private func checkFrontExport(_ motor: LocalMotor, projectID: UUID, roomID: UUID, canonicalID: String,
+                                  sources: [Part]) throws {
+        let stage = motor.directory.appendingPathComponent("lidar.partial")
+        let snapshot = try motor.beginExport(projectID: projectID, roomID: roomID, staging: stage)
+        var fixtures: [String: ExportFixture] = [:]
+        let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
+        let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: roomID)
+        let pass = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/" + canonicalID + ".json") })
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(pass.content.utf8)) as? [String: Any])
+        let records = try XCTUnwrap(json["sources"] as? [[String: Any]])
+        for source in sources {
+            let ref = try XCTUnwrap(source.detection), estimate = try XCTUnwrap(ref.detection.lidarFrontEstimate)
+            XCTAssertTrue(reports.html.contains(ref.photoSource))
+            XCTAssertTrue(reports.csv.contains(estimate.dimensions + " · " + ref.photoSource))
+            let record = try XCTUnwrap(records.first { $0["id"] as? String == source.id })
+            let detection = try XCTUnwrap(record["detection"] as? [String: Any])
+            XCTAssertEqual(detection["photoID"] as? String, ref.photoID.uuidString)
+            XCTAssertEqual(detection["boxIndex"] as? Int, ref.detection.index)
+            let front = try XCTUnwrap(detection["lidarFrontEstimate"] as? [String: Any])
+            XCTAssertEqual(front["widthCM"] as? Int, estimate.widthCM)
+            XCTAssertEqual(front["heightCM"] as? Int, estimate.heightCM)
+            XCTAssertEqual((record["width"] as? [String: Any])?["status"] as? String, source.widthStatus)
+        }
+        let zip = try ExportPackage.create(motor: motor, projectID: projectID, roomID: roomID)
+        defer { try? FileManager.default.removeItem(at: zip.deletingLastPathComponent()) }
+        let attachment = XCTAttachment(contentsOfFile: zip)
+        attachment.name = "Radiator med LiDAR-estimater.zip"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func attachRevisit(_ panels: [UIImage], counts: [String], caption: String) {
@@ -742,6 +925,7 @@ final class PhotoViewfinderTests: XCTestCase {
         let parts = try XCTUnwrap(book.room(projectID, roomID)).parts
         XCTAssertEqual(parts.filter { $0.detection?.detection.name == "Radiator" }.count, 2)
         XCTAssertTrue(parts.allSatisfy { $0.detection?.photoID == id })
+        XCTAssertTrue(parts.allSatisfy { $0.detection?.detection.lidarFrontEstimate == nil && $0.width == nil })
         XCTAssertEqual(book.photoJobs[roomID]?.count, 1)
     }
 }
