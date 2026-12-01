@@ -156,26 +156,39 @@ final class SpatialCaptureDeviceTests: XCTestCase {
         let book = FieldBook(openMotor: { try LocalMotor(directory: dir) }, legacyDefaults: nil)
         let projectID = try XCTUnwrap(book.projects.last?.id)
         let roomID = try XCTUnwrap(book.startRoom(projectID))
-        let scanner = RoomScanner(book: book, projectID: projectID, roomID: roomID)
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let scanner = RoomScanner(book: book, projectID: projectID, roomID: roomID, previewDefaults: defaults)
         defer { scanner.stop() }
         try await scanner.start(automatic: false)
         let preview = try XCTUnwrap(scanner.captureView)
         XCTAssertTrue(preview.isModelEnabled)
         XCTAssertTrue(preview.captureSession.arSession === scanner.arSession)
-        if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),
-           let window = scene.windows.first(where: { $0.isKeyWindow }) {
-            preview.frame = window.bounds
-            window.addSubview(preview)
-        }
-        defer { preview.removeFromSuperview() }
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let window = try XCTUnwrap(scene.windows.first { $0.isKeyWindow })
+        let host = UIView(frame: window.bounds)
+        window.addSubview(host)
+        defer { host.removeFromSuperview() }
+        preview.frame = host.bounds
+        host.addSubview(preview)
+        let overlay = scanner.liveParts.overlay
+        overlay.frame = host.bounds
+        host.addSubview(overlay)
         let deadline = Date().addingTimeInterval(45)
         while Date() < deadline {
             if scanner.ended { throw MotorError(scanner.status) }
             if let frame = scanner.arSession?.currentFrame, case .normal = frame.camera.trackingState,
-               (frame.sceneDepth?.confidenceMap != nil || frame.smoothedSceneDepth?.confidenceMap != nil || scanner.surfaceCount > 0) { break }
+               scanner.liveParts.displayed != nil, (frame.sceneDepth?.confidenceMap != nil || frame.smoothedSceneDepth?.confidenceMap != nil || scanner.surfaceCount > 0) { break }
             try await Task.sleep(for: .milliseconds(200))
         }
         XCTAssertNotNil(scanner.arSession?.currentFrame, "Ret telefonen mod en oplyst væg og bevæg den langsomt. " + scanner.status)
+        let shown = try XCTUnwrap(scanner.liveParts.displayed, "Hold sigtet roligt et øjeblik, mens modellen finder delene.")
+        XCTAssertEqual(shown.viewport, host.bounds.size)
+        let liveReport = overlay.accessibilityValue ?? ""
+        scanner.liveParts.setVisible(false)
+        XCTAssertNil(scanner.liveParts.displayed)
         let id = try await scanner.captureCurrentFrame()
         scanner.stop()
         let reopened = FieldBook(openMotor: { try LocalMotor(directory: dir) }, legacyDefaults: nil)
@@ -214,7 +227,7 @@ final class SpatialCaptureDeviceTests: XCTestCase {
         XCTAssertEqual(reference.epochID, frame.epochID)
         XCTAssertTrue(frame.geometryPath.hasSuffix(id.uuidString + ".room.json"))
         XCTAssertNotEqual(reference.assetPath, frame.geometryPath)
-        let report = XCTAttachment(string: "ARKit \(frame.sensorWidth)×\(frame.sensorHeight), dybde \(depthReport), gemt original \(image.width)×\(image.height), YOLO-resultater \(detections.count), RoomPlan-flader \(projector.surfaces.count).")
+        let report = XCTAttachment(string: "Kameraforslag ved \(shown.timestamp): \(liveReport). ARKit \(frame.sensorWidth)×\(frame.sensorHeight), dybde \(depthReport), gemt original \(image.width)×\(image.height), YOLO-resultater \(detections.count), RoomPlan-flader \(projector.surfaces.count).")
         report.name = "Fysisk kamera til lokalt katalog"
         report.lifetime = .keepAlways
         add(report)

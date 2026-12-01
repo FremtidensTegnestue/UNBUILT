@@ -44,6 +44,7 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
     @Published private(set) var isSaving = false
     @Published private(set) var savedPhotos = 0
     @Published private(set) var surfaceCount = 0
+    let liveParts: LivePartPreview
     private var session: RoomCaptureSession?
     @Published private(set) var ended = false
     private var polling: Task<Void, Never>?
@@ -56,7 +57,8 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
     private var lastTimestamp = -Double.infinity
     private var guidance = "Bevæg dig langsomt langs væggene."
 
-    init(book: FieldBook, projectID: UUID, roomID: UUID) {
+    init(book: FieldBook, projectID: UUID, roomID: UUID, previewDefaults: UserDefaults = .standard) {
+        liveParts = LivePartPreview(defaults: previewDefaults)
         self.book = book
         self.projectID = projectID
         self.roomID = roomID
@@ -90,10 +92,16 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         configuration.isCoachingEnabled = true
         session.run(configuration: configuration)
         polling = Task { [weak self] in
+            var nextCaptureCheck = -Double.infinity
             while !Task.isCancelled {
                 guard self != nil else { return }
-                self?.tick(automatic: automatic)
-                try? await Task.sleep(for: .milliseconds(500))
+                let now = CACurrentMediaTime()
+                if now >= nextCaptureCheck {
+                    self?.tick(automatic: automatic)
+                    nextCaptureCheck = now + 0.5
+                }
+                self?.updateLiveParts()
+                try? await Task.sleep(for: .milliseconds(100))
             }
         }
     }
@@ -121,6 +129,27 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
                 break
             }
         }
+    }
+
+    private func previewFrame(_ frame: ARFrame) -> LivePartFrame? {
+        guard !ended, case .normal = frame.camera.trackingState, let size = captureView?.bounds.size,
+              size.width > 0, size.height > 0 else { return nil }
+        return LivePartFrame(timestamp: frame.timestamp, camera: frame.camera.transform, viewport: size,
+                             displayTransform: frame.displayTransform(for: .portrait, viewportSize: size))
+    }
+
+    private func updateLiveParts() {
+        guard liveParts.isVisible else { return }
+        guard let frame = arSession?.currentFrame, let stamp = previewFrame(frame) else {
+            liveParts.invalidate()
+            return
+        }
+        let pixels = frame.capturedImage
+        liveParts.refresh(stamp, analyze: { try await PhotoAnalysis.shared.liveSegments(pixels) },
+                          currentFrame: { [weak self] in
+            guard let self, let current = arSession?.currentFrame else { return nil }
+            return previewFrame(current)
+        })
     }
 
     private func tick(automatic: Bool) {
@@ -245,6 +274,7 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
     func stop(reason: String? = nil) {
         guard !ended else { return }
         ended = true
+        liveParts.invalidate()
         polling?.cancel()
         polling = nil
         session?.stop(pauseARSession: true)
@@ -358,10 +388,15 @@ private struct RoomScannerScreen: View {
         VStack(spacing: 12) {
             ZStack {
                 Color.black
-                if let view = scanner.captureView { RoomCameraPreview(view: view) }
+                if let view = scanner.captureView {
+                    RoomCameraPreview(view: view)
+                        .overlay { PartOverlayView(view: scanner.liveParts.overlay).allowsHitTesting(false) }
+                }
             }
             Text(scanner.ended ? scanner.status : failure ?? scanner.status).multilineTextAlignment(.center)
-            Text("\(scanner.savedPhotos) fotos · \(scanner.surfaceCount) flader").font(.footnote).monospacedDigit()
+            LivePartControls(preview: scanner.liveParts, savedPhotos: scanner.savedPhotos,
+                             surfaceCount: scanner.surfaceCount, ended: scanner.ended)
+                .padding(.horizontal)
             HStack {
                 Button(scanner.ended ? "Tilbage til rummet" : "Afslut scanning") { scanner.stop(); dismiss() }
                 if scanner.ended {
@@ -387,6 +422,12 @@ private struct RoomScannerScreen: View {
         }
         .onDisappear { scanner.stop() }
     }
+}
+
+private struct PartOverlayView: UIViewRepresentable {
+    let view: LivePartOverlay
+    func makeUIView(context: Context) -> LivePartOverlay { view }
+    func updateUIView(_ uiView: LivePartOverlay, context: Context) {}
 }
 
 /// RoomPlan draws its live measured outlines and model over the same camera used for keyframes.

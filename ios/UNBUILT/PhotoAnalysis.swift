@@ -1,3 +1,5 @@
+import Accelerate
+import CoreImage
 import CoreML
 import ImageIO
 import UniformTypeIdentifiers
@@ -145,8 +147,28 @@ actor PhotoAnalysis {
     }
 
     private func detections(_ url: URL) throws -> [Detection] {
+        try analyze(OriginalImage.thumbnail(url, maxSize: 640), preview: false).map(\.detection)
+    }
+
+    private let cameraContext = CIContext(options: [.cacheIntermediates: false])
+
+    /// The portrait-locked rear camera provides landscape sensor pixels. Keep one sensor buffer
+    /// only while processing, and render at model resolution instead of copying a full AR frame.
+    func liveSegments(_ buffer: CVPixelBuffer) throws -> [LivePartSegment] {
+        try Task.checkCancellation()
+        let upright = CIImage(cvPixelBuffer: buffer).oriented(.right)
+        let scale = 640 / max(upright.extent.width, upright.extent.height)
+        let small = upright.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let bounds = CGRect(x: 0, y: 0, width: small.extent.width.rounded(), height: small.extent.height.rounded())
+        guard let image = cameraContext.createCGImage(small, from: bounds) else {
+            throw MotorError("Kamerabilledet kunne ikke læses.")
+        }
+        try Task.checkCancellation()
+        return try analyze(image, preview: true)
+    }
+
+    private func analyze(_ image: CGImage, preview: Bool) throws -> [LivePartSegment] {
         let model = try loadDetector()
-        let image = try OriginalImage.thumbnail(url, maxSize: 640)
         let size = CGSize(width: image.width, height: image.height)
         let side = 640
         let scale = CGFloat(side) / max(size.width, size.height)
@@ -165,8 +187,8 @@ actor PhotoAnalysis {
         let input = try MLFeatureValue(cgImage: frame, pixelsWide: side, pixelsHigh: side,
                                        pixelFormatType: kCVPixelFormatType_32BGRA, options: nil)
         let result = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": input]))
-        guard let rows = result.featureNames.compactMap({ result.featureValue(for: $0)?.multiArrayValue })
-            .first(where: { $0.shape.map(\.intValue) == [1, 300, 38] }) else {
+        let arrays = result.featureNames.compactMap { result.featureValue(for: $0)?.multiArrayValue }
+        guard let rows = arrays.first(where: { $0.shape.map(\.intValue) == [1, 300, 38] }) else {
             throw MotorError("Billedmodellen gav et ukendt resultat.")
         }
         var detections: [Detection] = []
@@ -175,14 +197,66 @@ actor PhotoAnalysis {
             let score = value(4)
             guard score >= 0.45, score <= 1, let label = Int(exactly: value(5)),
                   Detection.labels.indices.contains(label) else { continue }
-            let x = value(0), y = value(1)
+            let x = value(0), y = value(1), right = value(2), bottom = value(3)
+            guard x.isFinite, y.isFinite, right.isFinite, bottom.isFinite, right > x, bottom > y else { continue }
             let raw = CGRect(x: (x - left) / fitted.width, y: (y - top) / fitted.height,
-                             width: (value(2) - x) / fitted.width, height: (value(3) - y) / fitted.height)
+                             width: (right - x) / fitted.width, height: (bottom - y) / fitted.height)
             let box = raw.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
             guard !box.isEmpty, !box.isNull else { continue }
             detections.append(Detection(index: row, label: Detection.labels[label], confidence: score, box: box))
         }
-        return detections
+        guard preview else { return detections.map { LivePartSegment(detection: $0, mask: nil) } }
+        let candidates = detections.sorted { $0.confidence > $1.confidence }.prefix(12)
+        guard let prototypes = arrays.first(where: { $0.shape.map(\.intValue) == [1, 32, 160, 160] && $0.dataType == .float32 }) else {
+            return candidates.map { LivePartSegment(detection: $0, mask: nil) }
+        }
+        let content = CGRect(origin: CGPoint(x: left, y: top), size: fitted)
+        return try prototypes.withUnsafeBytes { bytes in
+            let values = bytes.bindMemory(to: Float.self)
+            let strides = prototypes.strides.map(\.intValue)
+            return try candidates.compactMap { detection in
+                try Task.checkCancellation()
+                let row = NSNumber(value: detection.index)
+                let coefficients = (6..<38).map { rows[[0, row, NSNumber(value: $0)]].floatValue }
+                let mask = Self.mask(box: detection.box, content: content, values: values,
+                                     strides: strides, coefficients: coefficients)
+                return mask.isEmpty ? nil : LivePartSegment(detection: detection, mask: mask)
+            }
+        }
+    }
+
+    /// Combine the 32 YOLOE prototypes inside the instance box. A positive logit is a
+    /// foreground cell (sigmoid > 0.5). Runs are stored in normalized upright image space.
+    private static func mask(box: CGRect, content: CGRect, values: UnsafeBufferPointer<Float>,
+                             strides: [Int], coefficients: [Float]) -> CGPath {
+        let path = CGMutablePath()
+        let cell: CGFloat = 640 / 160
+        let x0 = max(0, Int(floor((content.minX + box.minX * content.width) / cell)))
+        let y0 = max(0, Int(floor((content.minY + box.minY * content.height) / cell)))
+        let x1 = min(160, Int(ceil((content.minX + box.maxX * content.width) / cell)))
+        let y1 = min(160, Int(ceil((content.minY + box.maxY * content.height) / cell)))
+        guard x0 < x1, y0 < y1, let base = values.baseAddress else { return path }
+        for y in y0..<y1 {
+            var logits = [Float](repeating: 0, count: x1 - x0)
+            logits.withUnsafeMutableBufferPointer { buffer in
+                let sums = buffer.baseAddress!
+                for (channel, var weight) in coefficients.enumerated() {
+                    let source = base + channel * strides[1] + y * strides[2] + x0 * strides[3]
+                    vDSP_vsma(source, strides[3], &weight, sums, 1, sums, 1, vDSP_Length(buffer.count))
+                }
+            }
+            var x = 0
+            while x < logits.count {
+                guard logits[x] > 0 else { x += 1; continue }
+                let start = x
+                repeat { x += 1 } while x < logits.count && logits[x] > 0
+                let run = CGRect(x: (CGFloat(x0 + start) * cell - content.minX) / content.width,
+                                 y: (CGFloat(y) * cell - content.minY) / content.height,
+                                 width: CGFloat(x - start) * cell / content.width, height: cell / content.height)
+                path.addRect(run.intersection(box))
+            }
+        }
+        return path
     }
 
     private func textLines(_ url: URL) throws -> [RecognizedLine] {
