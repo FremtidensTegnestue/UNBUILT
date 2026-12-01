@@ -17,7 +17,7 @@ UNBUILT er en feltbog til iPhone. Mens du står foran en bygningsdel, samler du 
 
 **Kameraforhåndsvisningen** viser, hvordan YOLOE markerer døren og begge radiatorer på et testfoto fra musiklokalet. **I feltbogen** har radiatoren ved døren fået ID’et R-014. På dens kort står der, at bredden på 81 cm er målt med målebånd. Telefonskærmene er fra appen på en iPhone 17 Pro-simulator.
 
-På en iPhone med LiDAR tegner RoomPlan vægge og åbninger op, mens du går. Appens lokale billedmodel lægger farve over de bygningsdele, den genkender i kamerabilledet. Drejer du dig mod døren, skifter forslagene med motivet. Undervejs gemmer appen vægfotos.
+På en iPhone med LiDAR tegner RoomPlan vægge og åbninger op, mens du går. Appens lokale billedmodel lægger farve over de bygningsdele, den genkender i kamerabilledet. Drejer du dig mod døren, skifter forslagene med motivet. Tryk på **Tag billede**, når du vil gemme et vægfoto med kameraets placering. Du kan også afslutte opmålingen uden at tage fotos.
 
 ### Er det den samme radiator?
 

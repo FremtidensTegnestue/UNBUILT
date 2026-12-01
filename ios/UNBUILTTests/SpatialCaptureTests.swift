@@ -203,46 +203,75 @@ final class SpatialCaptureDeviceTests: XCTestCase {
         XCTAssertTrue(RoomScannerSheet.supported, "Testen kræver en iPhone med LiDAR.")
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let book = FieldBook(openMotor: { try LocalMotor(directory: dir) }, legacyDefaults: nil)
-        let projectID = try XCTUnwrap(book.projects.last?.id)
-        let roomID = try XCTUnwrap(book.startRoom(projectID))
-        let suite = UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let scanner = RoomScanner(book: book, projectID: projectID, roomID: roomID, previewDefaults: defaults)
-        defer { scanner.stop() }
-        try await scanner.start(automatic: false)
-        let preview = try XCTUnwrap(scanner.captureView)
-        XCTAssertTrue(preview.isModelEnabled)
-        XCTAssertTrue(preview.captureSession.arSession === scanner.arSession)
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive })
-        let window = try XCTUnwrap(scene.windows.first { $0.isKeyWindow })
-        let host = UIView(frame: window.bounds)
-        window.addSubview(host)
-        defer { host.removeFromSuperview() }
-        preview.frame = host.bounds
-        host.addSubview(preview)
-        let overlay = scanner.liveParts.overlay
-        overlay.frame = host.bounds
-        host.addSubview(overlay)
-        let deadline = Date().addingTimeInterval(45)
-        while Date() < deadline {
-            if scanner.ended { throw MotorError(scanner.status) }
-            if let frame = scanner.arSession?.currentFrame, case .normal = frame.camera.trackingState,
-               scanner.liveParts.displayed != nil, (frame.sceneDepth?.confidenceMap != nil || frame.smoothedSceneDepth?.confidenceMap != nil || scanner.surfaceCount > 0) { break }
-            try await Task.sleep(for: .milliseconds(200))
+        let originalsURL = dir.appendingPathComponent("originals")
+        func originals() throws -> [URL] {
+            guard FileManager.default.fileExists(atPath: originalsURL.path) else { return [] }
+            return try FileManager.default.contentsOfDirectory(at: originalsURL, includingPropertiesForKeys: nil)
         }
-        XCTAssertNotNil(scanner.arSession?.currentFrame, "Ret telefonen mod en oplyst væg og bevæg den langsomt. " + scanner.status)
-        let shown = try XCTUnwrap(scanner.liveParts.displayed, "Hold sigtet roligt et øjeblik, mens modellen finder delene.")
-        XCTAssertEqual(shown.viewport, host.bounds.size)
-        let liveReport = overlay.accessibilityValue ?? ""
-        scanner.liveParts.setVisible(false)
-        XCTAssertNil(scanner.liveParts.displayed)
-        let id = try await scanner.captureCurrentFrame()
-        scanner.stop()
+        let projectID: UUID, roomID: UUID, epochID: UUID, id: UUID
+        let liveReport: String, shutterTime: TimeInterval
+        weak var firstMotor: LocalMotor?
+        do {
+            let book = FieldBook(openMotor: { try LocalMotor(directory: dir) }, legacyDefaults: nil)
+            projectID = try XCTUnwrap(book.projects.last?.id)
+            roomID = try XCTUnwrap(book.startRoom(projectID))
+            let suite = UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let scanner = RoomScanner(book: book, projectID: projectID, roomID: roomID, previewDefaults: defaults)
+            defer { scanner.stop() }
+            epochID = scanner.epochID
+            firstMotor = book.motor
+            try await scanner.start()
+            let preview = try XCTUnwrap(scanner.captureView)
+            XCTAssertTrue(preview.isModelEnabled)
+            XCTAssertTrue(preview.captureSession.arSession === scanner.arSession)
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .first { $0.activationState == .foregroundActive })
+            let window = try XCTUnwrap(scene.windows.first { $0.isKeyWindow })
+            let host = UIView(frame: window.bounds)
+            window.addSubview(host)
+            defer { host.removeFromSuperview() }
+            preview.frame = host.bounds
+            host.addSubview(preview)
+            let overlay = scanner.liveParts.overlay
+            overlay.frame = host.bounds
+            host.addSubview(overlay)
+            let deadline = Date().addingTimeInterval(45)
+            while Date() < deadline {
+                if scanner.ended { throw MotorError(scanner.status) }
+                if let frame = scanner.arSession?.currentFrame, case .normal = frame.camera.trackingState,
+                   scanner.normalTracking, scanner.liveParts.displayed != nil, (frame.sceneDepth?.confidenceMap != nil || frame.smoothedSceneDepth?.confidenceMap != nil || scanner.surfaceCount > 0) { break }
+                try await Task.sleep(for: .milliseconds(200))
+            }
+            XCTAssertNotNil(scanner.arSession?.currentFrame, "Ret telefonen mod en oplyst væg og bevæg den langsomt. " + scanner.status)
+            let shown = try XCTUnwrap(scanner.liveParts.displayed, "Hold sigtet roligt et øjeblik, mens modellen finder delene.")
+            XCTAssertEqual(shown.viewport, host.bounds.size)
+            liveReport = "Kameraforslag ved \(shown.timestamp): \(overlay.accessibilityValue ?? "")."
+            XCTAssertEqual(book.room(projectID, roomID)?.geometry?.first?.epochID, epochID)
+            XCTAssertFalse(scanner.isSaving)
+            XCTAssertEqual(scanner.savedPhotos, 0)
+            let motor = try XCTUnwrap(book.motor)
+            XCTAssertTrue(try motor.jobs(roomID: roomID).isEmpty)
+            XCTAssertTrue(try motor.observations(roomID: roomID).isEmpty)
+            XCTAssertTrue(try originals().isEmpty)
+            scanner.liveParts.setVisible(false)
+            XCTAssertNil(scanner.liveParts.displayed)
+            let frame = try XCTUnwrap(scanner.arSession?.currentFrame)
+            shutterTime = frame.timestamp
+            id = try await scanner.capture(frame)
+            XCTAssertEqual(scanner.savedPhotos, 1)
+        }
+        // RoomPlan can still have delegate callbacks queued when its view closes.
+        let releaseDeadline = Date().addingTimeInterval(3)
+        while firstMotor != nil && Date() < releaseDeadline { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNil(firstMotor)
         let reopened = FieldBook(openMotor: { try LocalMotor(directory: dir) }, legacyDefaults: nil)
-        let job = try XCTUnwrap(reopened.photoJobs[roomID]?.first { $0.photo.id == id })
+        XCTAssertNil(reopened.storageError)
+        let jobs = try XCTUnwrap(reopened.photoJobs[roomID])
+        XCTAssertEqual(jobs.map(\.photo.id), [id])
+        let job = try XCTUnwrap(jobs.first)
+        XCTAssertEqual(try originals().map(\.lastPathComponent), [URL(fileURLWithPath: job.photo.assetPath).lastPathComponent])
         XCTAssertEqual(job.task, PhotoAnalysis.detectionTask.task)
         XCTAssertEqual(job.state, .done, job.error ?? "")
         let observation = try XCTUnwrap(reopened.photoResults[job.id])
@@ -251,7 +280,8 @@ final class SpatialCaptureDeviceTests: XCTestCase {
         let motor = try XCTUnwrap(reopened.motor)
         let projector = try XCTUnwrap(motor.projector(for: job.photo))
         let frame = projector.frame
-        XCTAssertEqual(frame.epochID, scanner.epochID)
+        XCTAssertEqual(frame.epochID, epochID)
+        XCTAssertEqual(frame.frameTimestamp, shutterTime)
         XCTAssertEqual(frame.cameraTransform.count, 16)
         XCTAssertTrue(frame.cameraTransform.allSatisfy(\.isFinite))
         XCTAssertEqual(frame.intrinsics.count, 9)
@@ -277,7 +307,7 @@ final class SpatialCaptureDeviceTests: XCTestCase {
         XCTAssertEqual(reference.epochID, frame.epochID)
         XCTAssertTrue(frame.geometryPath.hasSuffix(id.uuidString + ".room.json"))
         XCTAssertNotEqual(reference.assetPath, frame.geometryPath)
-        let report = XCTAttachment(string: "Kameraforslag ved \(shown.timestamp): \(liveReport). ARKit \(frame.sensorWidth)×\(frame.sensorHeight), dybde \(depthReport), gemt original \(image.width)×\(image.height), YOLO-resultater \(detections.count), RoomPlan-flader \(projector.surfaces.count).")
+        let report = XCTAttachment(string: "\(liveReport) ARKit \(frame.sensorWidth)×\(frame.sensorHeight), dybde \(depthReport), gemt original \(image.width)×\(image.height), YOLO-resultater \(detections.count), RoomPlan-flader \(projector.surfaces.count).")
         report.name = "Fysisk kamera til lokalt katalog"
         report.lifetime = .keepAlways
         add(report)

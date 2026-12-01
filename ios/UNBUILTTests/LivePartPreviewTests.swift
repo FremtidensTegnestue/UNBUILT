@@ -298,54 +298,61 @@ extension LivePartPreviewTests {
         let preview = LivePartPreview(defaults: try settings(), now: { time })
         let context = CIContext()
         var panels: [UIImage] = [], counts: [String] = [], report: [String] = []
-        var expectedID: String?, photosWithRadiator: Set<UUID> = []
+        var expectedID: String?
         var photoIDs: [UUID] = []
         do {
             let book = open()
             pid = try XCTUnwrap(book.projects.last?.id)
             XCTAssertTrue(book.updateProject(pid) { $0.rooms.append(Room(id: rid, name: "Genbesøg")) })
             try book.saveRoomGeometry(geometry, projectID: pid)
+            let motor = try XCTUnwrap(book.motor)
             for (i, sample) in frames.enumerated() {
                 let frame = sample.evidence
                 XCTAssertEqual(frame.epochID, geometry.epochID)
                 XCTAssertEqual(frame.sensorToUpright, CGImagePropertyOrientation.right.rawValue)
                 time = frame.frameTimestamp
                 let (labels, panel) = try await replayPreview(sample, on: preview, using: context)
-                let expected = i == 1 ? 0 : 1
+                let expectedLabels = i == 1 ? [] : ["Radiator"]
                 XCTAssertEqual(labels.components(separatedBy: ", ").filter { $0.hasPrefix("Radiator") },
-                               expected == 1 ? ["Radiator"] : [], "Billede \(i + 1): \(labels)")
+                               expectedLabels, "Billede \(i + 1): \(labels)")
                 panels.append(panel)
-                let motor = try XCTUnwrap(book.motor), photoID = UUID()
-                try motor.writeSpatial(geometry, at: frame.geometryPath)
-                if let depth = sample.depth { try motor.writeSpatial(depth, at: XCTUnwrap(frame.depthPath)) }
-                let metadata = PhotoCaptureMetadata(source: "Test · rumscanning", spatial: try MotorPayload(schema: FrameEvidence.schema, value: frame))
-                try await book.ingest(sample.original, photoID: photoID, projectID: pid, roomID: rid, metadata: metadata)
-                photoIDs.append(photoID)
-                let job = try XCTUnwrap(book.photoJobs[rid]?.first { $0.photo.id == photoID })
-                XCTAssertEqual(job.state, .done, job.error ?? "")
-                let detections = try XCTUnwrap(book.photoResults[job.id]).result.decode([Detection].self)
-                let radiators = detections.filter { $0.name == "Radiator" }
-                XCTAssertEqual(radiators.count, expected)
-                for part in radiators {
-                    XCTAssertEqual(part.viewRay?.epochID, geometry.epochID)
-                    if sample.depth != nil {
-                        XCTAssertEqual(part.spatial?.method, "scene-depth")
-                        XCTAssertNotNil(part.spatial?.wallID)
-                    } else {
-                        XCTAssertNotNil(part.viewRay?.intersectedWallID)
+                XCTAssertEqual(try motor.jobs(roomID: rid).map(\.photo.id), photoIDs)
+                let captureReport: String
+                if i == 1 {
+                    captureReport = "ingen optagelse"
+                } else {
+                    let photoID = UUID()
+                    try motor.writeSpatial(geometry, at: frame.geometryPath)
+                    if let depth = sample.depth { try motor.writeSpatial(depth, at: XCTUnwrap(frame.depthPath)) }
+                    let metadata = PhotoCaptureMetadata(source: "Test · rumscanning", spatial: try MotorPayload(schema: FrameEvidence.schema, value: frame))
+                    try await book.ingest(sample.original, photoID: photoID, projectID: pid, roomID: rid, metadata: metadata)
+                    photoIDs.append(photoID)
+                    let job = try XCTUnwrap(book.photoJobs[rid]?.first { $0.photo.id == photoID })
+                    XCTAssertEqual(job.state, .done, job.error ?? "")
+                    let detections = try XCTUnwrap(book.photoResults[job.id]).result.decode([Detection].self)
+                    let radiators = detections.filter { $0.name == "Radiator" }
+                    XCTAssertEqual(radiators.count, 1)
+                    for part in radiators {
+                        XCTAssertEqual(part.viewRay?.epochID, geometry.epochID)
+                        if sample.depth != nil {
+                            XCTAssertEqual(part.spatial?.method, "scene-depth")
+                            XCTAssertNotNil(part.spatial?.wallID)
+                        } else {
+                            XCTAssertNotNil(part.viewRay?.intersectedWallID)
+                        }
                     }
+                    captureReport = "foto=\(photoID), job=\(job.id)"
                 }
-                if expected == 1 { photosWithRadiator.insert(photoID) }
                 let room = try XCTUnwrap(book.room(pid, rid))
                 let canonical = room.parts.filter { $0.kind == "Radiator" }
                 let id = try XCTUnwrap(canonical.first?.id)
                 if i == 0 { expectedID = id }
                 XCTAssertEqual(canonical.map(\.id), [try XCTUnwrap(expectedID)])
                 let sources = room.sources(for: id)
-                XCTAssertEqual(Set(sources.compactMap { $0.detection?.photoID }), photosWithRadiator)
-                XCTAssertEqual(Set(sources.map(\.id)).count, photosWithRadiator.count)
+                XCTAssertEqual(Set(sources.compactMap { $0.detection?.photoID }), Set(photoIDs))
+                XCTAssertEqual(Set(sources.map(\.id)).count, photoIDs.count)
                 counts.append("\(id) · \(canonical.count) radiator · \(sources.count) \(sources.count == 1 ? "billedkilde" : "billedkilder")")
-                report.append("Billede \(i + 1), t=\(frame.frameTimestamp), live=[\(labels)], foto=\(photoID), job=\(job.id), katalog=\(id), kilder=\(sources.map(\.id))")
+                report.append("Billede \(i + 1), t=\(frame.frameTimestamp), live=[\(labels)], \(captureReport), katalog=\(id), kilder=\(sources.map(\.id))")
             }
         }
 
@@ -357,18 +364,18 @@ extension LivePartPreviewTests {
         let sources = room.allSources.filter { $0.kind == "Radiator" }
         XCTAssertEqual(sources.count, 2)
         XCTAssertEqual(Set(sources.map(\.id)).count, 2)
-        XCTAssertEqual(Set(sources.compactMap { $0.detection?.photoID }), photosWithRadiator)
+        XCTAssertEqual(Set(sources.compactMap { $0.detection?.photoID }), Set(photoIDs))
         XCTAssertTrue(sources.allSatisfy { room.canonicalID(for: $0.id) == canonicalID })
         XCTAssertTrue(room.identity?.decisions.isEmpty ?? true)
         let jobs = try XCTUnwrap(book.photoJobs[rid])
-        XCTAssertEqual(jobs.count, 3)
+        XCTAssertEqual(jobs.count, 2)
         let motor = try XCTUnwrap(book.motor)
-        for (photoID, sample) in zip(photoIDs, frames) {
+        for (photoID, sample) in zip(photoIDs, [frames[0], frames[2]]) {
             let job = try XCTUnwrap(jobs.first { $0.photo.id == photoID })
             XCTAssertEqual(job.state, .done)
             XCTAssertEqual(try Data(contentsOf: motor.assetURL(for: job.photo.assetPath)), sample.original)
         }
-        report.append("Genåbnet katalog: \(canonicalID), \(sources.count) billedkilder fra to originaler, tre fuldførte billedjob.")
+        report.append("Genåbnet katalog: \(canonicalID), \(sources.count) billedkilder fra to originaler, to fuldførte billedjob.")
         let details = XCTAttachment(string: report.joined(separator: "\n"))
         details.name = "Genbesøg – observationer"
         details.lifetime = .keepAlways

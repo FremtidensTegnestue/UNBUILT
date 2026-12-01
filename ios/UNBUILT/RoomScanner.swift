@@ -61,8 +61,6 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
     private var restoredDepthConfiguration = false
     private var geometryChanged = false
     private var lastGeometrySave = Date.distantPast
-    private var lastPose: simd_float4x4?
-    private var lastTimestamp = -Double.infinity
     private var guidance = "Bevæg dig langsomt langs væggene."
 
     init(book: FieldBook, projectID: UUID, roomID: UUID, previewDefaults: UserDefaults = .standard) {
@@ -72,7 +70,7 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         self.roomID = roomID
     }
 
-    func start(automatic: Bool = true) async throws {
+    func start() async throws {
         guard !ended, session == nil, RoomScannerSheet.supported else { throw MotorError("Rumscanning kræver LiDAR.") }
         let cameraAllowed = await AVCaptureDevice.requestAccess(for: .video)
         try Task.checkCancellation()
@@ -101,13 +99,13 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         configuration.isCoachingEnabled = true
         session.run(configuration: configuration)
         polling = Task { [weak self] in
-            var nextCaptureCheck = -Double.infinity
+            var nextTrackingCheck = -Double.infinity
             while !Task.isCancelled {
                 guard self != nil else { return }
                 let now = CACurrentMediaTime()
-                if now >= nextCaptureCheck {
-                    self?.tick(automatic: automatic)
-                    nextCaptureCheck = now + 0.5
+                if now >= nextTrackingCheck {
+                    self?.updateTrackingAndGeometry()
+                    nextTrackingCheck = now + 0.5
                 }
                 self?.updateLiveParts()
                 try? await Task.sleep(for: .milliseconds(100))
@@ -161,7 +159,7 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         })
     }
 
-    private func tick(automatic: Bool) {
+    private func updateTrackingAndGeometry() {
         guard !ended, let frame = arSession?.currentFrame else { return }
         guard case .normal = frame.camera.trackingState else {
             normalTracking = false
@@ -172,33 +170,19 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         restoreDepthIfNeeded(frame)
         status = guidance
         if geometryChanged && Date().timeIntervalSince(lastGeometrySave) >= 3 {
-            do { try persistGeometry() } catch { stop(reason: error.localizedDescription); return }
-        }
-        guard automatic, !isSaving, savedPhotos < 24, frame.timestamp - lastTimestamp >= 4 else { return }
-        let pose = frame.camera.transform
-        if let lastPose {
-            let walked = simd_distance(lastPose.columns.3.xyz, pose.columns.3.xyz)
-            let facing = simd_dot(lastPose.columns.2.xyz, pose.columns.2.xyz)
-            guard walked >= 0.45 || facing < cos(25 * Float.pi / 180) else { return }
-        }
-        Task {
-            do { _ = try await captureCurrentFrame() }
-            catch { if !ended { stop(reason: error.localizedDescription) } }
+            do { try persistGeometry() } catch { stop(reason: error.localizedDescription) }
         }
     }
 
-    /// The deliberate shutter, automatic keyframes and hardware smoke test use this acquisition path.
-    func captureCurrentFrame() async throws -> UUID {
-        guard !ended, !isSaving, let frame = arSession?.currentFrame,
+    /// Save the frame selected when the registrant pressed the shutter.
+    func capture(_ frame: ARFrame?) async throws -> UUID {
+        guard !ended, !isSaving, let frame,
               case .normal = frame.camera.trackingState, let motor = book.motor else {
             throw MotorError("Vent, til kameraet har fundet sin position.")
         }
         isSaving = true
         defer { isSaving = false }
         let photoID = UUID()
-        let pose = frame.camera.transform, timestamp = frame.timestamp
-        lastPose = pose
-        lastTimestamp = timestamp
         if geometryChanged { try persistGeometry() }
         guard let geometry = lastGeometry else { throw MotorError("Scanningen mangler et koordinatsystem.") }
         let folder = "spatial/\(roomID.uuidString)/\(epochID.uuidString)"
@@ -412,9 +396,9 @@ private struct RoomScannerScreen: View {
                 if scanner.ended {
                     Button("Start scanning igen", action: restart).buttonStyle(.borderedProminent)
                 } else {
-                    Button(scanner.isSaving ? "Gemmer …" : "Gem vægfoto") {
-                        Task {
-                            do { _ = try await scanner.captureCurrentFrame(); failure = nil }
+                    Button(scanner.isSaving ? "Gemmer …" : "Tag billede") {
+                        Task { [frame = scanner.arSession?.currentFrame] in
+                            do { _ = try await scanner.capture(frame); failure = nil }
                             catch { failure = error.localizedDescription }
                         }
                     }.buttonStyle(.borderedProminent).disabled(!scanner.normalTracking || scanner.isSaving)
