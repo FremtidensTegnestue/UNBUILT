@@ -45,6 +45,7 @@ enum ExportPackage {
         let sources: [Part]
         let photos: [Photo]
         let ocr: [OCR]
+        var surfaces: [SurfacePassport]?
         let differingFields: [String]
         let uncheckedFields: [String]
         let identityAssessment: String?
@@ -82,10 +83,7 @@ enum ExportPackage {
             let snapshot = try motor.beginExport(projectID: projectID, roomID: roomID, staging: staging)
             var fixtures: [String: ExportFixture] = [:]
             let manifest = try manifest(from: snapshot, registeredBy: registeredBy, fixtures: &fixtures)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            let reports = ExportReports(html: html(manifest), csv: csv(manifest),
-                                        json: String(decoding: try encoder.encode(manifest), as: UTF8.self))
+            let reports = try reports(manifest)
             let name = (roomID == nil ? snapshot.project.name : manifest.rooms.first?.name) ?? "Oversigt"
             let allowed = CharacterSet.alphanumerics.union(.init(charactersIn: "-_ "))
             let stem = String(name.components(separatedBy: allowed.inverted).joined(separator: "-").prefix(50))
@@ -98,6 +96,13 @@ enum ExportPackage {
             try? fm.removeItem(at: folder)
             throw error
         }
+    }
+
+    static func reports(_ manifest: Manifest) throws -> ExportReports {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return ExportReports(html: html(manifest), csv: csv(manifest),
+                             json: String(decoding: try encoder.encode(manifest), as: UTF8.self))
     }
 
     static func manifest(from snapshot: ExportSnapshot, registeredBy: String,
@@ -153,6 +158,14 @@ enum ExportPackage {
             }
             sourcePhotos[source.id] = photos
         }
+        let surfaces = try evidence.observations.filter { $0.result.schema == SurfaceEvidence.schema }.map {
+            try $0.result.decode(SurfaceEvidence.self)
+        }
+        for surface in surfaces where sourcePhotos[surface.sourceID]?.contains(where: { $0.photoID == surface.photoID }) == false {
+            guard let photo = originalsByID[surface.photoID] else { throw MotorError("Overfladens originalfoto mangler.") }
+            sourcePhotos[surface.sourceID, default: []].append(Photo(observationID: surface.sourceID, path: photo.assetPath,
+                                                                     caption: "Overflade · " + surface.sourceID, photoID: photo.id))
+        }
         let decisions = room.identity?.decisions ?? []
         let records = try room.parts.map { part in
             let sources = room.sources(for: part.id)
@@ -171,6 +184,7 @@ enum ExportPackage {
             else if confirmations.isEmpty { assessment = "Automatisk rumligt genfund" }
             else { assessment = "Samme del ifølge registranten: " + confirmations.map { $0.pair.display }.joined(separator: ", ") }
             return Record(part: part, mergedObservation: sources.dropFirst().first, sources: sources, photos: photos, ocr: ocr,
+                          surfaces: sources.map { SurfacePassport(source: $0, evidence: surfaces) },
                           differingFields: room.differingFields(for: part.id), uncheckedFields: unchecked(sources), identityAssessment: assessment)
         }
         let pair = room.pair.count == 2 ? PartPair(room.pair[0], room.pair[1]) : nil
@@ -191,6 +205,7 @@ enum ExportPackage {
             }
             if p.width == nil { fields.append("Bredde ikke målt") }
             if p.width != nil && p.widthSource.localizedCaseInsensitiveContains("estimat") { fields.append("Bredde kun estimeret") }
+            if p.surface?.value == nil { fields.append("Synlig overflade ikke fastlagt") }
             if p.condition.isEmpty || p.condition == "Ikke vurderet" { fields.append("Tilstand ikke vurderet") }
             if p.asksForPlate && !plateAnswered { fields.append("Mærkeplade ikke afklaret") }
             return fields.map { p.id + " · " + $0 }
@@ -208,7 +223,8 @@ enum ExportPackage {
     private static func csv(_ manifest: Manifest) -> String {
         var rows = [["Projekt", "Rum", "Del-ID", "Navn", "Væg", "Placering", "Type", "Typekilde", "Bredde (cm)",
                      "Målemetode", "Tilstand", "Note", "Mærkeplade", "Originalfotos", "Samlet med", "Dubletvurdering",
-                     "Åbne spørgsmål", "Kilde-ID’er", "Forskelle", "Uafklarede felter", "Tekstforslag · OCR", "Registreret af", "Sammenhold af observationer"]]
+                     "Åbne spørgsmål", "Kilde-ID’er", "Forskelle", "Uafklarede felter", "Tekstforslag · OCR", "Registreret af", "Sammenhold af observationer",
+                     "Synlig overflade", "Status for overflade", "Overfladens fotokilde og udsnit", "Beskrivelse af synlig overflade"]]
         for room in manifest.rooms {
             for record in room.parts {
                 let p = record.part
@@ -223,13 +239,18 @@ enum ExportPackage {
                 let differences = record.differingFields.map { field in
                     field + ": " + record.sources.map { $0.id + " = " + sourceValue(field, $0) }.joined(separator: " / ")
                 }
+                let surfaces = record.surfaces ?? []
                 rows.append([manifest.project, room.name, p.id, p.name, p.wall, p.position, p.kind, p.typeSource,
                              p.width.map { String($0) } ?? "", p.width == nil ? "" : p.widthSource,
                              p.condition, p.note, plateAnswers.joined(separator: " | "), Set(record.photos.map(\.path)).sorted().joined(separator: " | "),
                              sourceIDs.dropFirst().joined(separator: " | "), decisions.map { $0.pair.display + " · " + answer($0.answer) }.joined(separator: " | "),
                              questions.joined(separator: " | "), sourceIDs.joined(separator: " | "), differences.joined(separator: " | "),
                              record.uncheckedFields.joined(separator: " | "), suggestions.joined(separator: " | "), manifest.registeredBy,
-                             record.identityAssessment ?? ""])
+                             record.identityAssessment ?? "",
+                             surfaces.map { $0.sourceID + " · " + ($0.value ?? "Ukendt") }.joined(separator: " | "),
+                             surfaces.map { $0.sourceID + " · " + $0.status }.joined(separator: " | "),
+                             surfaces.filter { !$0.suggestions.isEmpty }.map { $0.sourceID + " · " + $0.sourceDescription }.joined(separator: " | "),
+                             surfaces.map { $0.sourceID + " · " + $0.summary }.joined(separator: " | ")])
             }
         }
         return "\u{feff}" + rows.map { $0.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: ",") }
@@ -244,6 +265,7 @@ enum ExportPackage {
         case "væg": p.wall
         case "placering": p.position
         case "tilstand": p.condition
+        case "overflade": p.surface?.value ?? "Ukendt"
         case "note": p.note
         case "mærkeplade": p.plateAnswer ?? ""
         default: ""
@@ -301,6 +323,19 @@ enum ExportPackage {
                     let image = ["jpg", "jpeg", "png", "gif", "webp"].contains((photo.path as NSString).pathExtension.lowercased())
                         ? "<img loading=\"lazy\" src=\"\(href(photo.path))\" alt=\"\(caption)\">" : caption
                     document += "<figure><a href=\"\(href(photo.path))\">\(image)</a><figcaption>\(caption)</figcaption></figure>"
+                }
+                for surface in record.surfaces ?? [] {
+                    document += "<h4>Synlig overflade · " + escape(surface.sourceID) + "</h4><p>" + escape(surface.summary) + "</p><small>" + escape(surface.status) + "</small>"
+                    for observation in surface.suggestions {
+                        let status = observation.id == surface.confirmedJobID ? "Bekræftet forslag" : "Billedforslag"
+                        let crop = observation.crop
+                        document += """
+                        <figure><svg role="img" aria-label="Analyseret udsnit" width="160" height="160" viewBox="\(crop.x) \(crop.y) \(crop.side) \(crop.side)">
+                        <image href="\(href(observation.path))" width="\(crop.imageWidth)" height="\(crop.imageHeight)" /></svg>
+                        <figcaption>\(escape(status + " · " + observation.revision + " · " + observation.description))<br>
+                        \(link(observation.path, observation.photoID.uuidString)) · \(escape(crop.description))</figcaption></figure>
+                        """
+                    }
                 }
                 for ocr in record.ocr {
                     document += list("Tekstforslag · OCR · " + ocr.sourceID, ocr.lines.map(\.text))

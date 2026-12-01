@@ -13,7 +13,7 @@ På en Intel-Mac bruger simulatoren `x86_64-apple-ios`. Åbn [UNBUILT.xcodeproj]
 `FieldBook` bruger én `LocalMotor` for det åbne katalog. Appen læser eksisterende projekter og billedpakkevalg fra UserDefaults ved første initialisering og gemmer dem i en SQLite-transaktion. Originale indstillinger bevares. Senere starter går direkte til SQLite. Ændringer vises først i kataloget, når transaktionen er gennemført. Stier til fotos er relative til feltbogens mappe i Application Support. UI-test og SwiftUI-preview bruger egne lagre.
 
 - Brug `captureOriginal(_:photoID:roomID:partID:fileExtension:contentType:metadata:tasks:)` til nye originaler. Giv hvert foto et UUID ved optagelsen, behold originalens filendelse og UTType, og send de uændrede bytes. Motoren gemmer først bytes og registrering samlet i SQLite. Derefter skriver den originalfilen atomisk og registrerer foto og alle opgaver i én transaktion. Ved næste åbning færdiggør motoren en afbrudt overdragelse. Gentagelse med samme identitet, bytes og opgaver returnerer de eksisterende job. En konflikt giver en fejl.
-- `MotorPayload(schema:value:)` gemmer versionsmærkede `Codable`-data. Optagelsen kan vedlægge kilde, kamerastilling, intrinsics og reference til rumgeometri. Hver opgave har eget navn og egen revision. Brug `enqueue(_:task:revision:)` til en yderligere analyse af en eksisterende original.
+- `MotorPayload(schema:value:)` gemmer versionsmærkede `Codable`-data. Optagelsen kan vedlægge kilde, kamerastilling, intrinsics og reference til rumgeometri. Hver opgave har eget navn og egen revision. Brug `enqueue(_:task:revision:input:)` til en yderligere analyse af en eksisterende original. Et versionsmærket input indgår i jobbets identitet, så to udsnit af samme foto kan undersøges hver for sig.
 - Hent ét ventende job med `claim(task:)`. `assetURL(for: job.photo.assetPath)` finder originalen. Aflevér OCR-linjer, detektioner eller anden dokumentation med `complete(_:result:)`. Gemte resultater bevarer foto, rum, delreference, opgave og revision. Den første gennemførte aflevering vinder også ved gentagen levering. `fail(_:error:)` gemmer en fejl til visning, `retry(_:)` sætter jobbet tilbage i køen. Ved genstart sættes afbrudte, kørende job tilbage i køen. Hvert nyt forsøg får et nyt forsøgsnummer.
 - `jobs(roomID:)` viser lokal status. `observations(roomID:)` genlæser afsluttede resultater med stabilt job-ID, også efter genstart. Brug `result.decode(_:)` til den type, som resultatets skema betegner.
 
@@ -24,7 +24,8 @@ Rust-testene køres fra repo-roden med `cargo test --locked --manifest-path moto
 1. Vælg **Åbn projekter → Opret projekt → Start rum**. Vælg **Tag foto** på en iPhone med kamera, **Vælg foto** fra Fotos eller mappeknappen for at åbne Filer. Et foto kan dokumentere rummet, også når modellen ikke finder noget. **Rumfotos** åbner originalerne og viser eventuelle analysefejl og mulighed for at prøve igen.
 2. Vælg **Gennemgå rum**. For hvert fund viser listen den beskårne del af billedet. Tryk på delen for at rette oplysninger eller åbne det fulde vægfoto. Dobbelttryk eller knib for at zoome. **Tilføj del** opretter en manuel registrering, som kan knyttes til et vægfoto.
 3. Vælg **… → Tag nærfoto** på en bygningsdel. Vælg et billede af mærkepladen, kontrollér det, og tryk **Brug foto**. Apple Vision læser teksten. **Brug tekstforslag** kopierer teksten til det bekræftede mærkepladefelt. Billedet, det oprindelige tekstforslag og registrantens rettelser bevares hver for sig.
-4. **Offlineklargøring** åbner den kompilerede billedmodel på enheden for at kontrollere, at den er tilgængelig. Fotos fra iCloud skal være hentet til telefonen for at kunne importeres offline. Billedanalysen og kataloget kører lokalt.
+4. Åbn en del, og vælg **Undersøg overflade**. Vælg eventuelt et andet kildefoto. Tryk på den synlige overflade for at flytte kvadratet, og vælg **Analysér udsnit**. DMS46 viser op til tre forslag med deres andel af udsnittets pixel. På en detekteret del holder appen kvadratet inden for den stiplede detektionsboks. På et nærfoto eller et manuelt tilknyttet foto kan du placere det overalt. Bekræft det øverste forslag, skriv din egen angivelse, eller vælg **Angiv som ukendt**. Du kan også angive et synligt materiale under **Ret**, selv uden foto.
+5. **Offlineklargøring** åbner begge kompilerede billedmodeller på enheden for at kontrollere, at de er tilgængelige. Fotos fra iCloud skal være hentet til telefonen for at kunne importeres offline. Billedanalysen og kataloget kører lokalt.
 
 **Skovvang Skole** og **Registrér eksempel** viser fortsat prøvekataloget. Her kan du afprøve dubletter, fælles type, søgning og deling. Skoleinteriøret på startsiden er et AI-genereret illustrationsfoto. Prøvekatalogets dokumentationsbilleder stammer fra [skærmmockupperne](../mockups/skaerme).
 
@@ -63,6 +64,31 @@ Vælg **Del rumoversigt** fra rumgennemgangen eller **… → Del projektoversig
 Åbn `oversigt.html` efter udpakning. `dele.csv` har én række pr. fysisk del. `dele.json` (`unbuilt-delivery/2`) indeholder også de enkelte kilderegistreringer, modstridende værdier, åbne spørgsmål, afvisninger og OCR-forslag. `evidens.json` (`unbuilt-evidence/1`) bevarer det afgrænsede katalog med revisionsnummer, foto-ID’er, jobtilstande, modelrevisioner og oprindelige analyseresultater. `originals/` rummer de oprindelige filer, også fra billeder uden fund. `spatial/` rummer de refererede RoomPlan- og dybdedata. Eksempelbilleder ligger under `fotos/`.
 
 Rust læser de valgte rum, fotos, job og observationer i én SQLite-transaktion og streamer de tilhørende filer til en midlertidig ZIP. Swift danner oversigterne fra samme udtræk. Motoren færdiggør arkivet, før delingsarket får adgang til det.
+
+### DMS46 og den synlige overflade
+
+Det lokale job `segment.visible-surface` bruger revisionen `apple-dms46-v1/coreml-1`. Resultatet `visible-surface/1` indeholder kilde-ID, foto-ID, originalsti, job-ID, modelrevision og op til tre materialeklasser med andele fra 0 til 1. `crop.x`, `crop.y` og `crop.side` er pixel i den orienterede billedramme med størrelsen `crop.imageWidth` × `crop.imageHeight` og nulpunkt øverst til venstre. Billedets længste side er højst 2048 pixel. Hvert kvadrat skaleres til 512 × 512 før analysen. Andelen angiver, hvor mange pixel modellen har mærket med klassen. Registranten vurderer forslaget. Bekræftelse og manuel angivelse gemmes på den oprindelige kilderegistrering, også når delen deles eller sammenlægges. HTML, CSV og JSON medtager kilde, status og en dansk tekst dannet med en fast skabelon. HTML viser det analyserede udsnit ved siden af dets fotoreference.
+
+Modellen er publiceret sammen med *A Dense Material Segmentation Dataset for Indoor and Outdoor Scene Parsing* af Paul Upchurch og Ransen Niu, ECCV 2022. Apples vilkår for de prætrænede vægte følger med appen som `DMS46-LICENSE.txt`. Rækkefølgen af de 46 klasser følger `dms46` i udgiverens `inference.py` og de tilhørende ID’er i `taxonomy.json`. [Udgivelse, vægte og kilder](https://github.com/apple/ml-dms-dataset/tree/a379a63e9435e32134a465eb31ecb0aefebed985) · [Medfølgende licens](UNBUILT/Models/DMS46-LICENSE.txt) · [Komponenternes vilkår](UNBUILT/Models/DMS46-ACKNOWLEDGMENTS.txt)
+
+Genskab konverteringen i et Python 3.11-miljø med `torch==2.7.1` og `coremltools==9.0`. Core ML-modellen tager en Float16-tensor med RGB i kanalrækkefølge og formen `[1,3,512,512]`. Hver kanal skaleres til 0–1 og normaliseres med middelværdierne 0,485/0,456/0,406 og standardafvigelserne 0,229/0,224/0,225. Resultatet er en Int32-maske med klasseindeks og formen `[1,1,512,512]`.
+
+```sh
+curl -fLO https://docs-assets.developer.apple.com/ml-research/datasets/dms/dms46_v1.zip
+unzip dms46_v1.zip DMS46_v1.pt
+echo '4261c0d88922c48116c4f5c4d5a04f6be25077d5b6840b2ff7f0aa068b5d9421  DMS46_v1.pt' | shasum -a 256 -c -
+python - <<'PYTHON'
+import coremltools as ct
+import torch
+
+source = torch.jit.load("DMS46_v1.pt", map_location="cpu").eval()
+model = ct.convert(source, inputs=[ct.TensorType(name="normalized_rgb", shape=(1, 3, 512, 512))],
+                   minimum_deployment_target=ct.target.iOS17)
+model.save("DMS46.mlpackage")
+PYTHON
+```
+
+Xcode kompilerer pakken under `UNBUILT/Models/`. Den afgrænsede test `UNBUILTTests/SurfaceAnalysisTests/testSurfaceEvidenceConfirmationAndExport` bruger et medfølgende foto og et separat katalog på simulator eller iPhone.
 
 ### Model, kilder og eksport
 

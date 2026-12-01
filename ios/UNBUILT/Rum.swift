@@ -327,13 +327,19 @@ private struct RoomPhotos: View {
     let room: Room
     @Environment(FieldBook.self) private var book
     @State private var selected: PhotoSelection?
+    private func galleryJobs(_ jobs: [PhotoJob]) -> [PhotoJob] {
+        let captures = jobs.filter { $0.task == PhotoAnalysis.detectionTask.task || $0.task == PhotoAnalysis.ocrTask.task }
+        var shown = Set(captures.map { $0.photo.id })
+        let examples = jobs.filter { $0.task == SurfaceModel.task.task && shown.insert($0.photo.id).inserted }
+        return (captures + examples).sorted { $0.id < $1.id }
+    }
     var body: some View {
         Page {
             SheetHeading(title: "Rumfotos")
         } content: {
             let jobs = book.photoJobs[room.id] ?? []
-            ForEach(jobs.filter { $0.task == PhotoAnalysis.detectionTask.task || $0.task == PhotoAnalysis.ocrTask.task }) { job in
-                let caption = job.photo.partID.map { "Mærkeplade · " + $0 } ?? "Vægfoto"
+            ForEach(galleryJobs(jobs)) { job in
+                let caption = job.photo.partID.map { "Mærkeplade · " + $0 } ?? (job.task == SurfaceModel.task.task ? "Overfladefoto" : "Vægfoto")
                 Button {
                     selected = PhotoSelection(name: job.photo.assetPath, caption: caption + " · " + room.name)
                 } label: {
@@ -345,6 +351,8 @@ private struct RoomPhotos: View {
                             if job.state == .done {
                                 if job.task == PhotoAnalysis.ocrTask.task {
                                     Text(book.lines(for: job).isEmpty ? "Ingen tekst fundet" : "Tekst genkendt")
+                                } else if job.task == SurfaceModel.task.task {
+                                    Text("Undersøgt udsnit")
                                 } else {
                                     let count = (try? book.photoResults[job.id]?.result.decode([Detection].self).count) ?? 0
                                     Text(count == 0 ? "Ingen fund" : "\(count) fund")

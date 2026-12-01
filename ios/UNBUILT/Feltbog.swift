@@ -22,6 +22,7 @@ struct Part: Codable, Identifiable, Hashable {
     var plateConfirmationPhotoID: UUID?
     var geometry: SpatialLocation?
     var geometryCategory: String?
+    var surface: SurfaceDecision?
 
     var asksForPlate: Bool { needsPlate && plateAnswer == nil }
     var shortLocation: String { [wall, id].filter { !$0.isEmpty }.joined(separator: " · ") }

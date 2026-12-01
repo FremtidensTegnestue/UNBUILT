@@ -85,6 +85,7 @@ actor PhotoAnalysis {
     static let detectionsSchema = "building-part-boxes/1"
     static let textSchema = "nameplate-lines/1"
     private var detector: MLModel?
+    private var surfaceModel: MLModel?
 
     private func loadDetector() throws -> MLModel {
         if let detector { return detector }
@@ -100,10 +101,20 @@ actor PhotoAnalysis {
         return model
     }
 
-    func checkAvailability() throws { _ = try loadDetector() }
+    private func loadSurfaceModel() throws -> MLModel {
+        if let surfaceModel { return surfaceModel }
+        let model = try SurfaceModel.load()
+        surfaceModel = model
+        return model
+    }
+
+    func checkAvailability() throws {
+        _ = try loadDetector()
+        _ = try loadSurfaceModel()
+    }
 
     func drain(_ motor: LocalMotor) throws {
-        for task in [Self.detectionTask, Self.ocrTask] {
+        for task in [Self.detectionTask, Self.ocrTask, SurfaceModel.task] {
             while let job = try motor.claim(task: task.task) {
                 do {
                     guard job.revision == task.revision else {
@@ -119,6 +130,9 @@ actor PhotoAnalysis {
                             }
                         }
                         result = try MotorPayload(schema: Self.detectionsSchema, value: items)
+                    } else if job.task == SurfaceModel.task.task {
+                        let surface = try SurfaceModel.analyze(job, url: url, model: loadSurfaceModel())
+                        result = try MotorPayload(schema: SurfaceEvidence.schema, value: surface)
                     } else {
                         result = try MotorPayload(schema: Self.textSchema, value: textLines(url))
                     }

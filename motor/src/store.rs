@@ -48,6 +48,8 @@ pub enum Command {
         photo: Photo,
         task: String,
         revision: String,
+        #[serde(default)]
+        input: Value,
     },
     Claim {
         task: String,
@@ -101,8 +103,11 @@ pub fn open(path: &str) -> Result<Connection> {
             }
             tx.execute_batch(include_str!("schema.sql"))?;
         }
-        1 => (),
+        1 | 2 => (),
         _ => return Err(format!("Unsupported database version {version}").into()),
+    }
+    if version < 2 {
+        tx.execute_batch(include_str!("jobs_v2.sql"))?;
     }
     tx.execute(
         "UPDATE jobs SET state='pending', error=NULL WHERE state='running'",
@@ -114,7 +119,7 @@ pub fn open(path: &str) -> Result<Connection> {
 }
 
 const JOB_SELECT: &str =
-    "SELECT j.id,p.id,p.room,p.asset,p.part,p.metadata,p.content_type,j.task,j.revision,j.state,j.attempt,j.error
+    "SELECT j.id,p.id,p.room,p.asset,p.part,p.metadata,p.content_type,j.task,j.revision,j.state,j.attempt,j.error,j.input
     FROM jobs j JOIN photos p ON p.id=j.photo";
 
 pub(super) fn photo_row(r: &Row, start: usize) -> rusqlite::Result<Photo> {
@@ -137,6 +142,10 @@ pub(super) fn photo_row(r: &Row, start: usize) -> rusqlite::Result<Photo> {
 }
 
 fn job_row(r: &Row) -> rusqlite::Result<Value> {
+    let input: String = r.get(12)?;
+    let input: Value = serde_json::from_str(&input).map_err(|e| {
+        rusqlite::Error::FromSqlConversionFailure(12, rusqlite::types::Type::Text, Box::new(e))
+    })?;
     Ok(json!({
         "id": r.get::<_,i64>(0)?,
         "photo": photo_row(r, 1)?,
@@ -144,7 +153,8 @@ fn job_row(r: &Row) -> rusqlite::Result<Value> {
         "revision": r.get::<_,String>(8)?,
         "state": r.get::<_,String>(9)?,
         "attempt": r.get::<_,i64>(10)?,
-        "error": r.get::<_,Option<String>>(11)?
+        "error": r.get::<_,Option<String>>(11)?,
+        "input": input
     }))
 }
 
@@ -190,7 +200,13 @@ pub fn verify_registration(db: &Connection, photo: &Photo) -> Result<bool> {
     Ok(registered)
 }
 
-pub fn enqueue(db: &Connection, photo: &Photo, task: &str, revision: &str) -> Result<Value> {
+pub fn enqueue(
+    db: &Connection,
+    photo: &Photo,
+    task: &str,
+    revision: &str,
+    input: &Value,
+) -> Result<Value> {
     validate_photo(photo)?;
     if task.trim().is_empty() || revision.trim().is_empty() {
         return Err("Missing task or revision".into());
@@ -198,11 +214,11 @@ pub fn enqueue(db: &Connection, photo: &Photo, task: &str, revision: &str) -> Re
     verify_registration(db, photo)?;
     db.execute("INSERT INTO photos(id,room,asset,part,metadata,content_type) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(id) DO NOTHING",
         params![photo.photo_id, photo.room_id, photo.asset_path, photo.part_id, photo.metadata.to_string(), photo.content_type])?;
-    db.execute("INSERT INTO jobs(photo,task,revision,state) VALUES(?1,?2,?3,'pending') ON CONFLICT(photo,task,revision) DO NOTHING",
-        params![photo.photo_id, task, revision])?;
+    db.execute("INSERT INTO jobs(photo,task,revision,input,state) VALUES(?1,?2,?3,?4,'pending') ON CONFLICT(photo,task,revision,input) DO NOTHING",
+        params![photo.photo_id, task, revision, input.to_string()])?;
     let id = db.query_row(
-        "SELECT id FROM jobs WHERE photo=?1 AND task=?2 AND revision=?3",
-        params![photo.photo_id, task, revision],
+        "SELECT id FROM jobs WHERE photo=?1 AND task=?2 AND revision=?3 AND input=?4",
+        params![photo.photo_id, task, revision, input.to_string()],
         |r| r.get(0),
     )?;
     job(db, id)
@@ -274,7 +290,8 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
             photo,
             task,
             revision,
-        } => enqueue(&tx, &photo, &task, &revision)?,
+            input,
+        } => enqueue(&tx, &photo, &task, &revision, &input)?,
         Claim { task } => {
             let id: Option<i64> = tx
                 .query_row(

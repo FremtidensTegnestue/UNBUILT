@@ -35,6 +35,7 @@ struct MotorPhoto: Codable, Equatable, Identifiable {
 struct PhotoTask: Codable, Equatable {
     let task: String
     let revision: String
+    var input: MotorPayload? = nil
 }
 
 struct PhotoJob: Codable, Equatable, Identifiable {
@@ -43,6 +44,7 @@ struct PhotoJob: Codable, Equatable, Identifiable {
     let photo: MotorPhoto
     let task: String
     let revision: String
+    let input: MotorPayload?
     let state: State
     let attempt: Int64
     let error: String?
@@ -142,12 +144,12 @@ final class LocalMotor: @unchecked Sendable {
     }
 
     @discardableResult
-    func enqueue(_ photo: MotorPhoto, task: String, revision: String) throws -> PhotoJob {
+    func enqueue(_ photo: MotorPhoto, task: String, revision: String, input: MotorPayload? = nil) throws -> PhotoJob {
         let asset = try assetURL(for: photo.assetPath)
         guard try asset.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
             throw MotorError("Originalfotoet kunne ikke åbnes.")
         }
-        return try send(Request(op: "enqueue", photo: photo, task: task, revision: revision))
+        return try send(Request(op: "enqueue", photo: photo, task: task, revision: revision, input: input))
     }
 
     func claim(task: String) throws -> PhotoJob? { try send(Request(op: "claim", task: task)) }
@@ -204,6 +206,7 @@ final class LocalMotor: @unchecked Sendable {
         var photo: MotorPhoto? = nil
         var task: String? = nil
         var revision: String? = nil
+        var input: MotorPayload? = nil
         var id: Int64? = nil
         var attempt: Int64? = nil
         var error: String? = nil

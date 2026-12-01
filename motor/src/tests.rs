@@ -312,3 +312,35 @@ fn export_freezes_room_files_jobs_and_revision_before_writing_reports() -> Resul
     fs::remove_dir_all(root)?;
     Ok(())
 }
+
+#[test]
+fn legacy_jobs_keep_ids_and_gain_independent_crop_inputs() -> Result<()> {
+    let path = std::env::temp_dir().join(format!(
+        "unbuilt-job-inputs-{}-{}.sqlite",
+        std::process::id(),
+        SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
+    ));
+    {
+        let old = Connection::open(&path)?;
+        old.execute_batch(include_str!("schema.sql"))?;
+        old.execute_batch(
+            "INSERT INTO photos(id,room,asset,metadata) VALUES('photo','room','originals/x.jpg','null');
+             INSERT INTO jobs(id,photo,task,revision,state,attempt) VALUES(42,'photo','detect','1','done',3);
+             INSERT INTO observations(job,result) VALUES(42,'{\"schema\":\"boxes/1\"}');"
+        )?;
+    }
+    let mut db = open(path.to_str().unwrap())?;
+    let legacy = call(&mut db, json!({"op":"observations","roomId":"room"}))?;
+    assert_eq!(legacy[0]["job"]["id"], 42);
+    assert_eq!(legacy[0]["job"]["attempt"], 3);
+    assert_eq!(legacy[0]["result"]["schema"], "boxes/1");
+    assert!(legacy[0]["job"]["input"].is_null());
+    let mut request = json!({"op":"enqueue","task":"surface","revision":"1","photo":legacy[0]["job"]["photo"],"input":{"x":14,"side":12}});
+    let first = call(&mut db, request.clone())?;
+    assert_eq!(first, call(&mut db, request.clone())?);
+    request["input"]["x"] = json!(15);
+    assert_ne!(first["id"], call(&mut db, request)?["id"]);
+    drop(db);
+    std::fs::remove_file(path)?;
+    Ok(())
+}

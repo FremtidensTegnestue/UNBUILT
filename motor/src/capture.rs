@@ -14,6 +14,8 @@ use std::{
 pub struct Task {
     task: String,
     revision: String,
+    #[serde(default)]
+    input: Value,
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
@@ -135,6 +137,7 @@ fn finish(db: &mut Connection, capture: &Capture) -> Result<Vec<Value>> {
             &capture.photo,
             &task.task,
             &task.revision,
+            &task.input,
         )?);
     }
     tx.execute(

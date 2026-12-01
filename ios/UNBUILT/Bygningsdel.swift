@@ -15,6 +15,7 @@ struct PartView: View {
     @Environment(Navigation.self) private var navigation
     @Environment(\.dismiss) private var dismiss
     @State private var edit = false
+    @State private var surface = false
     @State private var photo: PhotoSelection?
     private var sources: [Part] { room.sources(for: part.id) }
     private var isRepresentative: Bool { room.canonicalID(for: part.id) == part.id }
@@ -46,6 +47,22 @@ struct PartView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 9))
             }.disabled(cover.photo == nil).accessibilityLabel("Åbn vægfoto")
                 .padding(.top, 12).padding(.bottom, 16)
+            let visibleSources = isRepresentative ? sources : [part]
+            let surfaces = book.surfaceEvidence(roomID: room.id, sources: visibleSources)
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Synlig overflade").font(.headline)
+                ForEach(visibleSources) { source in
+                    let passport = SurfacePassport(source: source, evidence: surfaces)
+                    Text((visibleSources.count > 1 ? source.id + " · " : "") + passport.summary)
+                    if let suggestion = passport.reference {
+                        Text("Billedforslag · DMS46 · " + suggestion.description).font(.footnote)
+                        Text("Fotoudsnit · " + suggestion.crop.description).font(.caption).foregroundStyle(Palette.secondary)
+                    }
+                }
+                Button("Undersøg overflade") { surface = true }
+                    .frame(minHeight: 44).foregroundStyle(Palette.brown).accessibilityIdentifier("examine-surface")
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
             if isRepresentative && sources.count > 1 {
                 Text("Observationer (\(sources.count))").font(.headline)
                 let differences = room.differingFields(for: part.id)
@@ -107,6 +124,7 @@ struct PartView: View {
                 }
             }.padding(.horizontal, 6)
         } footer: { ActionButton("Ret") { edit = true } }
+        .sheet(isPresented: $surface) { SurfaceSheet(pid: pid, room: room, part: part) }
         .sheet(isPresented: $edit) {
             PartEditor(room: room.name, part: part, creating: false) { updated in
                 book.updateRoom(pid, room.id) { stored in
@@ -179,6 +197,7 @@ struct PartEditor: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 field("Type", $draft.kind)
+                field("Synligt materiale", Binding(get: { draft.surface?.value ?? "" }, set: { draft.surface = .init(value: $0) }))
                 field("Tilstand", $draft.condition)
                 field("Note", $draft.note, axis: .vertical)
                 if !creating || draft.needsPlate {
@@ -195,6 +214,7 @@ struct PartEditor: View {
                     if draft.widthSource == "Estimat · RoomPlan", parsedWidth != originalEstimatedWidth {
                         draft.widthSource = "Anslået af registrant"
                     }
+                    if let surface = draft.surface, surface.jobID == nil { draft.surface = .manual(surface.value ?? "") }
                     draft.width = parsedWidth
                     save(draft)
                     dismiss()
