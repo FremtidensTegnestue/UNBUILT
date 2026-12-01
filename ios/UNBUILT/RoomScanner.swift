@@ -3,7 +3,6 @@ import SwiftUI
 import ARKit
 import AVFoundation
 import CoreImage
-import MetalKit
 import RoomPlan
 #endif
 
@@ -38,7 +37,8 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
     private let book: FieldBook
     private let projectID: UUID
     private let roomID: UUID
-    @Published private(set) var arSession: ARSession?
+    @Published private(set) var captureView: RoomCaptureView?
+    var arSession: ARSession? { session?.arSession }
     @Published private(set) var status = "Starter kamera …"
     @Published private(set) var normalTracking = false
     @Published private(set) var isSaving = false
@@ -49,6 +49,7 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
     private var polling: Task<Void, Never>?
     private var latestRoom: CapturedRoom?
     private var lastGeometry: RoomGeometry?
+    private var restoredDepthConfiguration = false
     private var geometryChanged = false
     private var lastGeometrySave = Date.distantPast
     private var lastPose: simd_float4x4?
@@ -74,12 +75,17 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         ar.delegate = self
         let tracking = ARWorldTrackingConfiguration()
         tracking.worldAlignment = .gravity
-        if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) { tracking.frameSemantics.insert(.sceneDepth) }
+        tracking.frameSemantics.formUnion(Self.depthSemantics)
         ar.run(tracking)
-        let session = RoomCaptureSession(arSession: ar)
+        let view = RoomCaptureView(frame: .zero, arSession: ar)
+        view.isModelEnabled = true
+        guard let session = view.captureSession else {
+            ar.pause()
+            throw MotorError("Rumscanningens kameravisning kunne ikke åbnes.")
+        }
         session.delegate = self
         self.session = session
-        self.arSession = ar
+        captureView = view
         var configuration = RoomCaptureSession.Configuration()
         configuration.isCoachingEnabled = true
         session.run(configuration: configuration)
@@ -92,6 +98,31 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         }
     }
 
+    private static var depthSemantics: ARConfiguration.FrameSemantics {
+        let both: ARConfiguration.FrameSemantics = [.sceneDepth, .smoothedSceneDepth]
+        if ARWorldTrackingConfiguration.supportsFrameSemantics(both) { return both }
+        if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) { return .sceneDepth }
+        if ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth) { return .smoothedSceneDepth }
+        return []
+    }
+
+    private func restoreDepthIfNeeded(_ frame: ARFrame) {
+        guard !restoredDepthConfiguration, frame.sceneDepth == nil, frame.smoothedSceneDepth == nil,
+              let arSession, let current = arSession.configuration as? ARWorldTrackingConfiguration,
+              !Self.depthSemantics.isEmpty, !current.frameSemantics.isSuperset(of: Self.depthSemantics),
+              let updated = current.copy() as? ARWorldTrackingConfiguration else { return }
+        // Keep RoomPlan's complete running configuration and world origin. Retry a dropped semantic once.
+        restoredDepthConfiguration = true
+        for extra in [Self.depthSemantics, .sceneDepth, .smoothedSceneDepth] {
+            let combined = current.frameSemantics.union(extra)
+            if combined != current.frameSemantics && ARWorldTrackingConfiguration.supportsFrameSemantics(combined) {
+                updated.frameSemantics = combined
+                arSession.run(updated, options: [])
+                break
+            }
+        }
+    }
+
     private func tick(automatic: Bool) {
         guard !ended, let frame = arSession?.currentFrame else { return }
         guard case .normal = frame.camera.trackingState else {
@@ -100,6 +131,7 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
             return
         }
         normalTracking = true
+        restoreDepthIfNeeded(frame)
         status = guidance
         if geometryChanged && Date().timeIntervalSince(lastGeometrySave) >= 3 {
             do { try persistGeometry() } catch { stop(reason: error.localizedDescription); return }
@@ -132,7 +164,9 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         if geometryChanged { try persistGeometry() }
         guard let geometry = lastGeometry else { throw MotorError("Scanningen mangler et koordinatsystem.") }
         let folder = "spatial/\(roomID.uuidString)/\(epochID.uuidString)"
-        let evidence = try await Self.encode(frame, folder: folder, geometry: geometry, photoID: photoID, motor: motor)
+        let semantics = arSession?.configuration?.frameSemantics.rawValue
+        let evidence = try await Self.encode(frame, folder: folder, geometry: geometry, photoID: photoID, motor: motor,
+                                             semantics: semantics)
         try await book.ingest(evidence.0, photoID: photoID, projectID: projectID, roomID: roomID,
                               fileExtension: "jpg", metadata: evidence.1)
         savedPhotos += 1
@@ -141,7 +175,8 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
 
     private static let imageContext = CIContext(options: [.cacheIntermediates: false])
 
-    private static func encode(_ frame: ARFrame, folder: String, geometry: RoomGeometry, photoID: UUID, motor: LocalMotor)
+    private static func encode(_ frame: ARFrame, folder: String, geometry: RoomGeometry, photoID: UUID, motor: LocalMotor,
+                               semantics: UInt?)
         async throws -> (Data, PhotoCaptureMetadata) {
         let context = imageContext
         return try await Task.detached(priority: .userInitiated) {
@@ -159,10 +194,19 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
                                          intrinsics: (0..<3).flatMap { [k[$0].x, k[$0].y, k[$0].z] },
                                          sensorWidth: Int(camera.imageResolution.width), sensorHeight: Int(camera.imageResolution.height),
                                          sensorToUpright: rotation.rawValue, geometryPath: snapshotPath)
-            if let data = frame.sceneDepth, let depth = copyDepth(data) {
+            evidence.frameSemantics = semantics
+            evidence.depthStatus = "no-depth-frame"
+            for (method, candidate) in [("scene-depth", frame.sceneDepth), ("smoothed-scene-depth", frame.smoothedSceneDepth)] {
+                guard let candidate else { continue }
+                guard let depth = copyDepth(candidate, method: method) else {
+                    evidence.depthStatus = "unsupported-buffers/\(CVPixelBufferGetPixelFormatType(candidate.depthMap))/\(candidate.confidenceMap.map(CVPixelBufferGetPixelFormatType) ?? 0)"
+                    continue
+                }
                 let path = folder + "/" + photoID.uuidString + ".depth.json"
                 try motor.writeSpatial(depth, at: path)
                 evidence.depthPath = path
+                evidence.depthStatus = method
+                break
             }
             let time = Date(timeIntervalSinceNow: frame.timestamp - ProcessInfo.processInfo.systemUptime)
             return (bytes, PhotoCaptureMetadata(source: "Rumscanning", capturedAt: time,
@@ -170,13 +214,16 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         }.value
     }
 
-    private nonisolated static func copyDepth(_ data: ARDepthData) -> KeyframeDepth? {
+    private nonisolated static func copyDepth(_ data: ARDepthData, method: String) -> KeyframeDepth? {
         let map = data.depthMap
-        guard let confidence = data.confidenceMap,
-              CVPixelBufferGetPixelFormatType(map) == kCVPixelFormatType_DepthFloat32,
+        let format = CVPixelBufferGetPixelFormatType(map)
+        let wide = [kCVPixelFormatType_DepthFloat32, kCVPixelFormatType_OneComponent32Float].contains(format)
+        let half = [kCVPixelFormatType_DepthFloat16, kCVPixelFormatType_OneComponent16Half].contains(format)
+        guard wide || half, let confidence = data.confidenceMap,
               CVPixelBufferGetPixelFormatType(confidence) == kCVPixelFormatType_OneComponent8 else { return nil }
         let w = CVPixelBufferGetWidth(map), h = CVPixelBufferGetHeight(map)
-        guard w == CVPixelBufferGetWidth(confidence), h == CVPixelBufferGetHeight(confidence),
+        let cw = CVPixelBufferGetWidth(confidence), ch = CVPixelBufferGetHeight(confidence)
+        guard w > 0, h > 0, cw > 0, ch > 0, w * ch == cw * h,
               CVPixelBufferLockBaseAddress(map, .readOnly) == kCVReturnSuccess else { return nil }
         defer { CVPixelBufferUnlockBaseAddress(map, .readOnly) }
         guard CVPixelBufferLockBaseAddress(confidence, .readOnly) == kCVReturnSuccess else { return nil }
@@ -184,13 +231,15 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         guard let depthBase = CVPixelBufferGetBaseAddress(map), let confidenceBase = CVPixelBufferGetBaseAddress(confidence) else { return nil }
         var values = [UInt16](repeating: 0, count: w * h)
         for y in 0..<h {
-            let row = depthBase.advanced(by: y * CVPixelBufferGetBytesPerRow(map)).assumingMemoryBound(to: Float.self)
-            let quality = confidenceBase.advanced(by: y * CVPixelBufferGetBytesPerRow(confidence)).assumingMemoryBound(to: UInt8.self)
-            for x in 0..<w where quality[x] == ARConfidenceLevel.high.rawValue && row[x] >= 0.15 && row[x] <= 8 {
-                values[y * w + x] = UInt16((row[x] * 1000).rounded()).littleEndian
+            let row = depthBase.advanced(by: y * CVPixelBufferGetBytesPerRow(map))
+            let confidenceY = (2 * y + 1) * ch / (2 * h)
+            let quality = confidenceBase.advanced(by: confidenceY * CVPixelBufferGetBytesPerRow(confidence)).assumingMemoryBound(to: UInt8.self)
+            for x in 0..<w where quality[(2 * x + 1) * cw / (2 * w)] == ARConfidenceLevel.high.rawValue {
+                let z = wide ? row.assumingMemoryBound(to: Float.self)[x] : Float(Float16(bitPattern: row.assumingMemoryBound(to: UInt16.self)[x]))
+                if z >= 0.15 && z <= 8 { values[y * w + x] = UInt16((z * 1000).rounded()).littleEndian }
             }
         }
-        return KeyframeDepth(schema: "lidar-depth-mm/1", width: w, height: h, millimetersLE: values.withUnsafeBytes { Data($0) })
+        return KeyframeDepth(schema: "lidar-depth-mm/1", width: w, height: h, millimetersLE: values.withUnsafeBytes { Data($0) }, method: method)
     }
 
     func stop(reason: String? = nil) {
@@ -200,7 +249,7 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         polling = nil
         session?.stop(pauseARSession: true)
         arSession?.pause()
-        arSession = nil
+        captureView = nil
         session = nil
         normalTracking = false
         status = reason ?? "Scanningen er stoppet."
@@ -309,7 +358,7 @@ private struct RoomScannerScreen: View {
         VStack(spacing: 12) {
             ZStack {
                 Color.black
-                if let ar = scanner.arSession { RoomCameraPreview(session: ar) }
+                if let view = scanner.captureView { RoomCameraPreview(view: view) }
             }
             Text(scanner.ended ? scanner.status : failure ?? scanner.status).multilineTextAlignment(.center)
             Text("\(scanner.savedPhotos) fotos · \(scanner.surfaceCount) flader").font(.footnote).monospacedDigit()
@@ -340,45 +389,10 @@ private struct RoomScannerScreen: View {
     }
 }
 
-/// Displays the exact shared session's captured image without installing another ARSession delegate.
+/// RoomPlan draws its live measured outlines and model over the same camera used for keyframes.
 private struct RoomCameraPreview: UIViewRepresentable {
-    let session: ARSession
-    func makeCoordinator() -> Renderer { Renderer(session: session) }
-    func makeUIView(context: Context) -> MTKView {
-        let renderer = context.coordinator
-        let view = MTKView(frame: .zero, device: renderer.device)
-        view.framebufferOnly = false
-        view.preferredFramesPerSecond = 24
-        view.delegate = renderer
-        return view
-    }
-    func updateUIView(_ view: MTKView, context: Context) {}
-
-    final class Renderer: NSObject, MTKViewDelegate {
-        let device = MTLCreateSystemDefaultDevice()
-        let session: ARSession
-        let queue: MTLCommandQueue?
-        let context: CIContext?
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
-        init(session: ARSession) {
-            self.session = session
-            queue = device?.makeCommandQueue()
-            context = device.map { CIContext(mtlDevice: $0, options: [.cacheIntermediates: false]) }
-        }
-        func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
-        func draw(in view: MTKView) {
-            guard let frame = session.currentFrame, let drawable = view.currentDrawable, let context,
-                  let buffer = queue?.makeCommandBuffer() else { return }
-            let image = CIImage(cvPixelBuffer: frame.capturedImage).oriented(.right)
-            let bounds = CGRect(origin: .zero, size: view.drawableSize)
-            let scale = max(bounds.width / image.extent.width, bounds.height / image.extent.height)
-            let scaled = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-            let crop = CGRect(x: scaled.extent.midX - bounds.width / 2, y: scaled.extent.midY - bounds.height / 2,
-                              width: bounds.width, height: bounds.height)
-            context.render(scaled, to: drawable.texture, commandBuffer: buffer, bounds: crop, colorSpace: colorSpace)
-            buffer.present(drawable)
-            buffer.commit()
-        }
-    }
+    let view: RoomCaptureView
+    func makeUIView(context: Context) -> RoomCaptureView { view }
+    func updateUIView(_ uiView: RoomCaptureView, context: Context) {}
 }
 #endif

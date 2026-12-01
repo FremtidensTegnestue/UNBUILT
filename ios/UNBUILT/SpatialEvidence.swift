@@ -14,6 +14,17 @@ struct FrameEvidence: Codable {
     let sensorToUpright: UInt32
     let geometryPath: String
     var depthPath: String?
+    var depthStatus: String?
+    var frameSemantics: UInt?
+}
+
+/// A calibrated line of sight. A wall intersection describes its backdrop, never the object's measured position.
+struct DetectionRay: Codable, Hashable {
+    let epochID: UUID
+    let originMeters: SIMD3<Float>
+    let directionUnit: SIMD3<Float>
+    var intersectedWallID: UUID?
+    var wallIntersectionMeters: SIMD3<Float>?
 }
 
 struct SpatialLocation: Codable, Hashable {
@@ -75,6 +86,7 @@ struct KeyframeDepth: Codable {
     let width: Int
     let height: Int
     let millimetersLE: Data
+    var method: String?
 
     func meters(x: Int, y: Int) -> Float? {
         guard x >= 0, x < width, y >= 0, y < height,
@@ -121,6 +133,26 @@ struct SpatialProjector {
         else { return nil }
         return SIMD3((Float(sensor.x) * Float(frame.sensorWidth) - k[6]) / k[0],
                      -(Float(sensor.y) * Float(frame.sensorHeight) - k[7]) / k[4], -1)
+    }
+
+    func viewRay(for detection: Detection) -> DetectionRay? {
+        let center = CGPoint(x: detection.box.midX, y: detection.box.midY)
+        guard let pose = simd_float4x4(columnMajor: frame.cameraTransform), let sensorRay = ray(center) else { return nil }
+        let origin = pose.columns.3.xyz
+        let direction = simd_normalize((pose * SIMD4(sensorRay, 0)).xyz)
+        var nearest: (id: UUID, distance: Float)?
+        for surface in surfaces where surface.category == "wall" && surface.confidence != "low" && !surface.isCurved {
+            guard let matrix = surface.matrix else { continue }
+            let normal = matrix.columns.2.xyz
+            let denominator = simd_dot(normal, direction)
+            guard abs(denominator) > 0.2 else { continue }
+            let distance = simd_dot(normal, matrix.columns.3.xyz - origin) / denominator
+            guard distance > 0.15, distance < 10, distance < nearest?.distance ?? .infinity,
+                  surface.distance(to: origin + distance * direction) != nil else { continue }
+            nearest = (surface.id, distance)
+        }
+        return DetectionRay(epochID: frame.epochID, originMeters: origin, directionUnit: direction,
+                            intersectedWallID: nearest?.id, wallIntersectionMeters: nearest.map { origin + $0.distance * direction })
     }
 
     /// Reproject a candidate opening and require overlap with the actual upright detection.
@@ -185,7 +217,7 @@ struct SpatialProjector {
                       let d = surface.distance(to: position), d < 0.35 else { return nil }
                 return (surface.id, d)
             }.min { $0.1 < $1.1 }
-            return SpatialLocation(epochID: frame.epochID, worldMeters: position, method: "scene-depth",
+            return SpatialLocation(epochID: frame.epochID, worldMeters: position, method: depth?.method ?? "scene-depth",
                                    wallID: structural?.parentID ?? wall?.0, surfaceID: structural?.id)
         }
         guard detection.label == "door" || detection.label == "window", structuralHits.count == 1,

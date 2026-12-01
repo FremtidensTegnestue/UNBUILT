@@ -30,7 +30,7 @@ Rust-testene køres fra repo-roden med `cargo test --locked --manifest-path moto
 
 ### Scan med LiDAR
 
-Åbn et igangværende rum på en iPhone med LiDAR og vælg **Scan rum med LiDAR**. Giv kameraadgang, ret telefonen mod en oplyst væg med tydelige detaljer og bevæg den langsomt. Kameraet viser samme AR-session som RoomPlan. Når sporingen er stabil, tager appen et første vægfoto. Derefter kræver et automatisk foto mindst fire sekunder og en bevægelse på 45 cm eller en drejning på 25 grader. Appen behandler ét foto ad gangen og tager højst 24 automatisk pr. scanning. **Gem vægfoto** udløser et ekstra foto. **Afslut scanning** gemmer de seneste flader og bringer dig tilbage til rummet. Efter en afbrydelse kan **Start scanning igen** åbne kameraet i samme rum. Hver start har sit eget koordinatsystem.
+Åbn et igangværende rum på en iPhone med LiDAR og vælg **Scan rum med LiDAR**. Giv kameraadgang, ret telefonen mod en oplyst væg med tydelige detaljer og bevæg den langsomt. RoomPlans kameravisning tegner de registrerede konturer på vægge og åbninger og viser rummodellen undervejs. Dens AR-session leverer også nøglefotos. Når sporingen er stabil, tager appen et første vægfoto. Derefter kræver et automatisk foto mindst fire sekunder og en bevægelse på 45 cm eller en drejning på 25 grader. Appen behandler ét foto ad gangen og tager højst 24 automatisk pr. scanning. **Gem vægfoto** udløser et ekstra foto. **Afslut scanning** gemmer de seneste flader og bringer dig tilbage til rummet. Efter en afbrydelse kan **Start scanning igen** åbne kameraet i samme rum. Hver start har sit eget koordinatsystem.
 
 RoomPlan foreslår døre og vinduer med estimeret bredde. Vælg målemetode i delens redigering, når du har kontrolleret bredden. På telefoner uden LiDAR og i simulatoren kan rummet stadig registreres med fotos og manuelle dele.
 
@@ -44,7 +44,7 @@ Et scanningsfoto har metadata med skemaet `arkit-keyframe/1`. Det indeholder AR-
 
 `Room.geometry` refererer til en lokal `spatial/<rum>/<epoch>/room.json` pr. scanning. Skemaet `roomplan-surfaces/1` indeholder den seneste geometriske scanning med flader, ID, forældre-ID, transform, mål i meter, polygon og konfidens. `FrameEvidence.geometryPath` peger på en separat kopi af de flader, som var kendt, da netop dette foto blev taget. `FrameEvidence.depthPath` peger på en valgfri dybdefil fra samme AR-billede. I `lidar-depth-mm/1` er dybdepixel lagret rækkevist i sensorretningen som Base64-kodede little-endian UInt16-millimeter. Nul angiver manglende eller utilstrækkeligt pålidelig dybde. `LocalMotor.spatialURL(for:)` åbner begge filtyper.
 
-En detektion kan have `spatial.worldMeters`, `epochID`, `method`, `wallID` og `surfaceID`. Metoden `scene-depth` bruger samstemmende LiDAR-målinger ved boksens midte. `roomplan-surface` kræver en enkelt dør- eller vinduesflade af samme kategori, som stemmer med billedboksen. Uden brugbar måling bevares billedforslaget med sin boks. Geometriske katalogdele har `Part.geometry` med metoden `roomplan-center`. Et vidvinkelbillede og et geometrisk forslag kan dokumentere samme åbning.
+En detektion kan have `spatial.worldMeters`, `epochID`, `method`, `wallID` og `surfaceID`. Metoderne `scene-depth` og `smoothed-scene-depth` bruger samstemmende LiDAR-målinger ved boksens midte. Uden anvendelig dybde kan `Detection.viewRay` stadig angive kameraets position og boksens kalibrerede sigteretning. En eventuel `wallIntersectionMeters` angiver, hvor sigtelinjen rammer en registreret væg. `FrameEvidence.depthStatus` angiver datakilden eller årsagen til manglende dybdefil. `roomplan-surface` kræver en enkelt dør- eller vinduesflade af samme kategori, som stemmer med billedboksen. Uden brugbar måling bevares billedforslaget med sin boks. Geometriske katalogdele har `Part.geometry` med metoden `roomplan-center`. Et vidvinkelbillede og et geometrisk forslag kan dokumentere samme åbning.
 
 ### Model, kilder og eksport
 
@@ -88,4 +88,4 @@ xcodebuild -project ios/UNBUILT.xcodeproj -scheme UNBUILT \
   -only-testing:UNBUILTTests/SpatialCaptureDeviceTests/testLiveRoomFramePersistsAndRunsDetection test
 ```
 
-Testen genåbner et separat testkatalog og kontrollerer et faktisk AR-billede, dybdefilen, kamerastillingen og et gennemført YOLO-job. En hel rumopmåling med døre og vinduer kræver en tur rundt i rummet.
+Testen genåbner et separat testkatalog og kontrollerer et faktisk AR-billede, kamerastillingen og et gennemført YOLO-job. Testen rapporterer, om kameraet leverede et dybdekort. Uden dybdekort kræver den målte flader fra RoomPlan. En hel rumopmåling med døre og vinduer kræver en tur rundt i rummet.

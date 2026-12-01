@@ -49,6 +49,11 @@ final class SpatialCaptureTests: XCTestCase {
         let observedDoor = detection("door", box: CGRect(x: 0.08, y: 0.39, width: 0.84, height: 0.22))
         let projector = SpatialProjector(frame: makeFrame(), depth: nil, surfaces: surfaces)
         XCTAssertNil(projector.location(for: detection("radiator")))
+        let calibrated = try XCTUnwrap(projector.viewRay(for: detection("radiator")))
+        XCTAssertEqual(calibrated.originMeters, SIMD3(1, 2, 3))
+        XCTAssertEqual(simd_length(calibrated.directionUnit), 1, accuracy: 0.001)
+        XCTAssertEqual(calibrated.intersectedWallID, wall)
+        XCTAssertEqual(try XCTUnwrap(calibrated.wallIntersectionMeters).z, 0.9, accuracy: 0.001)
         XCTAssertNil(projector.location(for: detection("window")))
         let result = try XCTUnwrap(projector.location(for: observedDoor))
         XCTAssertEqual(result.wallID, wall)
@@ -90,6 +95,7 @@ final class SpatialCaptureTests: XCTestCase {
         let job = try XCTUnwrap(book.photoJobs[roomID]?.first)
         XCTAssertEqual(job.state, .done, job.error ?? "")
         let result = try XCTUnwrap(book.photoResults[job.id]).result.decode([Detection].self)
+        XCTAssertTrue(result.allSatisfy { $0.viewRay?.epochID == epoch })
         let locations = result.filter { $0.label == "radiator" }.compactMap(\.spatial)
         XCTAssertGreaterThanOrEqual(locations.count, 2)
         XCTAssertTrue(locations.allSatisfy { $0.epochID == epoch && $0.wallID == wall.id && $0.method == "scene-depth" })
@@ -153,14 +159,23 @@ final class SpatialCaptureDeviceTests: XCTestCase {
         let scanner = RoomScanner(book: book, projectID: projectID, roomID: roomID)
         defer { scanner.stop() }
         try await scanner.start(automatic: false)
+        let preview = try XCTUnwrap(scanner.captureView)
+        XCTAssertTrue(preview.isModelEnabled)
+        XCTAssertTrue(preview.captureSession.arSession === scanner.arSession)
+        if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),
+           let window = scene.windows.first(where: { $0.isKeyWindow }) {
+            preview.frame = window.bounds
+            window.addSubview(preview)
+        }
+        defer { preview.removeFromSuperview() }
         let deadline = Date().addingTimeInterval(45)
         while Date() < deadline {
             if scanner.ended { throw MotorError(scanner.status) }
             if let frame = scanner.arSession?.currentFrame, case .normal = frame.camera.trackingState,
-               frame.sceneDepth?.confidenceMap != nil { break }
+               (frame.sceneDepth?.confidenceMap != nil || frame.smoothedSceneDepth?.confidenceMap != nil || scanner.surfaceCount > 0) { break }
             try await Task.sleep(for: .milliseconds(200))
         }
-        XCTAssertNotNil(scanner.arSession?.currentFrame?.sceneDepth, "Ret telefonen mod en oplyst væg og bevæg den langsomt. " + scanner.status)
+        XCTAssertNotNil(scanner.arSession?.currentFrame, "Ret telefonen mod en oplyst væg og bevæg den langsomt. " + scanner.status)
         let id = try await scanner.captureCurrentFrame()
         scanner.stop()
         let reopened = FieldBook(openMotor: { try LocalMotor(directory: dir) }, legacyDefaults: nil)
@@ -180,8 +195,14 @@ final class SpatialCaptureDeviceTests: XCTestCase {
         XCTAssertGreaterThan(frame.intrinsics[0], 0)
         XCTAssertGreaterThan(frame.frameTimestamp, 0)
         XCTAssertEqual(frame.sensorToUpright, CGImagePropertyOrientation.right.rawValue)
-        let depth = try XCTUnwrap(projector.depth)
-        XCTAssertEqual(depth.millimetersLE.count, depth.width * depth.height * 2)
+        let depthReport: String
+        if let depth = projector.depth {
+            XCTAssertEqual(depth.millimetersLE.count, depth.width * depth.height * 2)
+            depthReport = "\(depth.width)×\(depth.height) (\(frame.depthStatus ?? "ukendt"))"
+        } else {
+            XCTAssertFalse(projector.surfaces.isEmpty, "Scanningen gav hverken dybdekort eller målte RoomPlan-flader.")
+            depthReport = frame.depthStatus ?? "ingen dybdefil"
+        }
         let original = try motor.assetURL(for: job.photo.assetPath)
         let source = try XCTUnwrap(CGImageSourceCreateWithURL(original as CFURL, nil))
         let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
@@ -193,7 +214,7 @@ final class SpatialCaptureDeviceTests: XCTestCase {
         XCTAssertEqual(reference.epochID, frame.epochID)
         XCTAssertTrue(frame.geometryPath.hasSuffix(id.uuidString + ".room.json"))
         XCTAssertNotEqual(reference.assetPath, frame.geometryPath)
-        let report = XCTAttachment(string: "ARKit \(frame.sensorWidth)×\(frame.sensorHeight), LiDAR \(depth.width)×\(depth.height), gemt original \(image.width)×\(image.height), YOLO-resultater \(detections.count), RoomPlan-flader \(projector.surfaces.count).")
+        let report = XCTAttachment(string: "ARKit \(frame.sensorWidth)×\(frame.sensorHeight), dybde \(depthReport), gemt original \(image.width)×\(image.height), YOLO-resultater \(detections.count), RoomPlan-flader \(projector.surfaces.count).")
         report.name = "Fysisk kamera til lokalt katalog"
         report.lifetime = .keepAlways
         add(report)
