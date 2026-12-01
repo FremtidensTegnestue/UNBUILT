@@ -88,6 +88,8 @@ Brug sætningens almindelige store og små bogstaver. Skriv tal med enhed, fx **
 
 ## Layout
 
+Se den samlede [skærmoversigt](#skærmoversigt) for indhold, handlinger og navigation.
+
 Byg forløbet i én venstrestillet kolonne med iOS-navigation fra projekt til rum til del. Brug **inset** fra sikker kant, **section** mellem arbejdsopgaver, **related** mellem foto og tekst og **label-gap** fra værdi til kilde. Placér primærhandlingen inden for tommelfingerens rækkevidde over det nederste sikre område. Ved stor tekst får knapper hver sin række. Lad lange handlingsgrupper rulle med indholdet, så alle svar stadig kan nås.
 
 | Skærm | Fra top til bund |
@@ -140,3 +142,46 @@ På **Om** står **UNBUILT by Fremtidens Tegnestue**. Gentag navnet i den ekspor
 Hold kameraet fri til orientering. Saml tvivlsspørgsmål ved udgangen, og lad **Tilføj del** være synlig, når en radiator overses. Udelad dashboard, modelvælger og pynt fra registreringsforløbet. Vis altid hvilken fysisk del en ændring gælder.
 
 **Feltprøve før implementeringen godkendes.** Gå en runde med to ens radiatorer ved hver sin væg. Tilføj en overset del med handsker, ret en fælles type og fortryd en forkert sammenlægning. Gentag i flytilstand efter skærmlås, med tale slået fra, i modlys og med stor tekst og VoiceOver. Lad en kollega finde begge radiatorer alene ud fra eksporten, udpege den ene bule og vise, hvilken oplysning der stadig er ukendt. Sammenhold samlet arbejds- og rettetid med den manuelle fotoliste ved samme antal korrekt afleverede dele. Denne prøve er planlagt. [Feltprøvens sammenligningsgrundlag](kilder/produktretning-december-2026.md)
+
+## Skærmoversigt
+
+**Feltbesøget** · Projekter → Projekt → Scan rum → Rumgennemgang → afleveringsark → iOS-delingsark. Et gemt rum kan åbnes direkte fra Projekt. Bygningsdel åbnes fra scanning, rumgennemgang eller et søgeresultat. Tilbage fører til det samme rum, den samme delrække eller den samme søgning.
+
+### De fem primære skærme
+
+| Skærm og formål | Indhold fra top til bund | Handling og vej videre |
+| --- | --- | --- |
+| **Projekter** · Vælg den lokale feltbog til besøget. | Overskrift, lokale projekter med navn, **Opret projekt**. | Tryk på et navn for at åbne Projekt. Første gang er **Opret projekt** primær og åbner det nye projekt efter navngivning. Projektlisten giver også adgang til **Offlineklargøring** og **Om**. |
+| **Projekt** · Begynd ved døren, genoptag en tur eller genfind en del. | Projektnavn, **Søg i dele**, rum med navn og tilstand. Et afbrudt rum viser senest gemte antal. | **Start rum** åbner kameraet med ét tryk. Ved en afbrudt tur er **Genoptag rum** primær. Tryk på et gennemgået rum for at åbne Rumgennemgang. **Del projektoversigt** åbner afleveringsarket for alle rum. |
+| **Scan rum** · Registrér rummet, mens registranten går. | Rumnavn, kamerabillede, tæller over mulige dele, **Tilføj del**, **Gennemgå rum**. | **Gennemgå rum** åbner de gemte fund. **Tilføj del** åbner Bygningsdel for et manuelt fund i dette rum. Ved afvist kameraadgang kan registranten åbne det gemte rum eller telefonens indstillinger. Ved gemmefejl vises det berørte foto med mulighed for et nyt forsøg. |
+| **Rumgennemgang** · Få antal og placering til at stemme, inden rummet afleveres. | Rumnavn og antal, åbne spørgsmål med vægfotos, delrækker med placering og ID, **Del rumoversigt**. | Besvar spørgsmål på stedet eller lad dem stå åbne. Tryk på en del for at se eller rette den. I et tomt rum er **Tilføj del** primær. **Del rumoversigt** åbner afleveringsarket for dette rum. Tilbage til Projekt viser rummets aktuelle tilstand. |
+| **Bygningsdel** · Identificer én fysisk del og ret dens oplysninger. | Navn, rum, placering og del-ID, vægfoto og eventuelle nærfotos, derefter mål med enhed og målemetode, type, tilstand og note. Vis kilde og verificering ved feltet. | **Ret** åbner feltet på stedet. **Gem** fører tilbage til udgangspunktet. Ved **Tilføj del** er rum og kendt placering udfyldt, og **Gem** føjer den nye del til rummet. **Annuller** vender tilbage uden at oprette eller ændre delen. |
+
+**Søgning i Projekt.** Når registranten søger, viser Projekt de fortolkede filtre og resultater med rum, placering og ID. For »hvide døre over 80 cm« vises typen **Dør** og grænsen **Kontrolleret bredde > 80 cm**. Af døre på 79, 80 og 81 cm opfylder kun den sidste breddekravet. Ukendt bredde vises særskilt, og et farvematch fra foto mærkes som forslag. Ved nul træffere kan filtrene rettes på stedet. Luk søgningen for at vende tilbage til rumlisten.
+
+### Korte opgaver i den aktuelle sammenhæng
+
+| Flade | Åbnes fra | Indhold, handling og retur |
+| --- | --- | --- |
+| **Navn** · tekstfelt i ark | **Opret projekt**, projektnavnet eller rumnavnet | Indtast eller ret navnet. **Gem** åbner det nye projekt eller vender tilbage til den navngivne post. Rummet får et foreløbigt navn ved start og kan omdøbes senere med tastatur eller indtaling. |
+| **Nærfoto** · kameraark | Et åbent spørgsmål eller Bygningsdel | Vis delens navn og den detalje, som skal afklares. Tag foto, og vælg **Brug foto** eller **Tag om**. Gem eller luk tilbage til samme spørgsmål eller del. **Kan ikke aflæses** er et muligt svar ved en ulæselig mærkeplade. |
+| **Fotovisning** · fuldskærm | Et vægfoto eller nærfoto i Rumgennemgang eller Bygningsdel | Åbn originalen med placering og ID. Zoom for at undersøge fx en mærkning, og luk tilbage til det valgte foto. |
+| **Mulig dublet** · spørgsmål i listen | Rumgennemgang, ved de to fund | Sammenhold begge fotos, placeringer og ID’er. Vælg **Samme**, **En anden** eller **Ved ikke**. Bliv i listen med det opdaterede antal. **Fortryd** gendanner observationerne efter sammenlægning. |
+| **Fælles type** · markering og kort ark | Vælg dele i Rumgennemgang | Vis valgt type, antal, ID’er og placeringer. Fravælg enkelte dele, og bekræft ændringen. Vend tilbage til samme liste med **Fortryd**. Fotos, placering og individuel tilstand følger fortsat hver del. |
+| **Afleveringsark** · forhåndsvisning | **Del rumoversigt** eller **Del projektoversigt** | Vis hvilke rum der deles, antal dele og åbne punkter. **Klargør ZIP** samler en læsbar oversigt, CSV/JSON og originalfotos med fælles del-ID’er. Vis status og **Prøv igen** ved fejl. Når filen er klar, åbner **Del fil** iOS-delingsarket. Luk før deling for at vende tilbage til rummet eller projektet. |
+| **iOS-delingsark** · systemark | **Del fil** i afleveringsarket | Gem ZIP-filen eller vælg en modtager. Efter deling eller annullering vender registranten tilbage til den oversigt, delingen begyndte fra. Modtageren kan følge placering, del-ID, fotos, rettelser og åbne spørgsmål i filerne uden appen. |
+| **Offlineklargøring** · ark før besøget | Projekter | Vis hvilke lokale tale- og billedressourcer der er klar eller mangler. Vælg en tilgængelig modelpakke efter behov, hent ressourcer og se status. Prøv igen efter en afbrudt hentning eller luk til projektlisten. Manuelle fund, tastatur og faste svar er tilgængelige under besøget. |
+| **Om** · informationsark | Projekter | Vis **UNBUILT by Fremtidens Tegnestue** og link til tegnestuen. **Luk** vender tilbage til projektlisten. |
+
+**Indtal note** udfylder det samme redigerbare felt som tastatur og faste svar. Registranten kan læse og rette teksten før gemning.
+
+### Fra arkitektur til synligt resultat
+
+| Kald i diagrammet | Det registranten oplever |
+| --- | --- |
+| 1–6 · Opret eller genåbn, optag og gem | Projekt og Scan rum holder turen i samme rum. Foto og position gemmes lokalt, før billedet sendes til analyse. |
+| 7–13 · Analysér og knyt observation til del | Analysekøen arbejder i baggrunden og genoptager uafsluttet arbejde efter afbrydelse. Mulige dele bliver synlige i tælleren og i Rumgennemgang. Registranten kan fortsætte sin runde. |
+| 14–18 · Gennemgå og gem valg | Rumgennemgang viser begge fund ved tvivl og gemmer registrantens valg med historik. |
+| 19–23 · Byg og del fil | Afleveringsarket samler én gemt version med fotos. iOS-delingsarket giver adgang til den færdige lokale fil. |
+
+[Arkitekturdiagrammets kald 1–23](openwiki/teknik/arkitekturdiagram.md) · [Produktretning og feltforløb](kilder/produktretning-december-2026.md)
