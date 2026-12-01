@@ -60,6 +60,7 @@ enum ArchiveNavigation {
         let id: String, name: String
         let wall: String?, position: String?
         let type: Field<String>, width: Field<Double>, condition: Field<String>, nameplate: Field<String>
+        let visibleColor: Field<String>
         let visibleSurface: SurfacePassport?, substrateStatus = "unknown"
         let note: String?, detection: DetectionEvidence?, photos: [Photo], ocr: [ExportPackage.OCR]
         let geometryPath: String?, sourceAnalyses: [Job]
@@ -87,15 +88,6 @@ enum ArchiveNavigation {
         let longestRun = singleLine.split(whereSeparator: { $0 != "`" }).map(\.count).max() ?? 0
         let fence = String(repeating: "`", count: longestRun + 1)
         return fence + " " + singleLine + " " + fence
-    }
-
-    static func widthStatus(_ part: Part) -> String {
-        guard part.width != nil else { return "unknown" }
-        switch part.widthSource {
-        case "Målt med målebånd", "Målt med laser": return "measured"
-        case "Estimat · RoomPlan", "Anslået af registrant": return "estimated"
-        default: return "method_unverified"
-        }
     }
 
     private static func typeStatus(_ part: Part) -> String {
@@ -128,11 +120,13 @@ enum ArchiveNavigation {
         return Source(id: part.id, name: part.name, wall: part.wall.isEmpty ? nil : part.wall,
                       position: part.position.isEmpty ? nil : part.position,
                       type: Field(value: type == "unknown" ? nil : part.kind, status: type, method: part.typeSource),
-                      width: Field(value: part.width, status: widthStatus(part),
+                      width: Field(value: part.width, status: part.widthStatus,
                                    method: part.width == nil ? nil : part.widthSource, unit: "cm"),
                       condition: Field(value: condition, status: condition == nil ? "unknown" : "recorded"),
                       nameplate: Field(value: part.plateAnswer, status: part.plateAnswer == nil ? "unknown" : "human_reported",
                                        photoID: part.plateConfirmationPhotoID),
+                      visibleColor: Field(value: part.visibleColor?.value, status: part.visibleColor?.origin.rawValue ?? "unknown",
+                                          method: part.visibleColor?.origin.label),
                       visibleSurface: surface, note: part.note.isEmpty ? nil : part.note,
                       detection: detection, photos: photos, ocr: ocr,
                       geometryPath: part.geometry.flatMap { geometry[$0.epochID] }, sourceAnalyses: analyses)

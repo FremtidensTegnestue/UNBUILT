@@ -23,13 +23,16 @@ final class ExportTests: XCTestCase {
 
     func testMergedEvidenceAndSecondaryOCRRemainAttachedToOnePhysicalPart() throws {
         let motor = try LocalMotor(directory: directory)
-        let sources = Fixtures.radiators()
+        var sources = Fixtures.radiators()
+        sources[0].photoColor = "Hvid"
         let secondary = sources[1].id
         let photoID = UUID(), zeroID = UUID()
         var rejected = sources[0]
         rejected.id = "X-001"
         rejected.photo = "skolestue"
         var formerSecondary = sources[1]
+        formerSecondary.photoColor = "Hvid"
+        formerSecondary.colorOverride = "Grå"
         formerSecondary.plateAnswer = "Registranten har rettet teksten"
         formerSecondary.plateConfirmationPhotoID = photoID
         var room = Room(name: "Vest / øst", parts: [sources[0], rejected], pair: sources.map(\.id),
@@ -69,6 +72,21 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(exported.excludedPhotos.map(\.path), ["fotos/skolestue.jpg"])
         XCTAssertFalse(part.uncheckedFields.contains { $0.contains("Mærkeplade") })
         XCTAssertTrue(part.differingFields.contains("bredde"))
+        XCTAssertTrue(part.differingFields.contains("farve"))
+        let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: room.id)
+        XCTAssertTrue(reports.html.contains("<dt>Synlig farve</dt><dd>Hvid · Foreslået fra foto</dd>"))
+        XCTAssertTrue(reports.html.contains("<summary>Kilderegistrering · " + secondary + "</summary>"))
+        XCTAssertTrue(reports.html.contains("<dt>Synlig farve</dt><dd>Grå · Angivet af registrant</dd>"))
+        XCTAssertTrue(reports.csv.contains("R-014 · Hvid · Foreslået fra foto | R-015 · Grå · Angivet af registrant"))
+        let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/R-014.json") })
+        let passport = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
+        let records = try XCTUnwrap(passport["sources"] as? [[String: Any]])
+        for (id, value, status) in [("R-014", "Hvid", "machine_proposal"), (secondary, "Grå", "human_reported")] {
+            let source = try XCTUnwrap(records.first { $0["id"] as? String == id })
+            let color = try XCTUnwrap(source["visibleColor"] as? [String: String])
+            XCTAssertEqual(color["value"], value)
+            XCTAssertEqual(color["status"], status)
+        }
         XCTAssertEqual(exported.decisions.first?.answer, .same)
         let zip = try ExportPackage.create(motor: motor, projectID: project.id, roomID: room.id)
         defer { try? FileManager.default.removeItem(at: zip.deletingLastPathComponent()) }

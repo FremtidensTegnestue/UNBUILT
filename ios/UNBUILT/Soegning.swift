@@ -1,6 +1,6 @@
 import SwiftUI
 
-private struct SearchFilters {
+struct SearchFilters {
     var kind = ""
     var position = ""
     var minimum: Double?
@@ -31,12 +31,53 @@ private struct SearchFilters {
         }
         words = rest.split(whereSeparator: \.isWhitespace).map(String.init)
     }
-    func matches(_ part: Part, room: Room) -> Bool {
+    private func matches(_ part: Part, room: Room) -> Bool {
         let haystack = [part.id, part.name, part.kind, part.wall, part.position, room.name, part.note].joined(separator: " ").lowercased()
-        guard kind.isEmpty || [part.kind, part.name].contains(where: { $0.localizedCaseInsensitiveContains(kind) }),
-              position.isEmpty || haystack.localizedCaseInsensitiveContains(position),
-              !white || part.photoColor == "Hvid" else { return false }
+        let searchableType = part.kind.isEmpty || part.kind == "Ukendt" ? part.name : part.kind
+        guard kind.isEmpty || searchableType.localizedCaseInsensitiveContains(kind),
+              position.isEmpty || haystack.localizedCaseInsensitiveContains(position) else { return false }
         return words.allSatisfy { haystack.localizedCaseInsensitiveContains($0) }
+    }
+
+    struct Hit: Identifiable {
+        let room: Room
+        let part: Part
+        var id: String { room.id.uuidString + "/" + part.id }
+        var colorDetail: String?
+        var widthDetail: String?
+        var needsMeasurement = false
+    }
+
+    func hit(_ part: Part, in room: Room) -> Hit? {
+        let sources = room.sources(for: part.id)
+        guard sources.contains(where: { matches($0, room: room) }) else { return nil }
+        var hit = Hit(room: room, part: part)
+        if white {
+            let reported = sources.filter { $0.colorOverride != nil }
+            let reportedColors = Set(reported.compactMap { $0.visibleColor?.value.lowercased() })
+            guard reportedColors.count <= 1 else { return nil }
+            let candidates = reported.isEmpty ? sources : reported
+            guard let source = candidates.first(where: { $0.visibleColor?.value.lowercased() == "hvid" }),
+                  let color = source.visibleColor else { return nil }
+            hit.colorDetail = sources.count > 1 ? source.id + " · " + color.description : color.description
+        }
+        guard let minimum else { return hit }
+        let measured = sources.filter { $0.widthStatus == "measured" }
+        if Set(measured.compactMap(\.width)).count > 1 {
+            hit.needsMeasurement = true
+            hit.widthDetail = "Modstridende kontrolmål"
+        } else if let source = measured.first, let width = source.width {
+            guard width > minimum else { return nil }
+            hit.widthDetail = source.widthText + " · " + source.widthSource
+        } else {
+            hit.needsMeasurement = true
+            if let source = sources.first(where: { $0.width != nil }) {
+                hit.widthDetail = source.widthText + " · " + source.widthSource
+            } else {
+                hit.widthDetail = "Ikke målt"
+            }
+        }
+        return hit
     }
 }
 
@@ -59,24 +100,10 @@ struct SearchView: View {
         case kind = "Type", position = "Placering", width = "Kontrolleret bredde over", color = "Farve"
         var id: String { rawValue }
     }
-    private struct Hit: Identifiable {
-        let room: Room
-        let part: Part
-        var id: String { part.id }
-    }
-    private var hits: [Hit] {
+    private var hits: [SearchFilters.Hit] {
         project.rooms.flatMap { room in
-            room.parts.filter { part in
-                room.sources(for: part.id).contains { filters.matches($0, room: room) }
-            }.map { Hit(room: room, part: $0) }
+            room.parts.compactMap { filters.hit($0, in: room) }
         }
-    }
-    private var measured: [Hit] {
-        guard let minimum = filters.minimum else { return hits }
-        return hits.filter { $0.part.widthSource.hasPrefix("Målt") && ($0.part.width ?? 0) > minimum }
-    }
-    private var unknown: [Hit] {
-        filters.minimum == nil ? [] : hits.filter { $0.part.width == nil || !$0.part.widthSource.hasPrefix("Målt") }
     }
     var body: some View {
         Page { BackBar(project.name) } content: {
@@ -96,7 +123,10 @@ struct SearchView: View {
             if !filters.kind.isEmpty { facetRow(.kind, filters.kind) }
             if !filters.position.isEmpty { facetRow(.position, filters.position) }
             if let minimum = filters.minimum { facetRow(.width, "\(minimum.formatted()) cm") }
-            if filters.white { facetRow(.color, "Hvid · Foreslået fra foto") }
+            if filters.white { facetRow(.color, "Hvid") }
+            let results = hits
+            let measured = results.filter { !$0.needsMeasurement }
+            let unknown = results.filter(\.needsMeasurement)
             VStack(alignment: .leading, spacing: 0) {
                 if measured.isEmpty { Text(filters.minimum == nil ? "Ingen dele fundet" : "Ingen målmatch").foregroundStyle(Palette.secondary).padding(.vertical, 16) }
                 ForEach(measured) { hit in result(hit) }
@@ -143,15 +173,18 @@ struct SearchView: View {
             Divider()
         }
     }
-    private func result(_ hit: Hit) -> some View {
+    private func result(_ hit: SearchFilters.Hit) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             PartRow(part: hit.part, roomName: hit.room.name, photoSource: hit.room.sources(for: hit.part.id).first { $0.photo != nil }) {
                 focused = false
                 navigation.push(.part(project.id, hit.room.id, hit.part.id))
             }
-            if filters.minimum != nil {
-                Text(hit.part.widthText + (filters.white ? " · Hvid foreslået fra foto" : ""))
+            if let detail = hit.widthDetail {
+                Text(detail)
                     .font(.subheadline).foregroundStyle(Palette.secondary).padding(.vertical, 6)
+            }
+            if let color = hit.colorDetail {
+                Text(color).font(.subheadline).foregroundStyle(Palette.secondary).padding(.bottom, 6)
             }
         }
     }

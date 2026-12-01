@@ -2,6 +2,17 @@ import Foundation
 import Observation
 import UniformTypeIdentifiers
 
+struct VisibleColor {
+    enum Origin: String {
+        case registrant = "human_reported", photo = "machine_proposal"
+        var label: String { self == .registrant ? "Angivet af registrant" : "Foreslået fra foto" }
+    }
+
+    let value: String
+    let origin: Origin
+    var description: String { value + " · " + origin.label }
+}
+
 struct Part: Codable, Identifiable, Hashable {
     var id: String
     var name: String
@@ -18,6 +29,8 @@ struct Part: Codable, Identifiable, Hashable {
     var plateAnswer: String?
     var needsPlate = false
     var photoColor: String?
+    // nil retains the original photo suggestion. An empty override explicitly clears it.
+    var colorOverride: String?
     var detection: DetectionReference?
     var plateConfirmationPhotoID: UUID?
     var geometry: SpatialLocation?
@@ -27,6 +40,19 @@ struct Part: Codable, Identifiable, Hashable {
     var asksForPlate: Bool { needsPlate && plateAnswer == nil }
     var shortLocation: String { [wall, id].filter { !$0.isEmpty }.joined(separator: " · ") }
     var widthText: String { width.map { $0.formatted(.number.locale(Locale(identifier: "da_DK"))) + " cm" } ?? "Ukendt" }
+    var widthStatus: String {
+        guard width != nil else { return "unknown" }
+        switch widthSource {
+        case "Målt med målebånd", "Målt med laser": return "measured"
+        case "Estimat · RoomPlan", "Anslået af registrant": return "estimated"
+        default: return "method_unverified"
+        }
+    }
+    var visibleColor: VisibleColor? {
+        guard let value = (colorOverride ?? photoColor)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !value.isEmpty else { return nil }
+        return VisibleColor(value: value, origin: colorOverride == nil ? .photo : .registrant)
+    }
     var listPhoto: String? {
         photo == "radiator-door" ? "radiator-door-thumb" : (photo == "radiator-window" ? "radiator-window-detail" : photo)
     }

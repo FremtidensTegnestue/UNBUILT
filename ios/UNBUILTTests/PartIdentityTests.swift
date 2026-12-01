@@ -16,6 +16,69 @@ final class PartIdentityTests: XCTestCase {
         FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
     }
 
+    func testWhiteDoorSearchSeparatesColorOriginsAndUnverifiedWidths() throws {
+        let query = SearchFilters("hvide døre over 80 cm")
+        var door = try XCTUnwrap(Fixtures.projects.first?.rooms.last?.parts.first)
+        func search(_ part: Part) -> SearchFilters.Hit? { query.hit(part, in: Room(name: "Depot", parts: [part])) }
+
+        for width in [79.0, 80.0] {
+            door.width = width
+            XCTAssertNil(search(door))
+        }
+        door.width = 81
+        let photo = try XCTUnwrap(search(door))
+        XCTAssertFalse(photo.needsMeasurement)
+        XCTAssertEqual(photo.colorDetail, "Hvid · Foreslået fra foto")
+        door.colorOverride = "Grøn"
+        XCTAssertNil(search(door))
+        door.colorOverride = " "
+        let cleared = try JSONDecoder().decode(Part.self, from: JSONEncoder().encode(door))
+        XCTAssertNil(search(cleared))
+        XCTAssertEqual(cleared.photoColor, "Hvid")
+        door.colorOverride = " hViD "
+        XCTAssertEqual(search(door)?.colorDetail, "hViD · Angivet af registrant")
+        for method in ["Anslået af registrant", "Estimat · RoomPlan", "Målt?"] {
+            door.widthSource = method
+            XCTAssertEqual(search(door)?.needsMeasurement, true)
+        }
+        door.width = nil
+        XCTAssertEqual(search(door)?.widthDetail, "Ikke målt")
+        door.kind = "Radiator"
+        XCTAssertNil(search(door))
+        door.kind = "Ukendt"
+        XCTAssertNotNil(search(door))
+    }
+
+    func testWhiteDoorSearchUsesAllLinkedMeasurementsAndColorCorrections() throws {
+        let query = SearchFilters("hvide døre over 80 cm")
+        let doors = Fixtures.projects[0].rooms[1].parts
+        var main = doors[0], second = doors[2]
+        main.width = nil
+        func search() -> SearchFilters.Hit? {
+            let identity = RoomIdentity(groups: [[main.id, second.id]], linkedSources: [second])
+            return query.hit(main, in: Room(name: "Depot", parts: [main], identity: identity))
+        }
+        XCTAssertEqual(search()?.needsMeasurement, false)
+        XCTAssertEqual(search()?.widthDetail, "81 cm · Målt med målebånd")
+        main.width = 80
+        XCTAssertEqual(search()?.needsMeasurement, true)
+        XCTAssertEqual(search()?.widthDetail, "Modstridende kontrolmål")
+        second.colorOverride = "Blå"
+        XCTAssertNil(search())
+        second.colorOverride = "Hvid"
+        XCTAssertEqual(search()?.colorDetail, second.id + " · Hvid · Angivet af registrant")
+        main.colorOverride = "Grøn"
+        XCTAssertNil(search())
+    }
+
+    func testSearchResultIDsDistinguishTheSameSourceIDInTwoRooms() throws {
+        let door = Fixtures.projects[0].rooms[1].parts[2]
+        let query = SearchFilters("hvide døre over 80 cm")
+        let first = try XCTUnwrap(query.hit(door, in: Room(name: "Vest", parts: [door])))
+        let second = try XCTUnwrap(query.hit(door, in: Room(name: "Øst", parts: [door])))
+        XCTAssertNotEqual(first.id, second.id)
+    }
+
     private func capture(_ motor: LocalMotor, roomID: UUID, xs: [Float], photoID: UUID = UUID(),
                          revision: String = "fixture/1") throws {
         let task = PhotoTask(task: "detect.building-parts", revision: revision)

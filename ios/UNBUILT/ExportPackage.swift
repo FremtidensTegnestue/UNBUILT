@@ -207,7 +207,7 @@ enum ExportPackage {
                 fields.append("Type ikke bekræftet")
             }
             if p.width == nil { fields.append("Bredde ikke målt") }
-            if p.width != nil && ArchiveNavigation.widthStatus(p) == "estimated" { fields.append("Bredde kun estimeret") }
+            if p.widthStatus == "estimated" { fields.append("Bredde kun estimeret") }
             if p.surface?.value == nil { fields.append("Synlig overflade ikke fastlagt") }
             if p.condition.isEmpty || p.condition == "Ikke vurderet" { fields.append("Tilstand ikke vurderet") }
             if p.asksForPlate && !plateAnswered { fields.append("Mærkeplade ikke afklaret") }
@@ -227,7 +227,8 @@ enum ExportPackage {
         var rows = [["Projekt", "Rum", "Del-ID", "Navn", "Væg", "Placering", "Type", "Typekilde", "Bredde (cm)",
                      "Målemetode", "Tilstand", "Note", "Mærkeplade", "Originalfotos", "Samlet med", "Dubletvurdering",
                      "Åbne spørgsmål", "Kilde-ID’er", "Forskelle", "Uafklarede felter", "Tekstforslag · OCR", "Registreret af", "Sammenhold af observationer",
-                     "Synlig overflade", "Status for overflade", "Overfladens fotokilde og udsnit", "Beskrivelse af synlig overflade"]]
+                     "Synlig overflade", "Status for overflade", "Overfladens fotokilde og udsnit", "Beskrivelse af synlig overflade",
+                     "Synlig farve og kilde"]]
         for room in manifest.rooms {
             for record in room.parts {
                 let p = record.part
@@ -253,7 +254,8 @@ enum ExportPackage {
                              surfaces.map { $0.sourceID + " · " + ($0.value ?? "Ukendt") }.joined(separator: " | "),
                              surfaces.map { $0.sourceID + " · " + $0.status }.joined(separator: " | "),
                              surfaces.filter { !$0.suggestions.isEmpty }.map { $0.sourceID + " · " + $0.sourceDescription }.joined(separator: " | "),
-                             surfaces.map { $0.sourceID + " · " + $0.summary }.joined(separator: " | ")])
+                             surfaces.map { $0.sourceID + " · " + $0.summary }.joined(separator: " | "),
+                             record.sources.map { $0.id + " · " + ($0.visibleColor?.description ?? "Ukendt") }.joined(separator: " | ")])
             }
         }
         return "\u{feff}" + rows.map { $0.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: ",") }
@@ -268,6 +270,7 @@ enum ExportPackage {
         case "væg": p.wall
         case "placering": p.position
         case "tilstand": p.condition
+        case "farve": p.visibleColor?.value ?? "Ukendt"
         case "overflade": p.surface?.value ?? "Ukendt"
         case "note": p.note
         case "mærkeplade": p.plateAnswer ?? ""
@@ -293,6 +296,7 @@ enum ExportPackage {
     private static func sourceDetails(_ p: Part) -> String {
         let fields = [("Navn", p.name), ("Væg", p.wall), ("Placering", p.position), ("Type", p.kind + " · " + p.typeSource),
                       ("Bredde", p.widthText + (p.width == nil ? "" : " · " + p.widthSource)), ("Tilstand", p.condition),
+                      ("Synlig farve", p.visibleColor?.description ?? "Ukendt"),
                       ("Note", p.note), ("Mærkeplade · angivet af registrant", p.plateAnswer ?? "")]
         return "<dl>" + fields.filter { !$0.1.isEmpty }.map { "<dt>\(escape($0.0))</dt><dd>\(escape($0.1))</dd>" }.joined() + "</dl>"
     }

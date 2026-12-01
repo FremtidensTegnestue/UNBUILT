@@ -81,6 +81,7 @@ struct PartView: View {
                         VStack(alignment: .leading) {
                             Text(source.id + " · " + source.name)
                             Text(source.typeSource).font(.caption)
+                            if let color = source.visibleColor { Text(color.description).font(.caption) }
                             if source.id != part.id {
                                 Button("Vis registrering") { navigation.push(.part(pid, room.id, source.id)) }
                                 Button("Registrér som en anden del") {
@@ -97,6 +98,8 @@ struct PartView: View {
                 LineRow(title: "Bredde", value: part.widthText, bold: true,
                         source: part.width == nil ? "Ikke målt" : part.widthSource, height: 71) { edit = true }
                 LineRow(title: "Type", value: part.kind, bold: true, source: part.typeSource, height: 71) { edit = true }
+                LineRow(title: "Synlig farve", value: part.visibleColor?.value ?? "Ukendt", bold: true,
+                        source: part.visibleColor?.origin.label) { edit = true }
                 LineRow(title: "Tilstand", value: part.condition, bold: true, height: 50) { edit = true }
                 if !part.note.isEmpty { LineRow(title: "Note", value: part.note, bold: true) { edit = true } }
                 ForEach((book.photoJobs[room.id] ?? []).filter { job in
@@ -197,6 +200,8 @@ struct PartEditor: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 field("Type", $draft.kind)
+                field("Synlig farve", Binding(get: { draft.colorOverride ?? draft.photoColor ?? "" },
+                                             set: { draft.colorOverride = $0 }))
                 field("Synligt materiale", Binding(get: { draft.surface?.value ?? "" }, set: { draft.surface = .init(value: $0) }))
                 field("Tilstand", $draft.condition)
                 field("Note", $draft.note, axis: .vertical)
@@ -211,6 +216,7 @@ struct PartEditor: View {
                 ActionButton("Annuller", .outline) { dismiss() }
                 ActionButton("Gem") {
                     draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    draft.colorOverride = draft.colorOverride?.trimmingCharacters(in: .whitespacesAndNewlines)
                     if draft.widthSource == "Estimat · RoomPlan", parsedWidth != originalEstimatedWidth {
                         draft.widthSource = "Anslået af registrant"
                     }

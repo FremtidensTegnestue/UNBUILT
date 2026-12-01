@@ -185,7 +185,7 @@ final class FeltbesoegTests: XCTestCase {
         tap("Luk")
         tap("Opret projekt")
         let name = app.textFields["Projektnavn"]
-        name.tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 4))
         name.typeText("Skovvang Skole")
         capture("14-navn")
         tap("Annuller")
@@ -204,6 +204,7 @@ final class FeltbesoegTests: XCTestCase {
         XCTAssertFalse(app.buttons["part-D-002"].exists)
         XCTAssertTrue(app.buttons["part-D-003"].exists)
         XCTAssertTrue(app.buttons["part-D-004"].exists)
+        XCTAssertTrue(app.staticTexts["Hvid · Foreslået fra foto"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts["Ukendt eller ukontrolleret bredde"].exists)
     }
 
@@ -249,5 +250,55 @@ final class FeltbesoegTests: XCTestCase {
         tap("Skovvang Skole")
         tap("Genoptag rum")
         XCTAssertTrue(app.staticTexts["2 mulige dele"].exists)
+    }
+
+    func testRegistreretHvidDoerFindesEfterGenstart() {
+        tap("Åbn projekter")
+        tap("Stationshuset")
+        tap("Start rum")
+        tap("Tilføj del")
+        let name = app.textFields["Navn"]
+        name.tap()
+        name.typeText("Indgang til gården")
+        let width = app.textFields["Bredde i cm"]
+        width.tap()
+        width.typeText("81")
+        let kind = app.textFields["Type"]
+        kind.doubleTap()
+        kind.typeText("Dør")
+        let color = app.textFields["Synlig farve"]
+        color.tap()
+        color.typeText("Hvid")
+        tap("Gem")
+        XCTAssertTrue(app.staticTexts["1 mulig del"].waitForExistence(timeout: 4))
+
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launch()
+        tap("Åbn projekter")
+        tap("Stationshuset")
+        tap("Søg i dele")
+        let query = app.textFields["Søg i dele"]
+        query.tap()
+        query.typeText("hvide døre over 80 cm\n")
+        let result = app.buttons["part-M-001"]
+        XCTAssertTrue(result.waitForExistence(timeout: 4))
+        XCTAssertTrue(result.label.contains("Indgang til gården"))
+        XCTAssertTrue(result.label.contains("Rum 1"))
+        XCTAssertTrue(app.staticTexts["Hvid · Angivet af registrant"].exists)
+        XCTAssertTrue(app.staticTexts["81 cm · Målt med målebånd"].exists)
+        XCTAssertFalse(app.staticTexts["Ukendt eller ukontrolleret bredde"].exists)
+        capture("Registreret hvid dør i projektsøgning")
+
+        result.tap()
+        tap("Ret")
+        XCTAssertEqual(app.textFields["Type"].value as? String, "Dør")
+        XCTAssertEqual(color.value as? String, "Hvid")
+        color.doubleTap()
+        color.typeText("Blå")
+        tap("Gem")
+        tap("back")
+        XCTAssertTrue(app.staticTexts["Ingen målmatch"].waitForExistence(timeout: 4))
+        XCTAssertFalse(result.exists)
     }
 }

@@ -97,6 +97,7 @@ extension Room {
         check("væg", members.map(\.wall))
         check("placering", members.map(\.position))
         check("tilstand", members.map(\.condition).filter { $0 != "Ikke vurderet" })
+        check("farve", members.compactMap { $0.visibleColor?.value.lowercased() })
         check("overflade", members.compactMap { $0.surface?.value })
         check("note", members.map(\.note))
         check("mærkeplade", members.compactMap(\.plateAnswer))
