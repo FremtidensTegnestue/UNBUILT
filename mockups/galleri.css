@@ -1,0 +1,70 @@
+:root {
+  color-scheme: light;
+  font: 16px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  color: #242621;
+  background: #eeede8;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, ul { margin: 0 }
+a { color: inherit; text-decoration: none }
+button { font: inherit; color: inherit; cursor: pointer }
+a:focus-visible, button:focus-visible { outline: 3px solid #156fab; outline-offset: 3px }
+.mast, main, .colophon { max-width: 1800px; margin: auto; padding-inline: clamp(18px, 3.2vw, 66px) }
+.mast { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 79px; border-bottom: 1px solid #bbbbb2 }
+.brand { display: flex; align-items: baseline; gap: 10px; white-space: nowrap }
+.brand strong { font-size: 25px; letter-spacing: -.075em; line-height: 1 }
+.brand span, .mast nav, .section-head a, .colophon { font-size: 14px }
+.mast nav { display: flex; gap: 24px; flex-wrap: wrap }
+.mast a, .section-head a { padding-block: 12px }
+.mast a:hover, .section-head a:hover, .study a:hover h3, .boards a:hover { text-decoration: underline; text-underline-offset: 4px }
+.intro { padding: clamp(32px, 3.2vw, 54px) 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+.intro h1 { font-size: clamp(43px, 5vw, 78px); letter-spacing: -.07em; line-height: 1.04; font-weight: 580 }
+.intro p { font-size: 18px; color: #555950 }
+.intro p span { padding: 0 3px }
+main section { scroll-margin-top: 16px; padding-bottom: 35px }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0 16px; border-top: 1px solid #aeb0a6 }
+.section-head h2, .viewer-bar h2 { font-size: 23px; font-weight: 580; letter-spacing: -.04em }
+.section-head a { color: #604d31 }
+.gallery { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px clamp(12px, 1.3vw, 24px); align-items: start }
+.study { min-width: 0 }
+.study a { display: block }
+.screen { aspect-ratio: 502 / 1024; position: relative; overflow: hidden; background: #fafbf9 }
+.screen img { display: block; position: absolute; inset-block-start: 0; left: 0; height: 100%; width: auto; max-width: none }
+.screen.col-1 img { left: -102.98804781% }
+.screen.col-2 img { left: -205.97609562% }
+.caption { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; padding-block: 10px 12px }
+.caption h3 { font-size: 17px; font-weight: 580; letter-spacing: -.035em }
+.caption span { color: #645338; font-size: 16px; line-height: 1 }
+.boards { padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; list-style: none }
+.boards a { min-height: 51px; padding: 12px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #c8c8bf; font-size: 15px }
+.boards a span { color: #645338 }
+.colophon { padding-block: 19px 32px; border-top: 1px solid #bbbbb2; color: #555950 }
+#viewer { border: 0; padding: 0; background: #eeede8; color: #242621; width: min(568px, 100%); max-width: 100%; max-height: 100dvh; border-radius: 12px }
+#viewer::backdrop { background: rgb(25 27 23 / 68%) }
+body:has(#viewer[open]) { overflow: hidden }
+.viewer-bar, .viewer-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 14px }
+.viewer-bar h2 { font-size: 18px }
+#viewer button { min-width: 44px; min-height: 44px; background: none; border: 0; color: #5f4b2f; border-radius: 6px; font-weight: 550 }
+#viewer button:hover { background: #e0dfd7 }
+.viewer-pane { display: grid; justify-items: safe center; align-items: start; max-height: calc(100dvh - 110px); overflow: auto; overscroll-behavior: contain }
+.viewer-image { width: min(502px, calc((100dvh - 120px) * .490234375), calc(100vw - 24px)) }
+#viewer.enlarged .viewer-image { width: 502px }
+@media (max-width: 1050px) {
+  .gallery { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .boards { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 680px) {
+  .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .mast { flex-wrap: wrap; padding-block: 20px 10px; gap: 8px }
+  .mast nav { gap: 16px; font-size: 13px }
+  .intro { display: block }
+  .intro p { margin-top: 10px; font-size: 16px }
+  .section-head h2 { font-size: 21px }
+  .caption h3 { font-size: 15px }
+  .boards { grid-template-columns: 1fr }
+}
+@media (max-width: 390px) {
+  .mast, main, .colophon { padding-inline: 12px }
+  .section-head { flex-wrap: wrap; gap: 0 }
+  .gallery { column-gap: 9px }
+}
