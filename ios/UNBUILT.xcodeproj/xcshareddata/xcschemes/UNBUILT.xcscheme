@@ -44,6 +44,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "53C064502E224A83022977B8"
+               BuildableName = "UNBUILTTests.xctest"
+               BlueprintName = "UNBUILTTests"
+               ReferencedContainer = "container:UNBUILT.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "552583CECD47A55F696A8860"
                BuildableName = "UNBUILTUITests.xctest"
                BlueprintName = "UNBUILTUITests"

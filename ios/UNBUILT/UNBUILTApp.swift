@@ -2,10 +2,23 @@ import SwiftUI
 
 @main
 struct UNBUILTApp: App {
-    @State private var book = FieldBook(testing: ProcessInfo.processInfo.arguments.contains("-ui-testing"),
+    @State private var book = FieldBook(testing: ProcessInfo.processInfo.arguments.contains("-ui-testing") ||
+                                        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil,
                                         reset: ProcessInfo.processInfo.arguments.contains("-reset-demo"))
     var body: some Scene {
-        WindowGroup { FieldBookView(book: book) }
+        WindowGroup {
+            if let error = book.storageError {
+                ContentUnavailableView {
+                    Label("Feltbogen kunne ikke åbnes eller gemmes", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    if book.motor != nil { Button("Tilbage til feltbogen") { book.storageError = nil } }
+                }
+            } else {
+                FieldBookView(book: book)
+            }
+        }
     }
 }
 

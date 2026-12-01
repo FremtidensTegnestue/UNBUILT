@@ -12,6 +12,8 @@
 		1265462359E2E5688B0673FF /* Feltbog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A43BAEFC0154B448276E1503 /* Feltbog.swift */; };
 		1C924589B0442919E1C350BC /* Rum.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF59BC74C47A8FA027B4702 /* Rum.swift */; };
 		1D5A3B3C227CC62211A6F7E9 /* Aflevering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087327B301D2B7AD2F6B0FA3 /* Aflevering.swift */; };
+		345983811D10F8E87ECA13CF /* LocalMotor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D90D85974BE4C26CCB990E61 /* LocalMotor.swift */; };
+		444692DA98A39480392D7ABF /* LocalMotorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4DCE0996F36CA3FECA1F51 /* LocalMotorTests.swift */; };
 		52D6812A2FAA533C7BF6643F /* plate.jpg in Resources */ = {isa = PBXBuildFile; fileRef = F7A00E81BF05EEDB6EF0F150 /* plate.jpg */; };
 		5AA61452028C187B064FDE0F /* radiator-window-detail.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 1CDAD8428E8F87F776C764BA /* radiator-window-detail.jpg */; };
 		6A0B5ED6DE467A09418AAA2F /* skolestue.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 9BABE8C18E67697B27B18AFF /* skolestue.jpg */; };
@@ -30,6 +32,13 @@
 
 /* Begin PBXContainerItemProxy section */
 		28BFE601151E909424F2F49E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 661785C436BE93A93B57F785 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 00C79C556CD91C27E3938B1B;
+			remoteInfo = UNBUILT;
+		};
+		AC79025AC36A419D41000E5A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 661785C436BE93A93B57F785 /* Project object */;
 			proxyType = 1;
@@ -55,8 +64,11 @@
 		9BABE8C18E67697B27B18AFF /* skolestue.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = skolestue.jpg; sourceTree = "<group>"; };
 		9CFEF16F18062255FD991564 /* UNBUILTUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = UNBUILTUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A43BAEFC0154B448276E1503 /* Feltbog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feltbog.swift; sourceTree = "<group>"; };
+		AD4DCE0996F36CA3FECA1F51 /* LocalMotorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMotorTests.swift; sourceTree = "<group>"; };
+		B348128645797BA130DFA612 /* UNBUILTTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = UNBUILTTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		CB0A4D423D6732FDDD018FAB /* Projekter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Projekter.swift; sourceTree = "<group>"; };
 		D58FC8730E196D6260D473B8 /* Startside.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Startside.swift; sourceTree = "<group>"; };
+		D90D85974BE4C26CCB990E61 /* LocalMotor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMotor.swift; sourceTree = "<group>"; };
 		DAF59BC74C47A8FA027B4702 /* Rum.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rum.swift; sourceTree = "<group>"; };
 		F2B46945A781971A67E87879 /* radiator-window.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-window.jpg"; sourceTree = "<group>"; };
 		F7A00E81BF05EEDB6EF0F150 /* plate.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = plate.jpg; sourceTree = "<group>"; };
@@ -70,6 +82,7 @@
 				4A8DCB5E9ED0FE7539FE4E78 /* Bygningsdel.swift */,
 				A43BAEFC0154B448276E1503 /* Feltbog.swift */,
 				1B23C7CFE94D0ABAA705D375 /* FeltbogUI.swift */,
+				D90D85974BE4C26CCB990E61 /* LocalMotor.swift */,
 				CB0A4D423D6732FDDD018FAB /* Projekter.swift */,
 				DAF59BC74C47A8FA027B4702 /* Rum.swift */,
 				3DCBFBFEACB13A0BEC3B9F7D /* Soegning.swift */,
@@ -92,6 +105,7 @@
 			isa = PBXGroup;
 			children = (
 				4A37FA3170C9A46F3C58620A /* UNBUILT */,
+				EE347BE7BF06D407A463ACCF /* UNBUILTTests */,
 				52E4843AE7E7FECA58049A78 /* UNBUILTUITests */,
 				E83066CD78C9EB8A6158B5FA /* Products */,
 			);
@@ -117,9 +131,18 @@
 			isa = PBXGroup;
 			children = (
 				39F2FD471794A1A500C8A2C0 /* UNBUILT.app */,
+				B348128645797BA130DFA612 /* UNBUILTTests.xctest */,
 				9CFEF16F18062255FD991564 /* UNBUILTUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		EE347BE7BF06D407A463ACCF /* UNBUILTTests */ = {
+			isa = PBXGroup;
+			children = (
+				AD4DCE0996F36CA3FECA1F51 /* LocalMotorTests.swift */,
+			);
+			path = UNBUILTTests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -129,6 +152,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = B994789F276F79146FD12679 /* Build configuration list for PBXNativeTarget "UNBUILT" */;
 			buildPhases = (
+				3D34CDF1C801D483107F623F /* Build local Rust motor */,
 				E80F06A3C586729A28984FD1 /* Sources */,
 				74C94E8C9F88DE8EBE93A0BA /* Resources */,
 			);
@@ -142,6 +166,24 @@
 			productName = UNBUILT;
 			productReference = 39F2FD471794A1A500C8A2C0 /* UNBUILT.app */;
 			productType = "com.apple.product-type.application";
+		};
+		53C064502E224A83022977B8 /* UNBUILTTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 201959A57D13B86CF5D941A3 /* Build configuration list for PBXNativeTarget "UNBUILTTests" */;
+			buildPhases = (
+				FB2718715A10932613332E9E /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F6804D1639BDE74FB3035B0A /* PBXTargetDependency */,
+			);
+			name = UNBUILTTests;
+			packageProductDependencies = (
+			);
+			productName = UNBUILTTests;
+			productReference = B348128645797BA130DFA612 /* UNBUILTTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 		552583CECD47A55F696A8860 /* UNBUILTUITests */ = {
 			isa = PBXNativeTarget;
@@ -190,6 +232,7 @@
 			projectRoot = "";
 			targets = (
 				00C79C556CD91C27E3938B1B /* UNBUILT */,
+				53C064502E224A83022977B8 /* UNBUILTTests */,
 				552583CECD47A55F696A8860 /* UNBUILTUITests */,
 			);
 		};
@@ -214,6 +257,35 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		3D34CDF1C801D483107F623F /* Build local Rust motor */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Motor/build.sh",
+				"$(SRCROOT)/../motor/Cargo.toml",
+				"$(SRCROOT)/../motor/Cargo.lock",
+				"$(SRCROOT)/../motor/src/lib.rs",
+				"$(SRCROOT)/../motor/src/capture.rs",
+				"$(SRCROOT)/../motor/src/store.rs",
+				"$(SRCROOT)/../motor/src/schema.sql",
+			);
+			name = "Build local Rust motor";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/libunbuilt_motor.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/Motor/build.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		4AD05E77845B6D2451551899 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -231,11 +303,20 @@
 				859BB8CEAEDF4D6C4ECF03EE /* Bygningsdel.swift in Sources */,
 				1265462359E2E5688B0673FF /* Feltbog.swift in Sources */,
 				BD03F811A322FFC1C1C1CBCA /* FeltbogUI.swift in Sources */,
+				345983811D10F8E87ECA13CF /* LocalMotor.swift in Sources */,
 				0121A52B1C9BB1493E96173B /* Projekter.swift in Sources */,
 				1C924589B0442919E1C350BC /* Rum.swift in Sources */,
 				E87BFF14B5C88B01A205FBF5 /* Soegning.swift in Sources */,
 				C9C2590678EC0C63A76B7965 /* Startside.swift in Sources */,
 				075ABCCBF45E9E2BD3350E6F /* UNBUILTApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FB2718715A10932613332E9E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				444692DA98A39480392D7ABF /* LocalMotorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -246,6 +327,11 @@
 			isa = PBXTargetDependency;
 			target = 00C79C556CD91C27E3938B1B /* UNBUILT */;
 			targetProxy = 28BFE601151E909424F2F49E /* PBXContainerItemProxy */;
+		};
+		F6804D1639BDE74FB3035B0A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 00C79C556CD91C27E3938B1B /* UNBUILT */;
+			targetProxy = AC79025AC36A419D41000E5A /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -271,6 +357,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_KEY_CFBundleDisplayName = UNBUILT;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
@@ -278,9 +365,11 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libunbuilt_motor.a\" -lsqlite3";
 				PRODUCT_BUNDLE_IDENTIFIER = dk.fremtidenstegnestue.unbuilt;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = Motor/Motor.h;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -352,11 +441,44 @@
 			};
 			name = Debug;
 		};
+		5B08B8335100B0A595AF8576 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dk.fremtidenstegnestue.unbuilt.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/UNBUILT.app/UNBUILT";
+			};
+			name = Release;
+		};
+		5BB09CAFA2C8074AB16892C4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dk.fremtidenstegnestue.unbuilt.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/UNBUILT.app/UNBUILT";
+			};
+			name = Debug;
+		};
 		6C0F7701230FD4C189994993 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_KEY_CFBundleDisplayName = UNBUILT;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
@@ -364,9 +486,11 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libunbuilt_motor.a\" -lsqlite3";
 				PRODUCT_BUNDLE_IDENTIFIER = dk.fremtidenstegnestue.unbuilt;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = Motor/Motor.h;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
@@ -450,6 +574,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		201959A57D13B86CF5D941A3 /* Build configuration list for PBXNativeTarget "UNBUILTTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5BB09CAFA2C8074AB16892C4 /* Debug */,
+				5B08B8335100B0A595AF8576 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		AB332C5BF58D7B485D89B0BD /* Build configuration list for PBXProject "UNBUILT" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

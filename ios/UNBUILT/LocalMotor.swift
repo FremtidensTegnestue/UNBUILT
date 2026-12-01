@@ -1,0 +1,207 @@
+import Foundation
+
+/// A versioned payload owned by the native analysis or capture implementation.
+/// Store small measurements, model provenance and file references here; originals live on disk.
+struct MotorPayload: Codable, Equatable {
+    let schema: String
+    let json: String
+
+    init<T: Encodable>(schema: String, value: T) throws {
+        self.schema = schema
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        json = String(decoding: try encoder.encode(value), as: UTF8.self)
+    }
+
+    func decode<T: Decodable>(_ type: T.Type) throws -> T {
+        try JSONDecoder().decode(type, from: Data(json.utf8))
+    }
+}
+
+struct MotorPhoto: Codable, Equatable, Identifiable {
+    let photoID: UUID
+    let roomID: UUID
+    let assetPath: String
+    var partID: String? = nil
+    var metadata: MotorPayload? = nil
+    var contentType: String? = nil
+    var id: UUID { photoID }
+
+    enum CodingKeys: String, CodingKey {
+        case photoID = "photoId", roomID = "roomId", assetPath, partID = "partId", metadata, contentType
+    }
+}
+
+struct PhotoTask: Codable, Equatable {
+    let task: String
+    let revision: String
+}
+
+struct PhotoJob: Codable, Equatable, Identifiable {
+    enum State: String, Codable { case pending, running, retryable, done }
+    let id: Int64
+    let photo: MotorPhoto
+    let task: String
+    let revision: String
+    let state: State
+    let attempt: Int64
+    let error: String?
+}
+
+struct PhotoObservation: Codable, Equatable, Identifiable {
+    let job: PhotoJob
+    let result: MotorPayload
+    var id: Int64 { job.id }
+}
+
+struct StoredCatalogue: Decodable {
+    let projects: [Project]
+    let imagePackReady: Bool
+    let revision: Int64
+}
+
+struct MotorError: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+
+// The Rust handle serializes its connection and original-file handoff under one mutex.
+final class LocalMotor: @unchecked Sendable {
+    let directory: URL
+    private let handle: OpaquePointer
+    private let ephemeral: Bool
+
+    // Preview stores have their own temporary directory. Tests and live accounts use separate roots.
+    convenience init(directory: URL) throws {
+        try self.init(directory: directory, ephemeral: false)
+    }
+
+    private init(directory: URL, ephemeral: Bool) throws {
+        self.directory = directory
+        self.ephemeral = ephemeral
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var error: UnsafeMutablePointer<CChar>?
+        guard let handle = unbuilt_open(directory.appendingPathComponent("catalogue.sqlite").path, &error) else {
+            throw Self.takeError(error)
+        }
+        self.handle = handle
+    }
+
+    deinit {
+        unbuilt_close(handle)
+        if ephemeral { try? FileManager.default.removeItem(at: directory) }
+    }
+
+    static func open(demoOnly: Bool, testing: Bool, reset: Bool) throws -> LocalMotor {
+        let fm = FileManager.default
+        if demoOnly {
+            return try LocalMotor(directory: fm.temporaryDirectory.appendingPathComponent(UUID().uuidString), ephemeral: true)
+        }
+        let support = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let directory = support.appendingPathComponent(testing ? "UNBUILT-ui-tests" : "UNBUILT", isDirectory: true)
+        if testing && reset && fm.fileExists(atPath: directory.path) { try fm.removeItem(at: directory) }
+        return try LocalMotor(directory: directory)
+    }
+
+    func assetURL(for assetPath: String) throws -> URL {
+        let components = assetPath.components(separatedBy: "/")
+        guard components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
+              components.first == "originals", components.count > 1 else {
+            throw MotorError("Ugyldig sti til originalfotoet.")
+        }
+        return directory.appendingPathComponent(assetPath)
+    }
+
+    func loadCatalogue() throws -> StoredCatalogue? { try send(Request(op: "loadCatalogue")) }
+
+    func saveCatalogue(_ projects: [Project], imagePackReady: Bool, expectedRevision: Int64) throws -> Int64 {
+        try send(Request(op: "saveCatalogue", expectedRevision: expectedRevision, imagePackReady: imagePackReady, projects: projects))
+    }
+
+    /// Persists untouched original bytes, their file reference, and all requested jobs.
+    /// Keep the same photoID and parameters when retrying an interrupted capture.
+    @discardableResult
+    func captureOriginal(_ bytes: Data, photoID: UUID, roomID: UUID, partID: String? = nil,
+                         fileExtension: String, contentType: String, metadata: MotorPayload? = nil,
+                         tasks: [PhotoTask]) throws -> [PhotoJob] {
+        let photo = MotorPhoto(photoID: photoID, roomID: roomID, assetPath: "originals/\(photoID.uuidString).\(fileExtension)",
+                              partID: partID, metadata: metadata, contentType: contentType)
+        let request = CaptureRequest(photo: photo, tasks: tasks)
+        let encoded = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
+        var error: UnsafeMutablePointer<CChar>?
+        let output = bytes.withUnsafeBytes { buffer in
+            unbuilt_capture(handle, encoded, buffer.bindMemory(to: UInt8.self).baseAddress, buffer.count, &error)
+        }
+        return try Self.decode(output, error: error)
+    }
+
+    private struct CaptureRequest: Encodable {
+        let photo: MotorPhoto
+        let tasks: [PhotoTask]
+    }
+
+    @discardableResult
+    func enqueue(_ photo: MotorPhoto, task: String, revision: String) throws -> PhotoJob {
+        let asset = try assetURL(for: photo.assetPath)
+        guard try asset.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+            throw MotorError("Originalfotoet kunne ikke åbnes.")
+        }
+        return try send(Request(op: "enqueue", photo: photo, task: task, revision: revision))
+    }
+
+    func claim(task: String) throws -> PhotoJob? { try send(Request(op: "claim", task: task)) }
+
+    @discardableResult
+    func complete(_ job: PhotoJob, result: MotorPayload) throws -> PhotoObservation {
+        try send(Request(op: "complete", id: job.id, attempt: job.attempt, result: result))
+    }
+
+    @discardableResult
+    func fail(_ job: PhotoJob, error: String) throws -> PhotoJob {
+        try send(Request(op: "fail", id: job.id, attempt: job.attempt, error: error))
+    }
+
+    @discardableResult
+    func retry(_ id: Int64) throws -> PhotoJob { try send(Request(op: "retry", id: id)) }
+
+    func jobs(roomID: UUID) throws -> [PhotoJob] { try send(Request(op: "jobs", roomId: roomID)) }
+
+    func observations(roomID: UUID) throws -> [PhotoObservation] {
+        try send(Request(op: "observations", roomId: roomID))
+    }
+
+    private struct Request: Encodable {
+        let op: String
+        var expectedRevision: Int64? = nil
+        var imagePackReady: Bool? = nil
+        var projects: [Project]? = nil
+        var photo: MotorPhoto? = nil
+        var task: String? = nil
+        var revision: String? = nil
+        var id: Int64? = nil
+        var attempt: Int64? = nil
+        var error: String? = nil
+        var result: MotorPayload? = nil
+        var roomId: UUID? = nil
+    }
+
+    private func send<T: Decodable>(_ request: Request) throws -> T {
+        let encoded = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
+        var error: UnsafeMutablePointer<CChar>?
+        let response = unbuilt_command(handle, encoded, &error)
+        return try Self.decode(response, error: error)
+    }
+
+    private static func decode<T: Decodable>(_ response: UnsafeMutablePointer<CChar>?, error: UnsafeMutablePointer<CChar>?) throws -> T {
+        guard let response else { throw takeError(error) }
+        defer { unbuilt_free(response) }
+        return try JSONDecoder().decode(T.self, from: Data(bytes: response, count: strlen(response)))
+    }
+
+    private static func takeError(_ pointer: UnsafeMutablePointer<CChar>?) -> MotorError {
+        guard let pointer else { return MotorError("Uventet fejl i det lokale lager.") }
+        defer { unbuilt_free(pointer) }
+        return MotorError(String(cString: pointer))
+    }
+}

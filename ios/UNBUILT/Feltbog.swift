@@ -127,48 +127,73 @@ enum Fixtures {
 
 @Observable final class FieldBook {
     private static let key = "unbuilt.fieldbook.v1"
-    private let defaults: UserDefaults?
-    private(set) var projects: [Project]
-    var imagePackReady: Bool {
-        didSet { defaults?.set(imagePackReady, forKey: "unbuilt.imagePack") }
+    private static let packKey = "unbuilt.imagePack"
+    private(set) var motor: LocalMotor?
+    private var revision: Int64 = 0
+    private(set) var projects: [Project] = []
+    private(set) var imagePackReady = false
+    var storageError: String?
+
+    convenience init(demoOnly: Bool = false, testing: Bool = false, reset: Bool = false) {
+        let defaults = demoOnly ? nil : (testing ? UserDefaults(suiteName: "unbuilt.ui-tests") : .standard)
+        if testing && reset {
+            defaults?.removeObject(forKey: Self.key)
+            defaults?.removeObject(forKey: Self.packKey)
+        }
+        self.init(openMotor: { try LocalMotor.open(demoOnly: demoOnly, testing: testing, reset: reset) }, legacyDefaults: defaults)
     }
 
-    init(demoOnly: Bool = false, testing: Bool = false, reset: Bool = false) {
-        let defaults = demoOnly ? nil : (testing ? UserDefaults(suiteName: "unbuilt.ui-tests") : .standard)
-        self.defaults = defaults
-        if reset {
-            defaults?.removeObject(forKey: Self.key)
-            defaults?.removeObject(forKey: "unbuilt.imagePack")
-        }
-        let stored = defaults?.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([Project].self, from: $0) }
-        projects = stored ?? Fixtures.projects
-        imagePackReady = defaults?.bool(forKey: "unbuilt.imagePack") ?? false
-        if stored == nil { save() }
+    init(openMotor: () throws -> LocalMotor, legacyDefaults: UserDefaults?) {
+        do {
+            let motor = try openMotor()
+            if let stored = try motor.loadCatalogue() {
+                projects = stored.projects
+                imagePackReady = stored.imagePackReady
+                revision = stored.revision
+            } else {
+                let initial: [Project]
+                if let legacy = legacyDefaults?.object(forKey: Self.key) {
+                    guard let data = legacy as? Data else { throw MotorError("Det tidligere katalog har et ukendt format.") }
+                    initial = try JSONDecoder().decode([Project].self, from: data)
+                } else {
+                    initial = Fixtures.projects
+                }
+                let pack = legacyDefaults?.bool(forKey: Self.packKey) ?? false
+                revision = try motor.saveCatalogue(initial, imagePackReady: pack, expectedRevision: 0)
+                projects = initial
+                imagePackReady = pack
+            }
+            self.motor = motor
+        } catch { storageError = error.localizedDescription }
     }
 
     func project(_ id: UUID) -> Project? { projects.first { $0.id == id } }
     func room(_ projectID: UUID, _ id: UUID) -> Room? { project(projectID)?.rooms.first { $0.id == id } }
-    func updateProject(_ id: UUID, _ change: (inout Project) -> Void) {
-        guard let index = projects.firstIndex(where: { $0.id == id }) else { return }
-        change(&projects[index])
-        save()
+    @discardableResult
+    func updateProject(_ id: UUID, _ change: (inout Project) -> Void) -> Bool {
+        guard let index = projects.firstIndex(where: { $0.id == id }) else { return false }
+        var updated = projects
+        change(&updated[index])
+        return save(updated, imagePackReady: imagePackReady)
     }
-    func updateRoom(_ pid: UUID, _ rid: UUID, _ change: (inout Room) -> Void) {
-        updateProject(pid) { project in
+    @discardableResult
+    func updateRoom(_ pid: UUID, _ rid: UUID, _ change: (inout Room) -> Void) -> Bool {
+        guard room(pid, rid) != nil else { return false }
+        return updateProject(pid) { project in
             guard let index = project.rooms.firstIndex(where: { $0.id == rid }) else { return }
             change(&project.rooms[index])
         }
     }
-    func addProject(_ name: String) -> UUID {
+    func addProject(_ name: String) -> UUID? {
         let project = Project(name: name)
-        projects.append(project)
-        save()
-        return project.id
+        return save(projects + [project], imagePackReady: imagePackReady) ? project.id : nil
     }
-    func startRoom(_ pid: UUID) -> UUID {
+    func startRoom(_ pid: UUID) -> UUID? {
         let room = Room(name: "Rum \((project(pid)?.rooms.count ?? 0) + 1)")
-        updateProject(pid) { $0.rooms.append(room) }
-        return room.id
+        return updateProject(pid) { $0.rooms.append(room) } ? room.id : nil
+    }
+    func setImagePackReady(_ ready: Bool) {
+        _ = save(projects, imagePackReady: ready)
     }
     func nextPartID(prefix: String) -> String {
         let parts = projects.flatMap(\.rooms).flatMap { $0.parts + [$0.mergedPart].compactMap { $0 } }
@@ -184,8 +209,17 @@ enum Fixtures {
             $0.pair = $0.parts.map(\.id)
         }
     }
-    private func save() {
-        if let data = try? JSONEncoder().encode(projects) { defaults?.set(data, forKey: Self.key) }
+    private func save(_ updated: [Project], imagePackReady: Bool) -> Bool {
+        guard let motor else { return false }
+        do {
+            revision = try motor.saveCatalogue(updated, imagePackReady: imagePackReady, expectedRevision: revision)
+            projects = updated
+            self.imagePackReady = imagePackReady
+            return true
+        } catch {
+            storageError = error.localizedDescription
+            return false
+        }
     }
 }
 

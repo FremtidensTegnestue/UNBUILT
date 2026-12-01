@@ -16,6 +16,19 @@ targets:
     type: application
     platform: iOS
     sources: [UNBUILT]
+    preBuildScripts:
+      - name: Build local Rust motor
+        script: '"$SRCROOT/Motor/build.sh"'
+        inputFiles:
+          - $(SRCROOT)/Motor/build.sh
+          - $(SRCROOT)/../motor/Cargo.toml
+          - $(SRCROOT)/../motor/Cargo.lock
+          - $(SRCROOT)/../motor/src/lib.rs
+          - $(SRCROOT)/../motor/src/capture.rs
+          - $(SRCROOT)/../motor/src/store.rs
+          - $(SRCROOT)/../motor/src/schema.sql
+        outputFiles:
+          - $(DERIVED_FILE_DIR)/libunbuilt_motor.a
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dk.fremtidenstegnestue.unbuilt
@@ -23,6 +36,18 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         SUPPORTS_MACCATALYST: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        SWIFT_OBJC_BRIDGING_HEADER: Motor/Motor.h
+        OTHER_LDFLAGS: '$(inherited) "$(DERIVED_FILE_DIR)/libunbuilt_motor.a" -lsqlite3'
+  UNBUILTTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [UNBUILTTests]
+    dependencies:
+      - target: UNBUILT
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dk.fremtidenstegnestue.unbuilt.tests
   UNBUILTUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -39,4 +64,4 @@ schemes:
       targets:
         UNBUILT: all
     test:
-      targets: [UNBUILTUITests]
+      targets: [UNBUILTTests, UNBUILTUITests]

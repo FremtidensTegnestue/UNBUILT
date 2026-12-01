@@ -25,7 +25,9 @@ struct ProjectsView: View {
         }.sheet(item: $sheet) { sheet in
             switch sheet {
             case .name:
-                NameSheet(title: "Projektnavn", name: "") { navigation.push(.project(book.addProject($0))) }
+                NameSheet(title: "Projektnavn", name: "") { name in
+                    if let id = book.addProject(name) { navigation.push(.project(id)) }
+                }
             case .offline: OfflineView()
             case .about: AboutView()
             case .delivery: EmptyView()
@@ -71,7 +73,7 @@ struct ProjectView: View {
         } footer: {
             if let current { ActionButton("Genoptag rum") { resume(current) } }
             ActionButton("Start rum", current == nil ? .primary : .outline) {
-                navigation.push(.scan(project.id, book.startRoom(project.id)))
+                if let id = book.startRoom(project.id) { navigation.push(.scan(project.id, id)) }
             }
         }
         .sheet(item: $sheet) { sheet in
@@ -116,7 +118,7 @@ struct OfflineView: View {
             guard preparing else { return }
             do {
                 try await Task.sleep(for: .milliseconds(650))
-                book.imagePackReady = true
+                book.setImagePackReady(true)
                 preparing = false
             } catch { }
         }
