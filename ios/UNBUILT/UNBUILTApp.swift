@@ -23,7 +23,7 @@ struct FieldBookView: View {
     @State var navigation = Navigation()
     var body: some View {
         NavigationStack(path: $navigation.path) {
-            ProjectsView()
+            Startside()
                 .navigationDestination(for: Route.self) { route in destination(route) }
         }
         .preferredColorScheme(cameraActive ? .dark : nil)
@@ -42,6 +42,8 @@ struct FieldBookView: View {
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
+        case .projects:
+            ProjectsView()
         case let .project(pid):
             if let project = book.project(pid) { ProjectView(project: project) }
         case let .search(pid):
@@ -64,25 +66,30 @@ struct FieldBookView: View {
     }
 }
 
-#Preview("Projekter") { FieldBookView(book: FieldBook(demoOnly: true)) }
+#Preview("Startside") { FieldBookView(book: FieldBook(demoOnly: true)) }
+#Preview("Projekter") {
+    let nav = Navigation()
+    nav.path = [.projects]
+    return FieldBookView(book: FieldBook(demoOnly: true), navigation: nav)
+}
 #Preview("Scanning") {
     let book = FieldBook(demoOnly: true)
     let project = book.projects[0], room = project.rooms[0]
     let nav = Navigation()
-    nav.path = [.project(project.id), .scan(project.id, room.id)]
+    nav.path = [.projects, .project(project.id), .scan(project.id, room.id)]
     return FieldBookView(book: book, navigation: nav)
 }
 #Preview("Rumgennemgang") {
     let book = FieldBook(demoOnly: true)
     let project = book.projects[0], room = project.rooms[0]
     let nav = Navigation()
-    nav.path = [.project(project.id), .review(project.id, room.id)]
+    nav.path = [.projects, .project(project.id), .review(project.id, room.id)]
     return FieldBookView(book: book, navigation: nav)
 }
 #Preview("Bygningsdel · mørk") {
     let book = FieldBook(demoOnly: true)
     let project = book.projects[0], room = project.rooms[0]
     let nav = Navigation()
-    nav.path = [.project(project.id), .review(project.id, room.id), .part(project.id, room.id, "R-014")]
+    nav.path = [.projects, .project(project.id), .review(project.id, room.id), .part(project.id, room.id, "R-014")]
     return FieldBookView(book: book, navigation: nav).preferredColorScheme(.dark)
 }

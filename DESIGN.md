@@ -135,7 +135,7 @@ Brug registrantens stedfoto i naturlige farver. En miniature viser hele vægfoto
 
 VoiceOver følger rumnavn, status, delrækker og handlinger i skærmens rækkefølge. Saml hver dels navn, placering og ID til en meningsfuld oplæsning. Annoncér gemt del, fejl og fortrydelse efter brugerens handling. Lad tælleren kunne læses på anmodning, så nye billedforslag ikke afbryder løbende. Giv alle dele en vej gennem listen, også når de kan udpeges på billedet.
 
-På **Om** står **UNBUILT by Fremtidens Tegnestue**. Gentag navnet i den eksporterede rumoversigt og angiv registranten på en selvstændig linje med feltet **Registreret af**. Under scanning optager rummets navn denne plads.
+På startsiden står **UNBUILT** med **by Fremtidens Tegnestue** lige under. Navnet står også under **Om**. Gentag navnet i den eksporterede rumoversigt og angiv registranten på en selvstændig linje med feltet **Registreret af**. Under scanning optager rummets navn denne plads.
 
 ## Do's and Don'ts
 
@@ -145,7 +145,7 @@ Hold kameraet fri til orientering. Saml tvivlsspørgsmål ved udgangen, og lad *
 
 ## Skærmoversigt
 
-**Feltbesøget** · Projekter → Projekt → Scan rum → Rumgennemgang → afleveringsark → iOS-delingsark. Et gemt rum kan åbnes direkte fra Projekt. Bygningsdel åbnes fra scanning, rumgennemgang eller et søgeresultat. Tilbage fører til det samme rum, den samme delrække eller den samme søgning.
+**Feltbesøget** · Startside → Åbn projekter → Projekt → Scan rum → Rumgennemgang → afleveringsark → iOS-delingsark. **Forside** i projektlisten fører tilbage til startsiden. Et gemt rum kan åbnes direkte fra Projekt. Bygningsdel åbnes fra scanning, rumgennemgang eller et søgeresultat. Tilbage fører til det samme rum, den samme delrække eller den samme søgning.
 
 ### De fem primære skærme
 

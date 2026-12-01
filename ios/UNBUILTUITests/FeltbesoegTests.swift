@@ -25,12 +25,28 @@ final class FeltbesoegTests: XCTestCase {
     private func menu(_ item: String) { tap("more"); tap(item) }
 
     private func openReview() {
+        tap("Åbn projekter")
         tap("Skovvang Skole")
         tap("Genoptag rum")
         tap("Gennemgå rum")
     }
 
+    func testStartsideOgRetur() {
+        XCTAssertTrue(app.staticTexts["UNBUILT"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["by Fremtidens Tegnestue"].exists)
+        capture("00-startside")
+        tap("Åbn projekter")
+        XCTAssertTrue(app.staticTexts["Projekter"].exists)
+        tap("back")
+        XCTAssertTrue(app.buttons["Åbn projekter"].isHittable)
+        tap("Åbn projekter")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.buttons["Skovvang Skole"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
     func testFeltbesoegOgAflevering() {
+        tap("Åbn projekter")
         capture("01-projekter")
         tap("Skovvang Skole")
         capture("02-projekt")
@@ -116,6 +132,7 @@ final class FeltbesoegTests: XCTestCase {
     }
 
     func testProjektOgNavngivningAfNytRum() {
+        tap("Åbn projekter")
         tap("Opret projekt")
         app.textFields["Projektnavn"].typeText("Prøvehus")
         tap("Gem")
@@ -138,6 +155,7 @@ final class FeltbesoegTests: XCTestCase {
     }
 
     func testSoegningOgIndstillinger() {
+        tap("Åbn projekter")
         tap("Offlineklargøring")
         capture("12-offlineklargoering")
         tap("Hent billedpakke")
@@ -171,6 +189,7 @@ final class FeltbesoegTests: XCTestCase {
     }
 
     func testNytRumAnnullerGemOgGenstart() {
+        tap("Åbn projekter")
         tap("Stationshuset")
         tap("Start rum")
         XCTAssertTrue(app.staticTexts["Ingen dele registreret"].exists)
@@ -200,6 +219,7 @@ final class FeltbesoegTests: XCTestCase {
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
+        tap("Åbn projekter")
         tap("Stationshuset")
         app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch.tap()
         tap("part-M-001")

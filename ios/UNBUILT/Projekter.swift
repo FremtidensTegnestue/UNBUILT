@@ -11,7 +11,7 @@ struct ProjectsView: View {
     @State private var sheet: ProjectSheet?
     var body: some View {
         Page {
-            EmptyView()
+            BackBar("Forside")
         } content: {
             PageTitle(title: "Projekter")
             ForEach(book.projects) { project in

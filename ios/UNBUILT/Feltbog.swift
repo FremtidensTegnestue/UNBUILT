@@ -190,6 +190,7 @@ enum Fixtures {
 }
 
 enum Route: Hashable {
+    case projects
     case project(UUID), search(UUID), scan(UUID, UUID), review(UUID, UUID)
     case part(UUID, UUID, String), duplicate(UUID, UUID), closeup(UUID, UUID, String)
 }
