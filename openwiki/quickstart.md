@@ -4,10 +4,14 @@ title: UNBUILT by Fremtidens Tegnestue
 description: Start her for at finde iPhone-motorens tilstandsdiagram, feltarbejdets kilder og UNBUILTs oprindelige produktidé og feltforsøg.
 tags: [overview, material-mapping, circular-construction]
 sources:
+  - id: openwiki-source-5254a8da0deedbfeef273243
+    resource: repo://ios/ModelSources/validering.md
+  - id: openwiki-source-ea288594cb52304eba274e6a
+    resource: repo://ios/README.md
   - id: openwiki-source-9461736e61f914d3571f1143
     resource: repo://ios/UNBUILT/ExportPackage.swift
-  - id: openwiki-source-935d3d59c129a8adb10574cc
-    resource: repo://ios/UNBUILT/Rum.swift
+  - id: openwiki-source-3fc05ced41bf9f7695ba9224
+    resource: repo://ios/UNBUILT/Projekter.swift
   - id: openwiki-source-01c266091cf87667b8bdccd9
     resource: repo://kilder/koncept-og-arkitektur.md
   - id: openwiki-source-53d02112684669d76984e806
@@ -20,10 +24,10 @@ sources:
     resource: repo://mockups/index.html
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-generated: { by: "codex", at: "2026-12-01T13:51:51.963Z" }
+generated: { by: "codex", at: "2026-12-01T22:44:45.418Z" }
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T13:51:51.963Z
+    at: 2026-12-01T22:44:45.418Z
 ---
 
 <a id="start-her"></a>
@@ -35,6 +39,10 @@ Fremtidens Tegnestue bygger UNBUILT. [Læs om tegnestuen](https://fremtidenstegn
 Med iPhone-appen kan registranten gemme originalfotos i et rum, gennemgå forslag til dele og aflevere et lokalt ZIP-arkiv. Motorens tilstandsdiagram følger arbejdet fra det første foto til det delpas, en kollega kan åbne. [Se motorens tilstande](teknik/arkitekturdiagram.md#motorens-tilstande)
 
 I de to originalnoter kaldes konceptet **ReMaterial**. Målet var en gratis, åben app til lokalt feltarbejde uden konto. Decemberforslaget beskriver en tur gennem rummet, hvor to ens radiatorer på forskellige vægge skal kunne genfindes hver for sig. Originalnoterne bruger fiktive eksempelregistreringer og lader afprøvning på en fysisk iPhone 16 Pro stå åben. [Konceptskitse](../kilder/koncept-og-arkitektur.md#L243-L277) · [Afgrænsning](../kilder/koncept-og-arkitektur.md#L590-L620) · [Produktretning og feltprøve](koncept/produktretning-december-2026.md)
+
+## Prøv livegenkendelsen
+
+Vælg **Nyt rum med foto**, eller vælg **Start rum** på en iPhone med LiDAR og kameraadgang. Peg på en dør, og hold sigtet roligt et øjeblik. Ud over de hurtige masker kan du se **Dørgreb** i en stiplet boks. Tryk **Tag foto** i fotokameraet eller **Tag billede** i RoomPlan, når du vil gemme originalen. [Se begge søgere i simulatortesten](teknik/modeller-og-licenser.md#dørgrebet-i-simulatoren) · [Følg fotoet fra søger til job](teknik/arkitekturdiagram.md#fra-søger-til-gemt-rumfoto) · [Se hvordan genfinding og fejlforslag er målt](../ios/ModelSources/validering.md#356-uafhængige-testfotos)
 
 ## Find dit spørgsmål
 
@@ -58,4 +66,4 @@ I de to originalnoter kaldes konceptet **ReMaterial**. Målet var en gratis, åb
 
 Apple dokumenterer rumscanning med mål og USDZ-eksport. Det danske ReUseX-forløb har arbejdet med klassifikation og metadata om bygningsdele. Det åbne spørgsmål for UNBUILT er, om telefonen kan kombinere geometri, pålidelige forslag om materialer og genfinding af objekter i én brugbar offline arbejdsgang. Den oprindelige prøve i ét rum omfatter manuel registrering, kontrolmål og en aflevering til en anden person. Decemberforsøget udvider den med to sammenlignelige rum og fælles tidsmåling for registrant og modtager. [Primærkilder](../kilder/primaerkilder.md) · [Feltforsøget](udvikling/afproevning.md)
 
-Modelresearchen prioriterer et pas med rum, originalfoto, mærkeplade og registrantens rettelser. DMS46 og en lille YOLOE-ordliste er de første foreslåede forsøg med automatiske materialer og komponenter. Et valg om videotracking eller tungere sproggenerering kan derefter baseres på fejl og sparet tid i samme rum. [Modelvalg til lokal materialekortlægning](../kilder/modelresearch.md)
+Modelresearchen prioriterer et pas med rum, originalfoto, mærkeplade og registrantens rettelser. Den oprindelige research foreslog DMS46 og en lille YOLOE-ordliste som de første forsøg med automatiske materialer og komponenter. Et valg om videotracking eller tungere sproggenerering kan derefter baseres på fejl og sparet tid i samme rum. [Modelvalg til lokal materialekortlægning](../kilder/modelresearch.md)

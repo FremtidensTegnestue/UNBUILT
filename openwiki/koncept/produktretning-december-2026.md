@@ -13,7 +13,7 @@ sources:
 generated: { by: "codex", at: "2026-12-01T13:51:51.963Z" }
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T13:51:51.963Z
+    at: 2026-12-01T22:44:45.418Z
 ---
 
 # Produktretning for december 2026

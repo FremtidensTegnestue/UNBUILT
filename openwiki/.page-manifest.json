@@ -23,18 +23,18 @@
       "completedRunId": "33b4b935-e621-4225-822b-d232757413a6"
     },
     "/openwiki/koncept/formaal.md": {
-      "pageVersion": "sha256:442f2b31ab6854ca82438ed83b813fc61237192577f20c05447c9f8ef31cf672",
+      "pageVersion": "sha256:301741db155be8166b9f3096e341faf58de415aa3376d7b58d9962794ef58cc6",
       "completedBy": "codex",
-      "completedRunId": "9750d275-47b0-4acc-ab50-7d7f714d1f68",
-      "gitHead": "b1b0aa899f194d87076a25cb3e0e8e631fc1fc38",
-      "sourceFingerprint": "sha256:69465b28f08640fab33b83cff987041d10574d2d8ee92814ee35512ba1439f98"
+      "completedRunId": "4795f384-23c7-4a7a-bb54-dc5c5ef0434a",
+      "gitHead": "eaf2cf78cf405e9b364688e4024e24d895f24719",
+      "sourceFingerprint": "sha256:f539e0038d17387379e08a25cc494389ad99dcd0d6e8616a02fd7e991862abac"
     },
     "/openwiki/koncept/produktretning-december-2026.md": {
-      "pageVersion": "sha256:23aaeb26f81b88ea2c20997c23d8b215d620bb631c8cdb699f080cc097d8718f",
+      "pageVersion": "sha256:82db6ebdd062353786b9c237d51176423a232319a98d81df9bd1cdf4b34a9f75",
       "completedBy": "codex",
-      "completedRunId": "9750d275-47b0-4acc-ab50-7d7f714d1f68",
-      "gitHead": "b1b0aa899f194d87076a25cb3e0e8e631fc1fc38",
-      "sourceFingerprint": "sha256:69465b28f08640fab33b83cff987041d10574d2d8ee92814ee35512ba1439f98"
+      "completedRunId": "4795f384-23c7-4a7a-bb54-dc5c5ef0434a",
+      "gitHead": "eaf2cf78cf405e9b364688e4024e24d895f24719",
+      "sourceFingerprint": "sha256:f539e0038d17387379e08a25cc494389ad99dcd0d6e8616a02fd7e991862abac"
     },
     "/openwiki/landskab/eksisterende-loesninger.md": {
       "gitHead": "5e7f9302a9d05f2120539e647d2959219ba07532",
@@ -51,18 +51,18 @@
       "completedRunId": "43640ce4-e3a1-4053-96a8-8c50fb4a1c16"
     },
     "/openwiki/quickstart.md": {
-      "pageVersion": "sha256:b55d7c7a232d9fcec737d9ae15b1648b6ad740e4c0351e74c32fcea120966ca3",
+      "pageVersion": "sha256:73a28906514948eceba459fca291883ba13158f72c54b0316198c142e3de06b5",
       "completedBy": "codex",
-      "completedRunId": "9750d275-47b0-4acc-ab50-7d7f714d1f68",
-      "gitHead": "b1b0aa899f194d87076a25cb3e0e8e631fc1fc38",
-      "sourceFingerprint": "sha256:69465b28f08640fab33b83cff987041d10574d2d8ee92814ee35512ba1439f98"
+      "completedRunId": "4795f384-23c7-4a7a-bb54-dc5c5ef0434a",
+      "gitHead": "eaf2cf78cf405e9b364688e4024e24d895f24719",
+      "sourceFingerprint": "sha256:f539e0038d17387379e08a25cc494389ad99dcd0d6e8616a02fd7e991862abac"
     },
     "/openwiki/teknik/arkitekturdiagram.md": {
-      "pageVersion": "sha256:70905249514695cc42f262f597841b8d994e12eadb3a514cebe2a2240a3c7806",
+      "pageVersion": "sha256:d33d9606c7837cf0a83a5102c39466df900f8719e6c9e10813b7558eabab89b9",
       "completedBy": "codex",
-      "completedRunId": "9750d275-47b0-4acc-ab50-7d7f714d1f68",
-      "gitHead": "b1b0aa899f194d87076a25cb3e0e8e631fc1fc38",
-      "sourceFingerprint": "sha256:69465b28f08640fab33b83cff987041d10574d2d8ee92814ee35512ba1439f98"
+      "completedRunId": "4795f384-23c7-4a7a-bb54-dc5c5ef0434a",
+      "gitHead": "eaf2cf78cf405e9b364688e4024e24d895f24719",
+      "sourceFingerprint": "sha256:f539e0038d17387379e08a25cc494389ad99dcd0d6e8616a02fd7e991862abac"
     },
     "/openwiki/teknik/lokal-arkitektur.md": {
       "gitHead": "7d1c5403a7657cdb2c27ee4da7e015f2d5ed93a7",
@@ -79,11 +79,11 @@
       "completedRunId": "a897fd76-2f7e-42f4-9bfa-5215ffa6f07e"
     },
     "/openwiki/teknik/modeller-og-licenser.md": {
-      "gitHead": "5e7f9302a9d05f2120539e647d2959219ba07532",
-      "sourceFingerprint": "sha256:52b4633035304624a225218bcf3b49592a23599a8269e876bc38b1bbe2fbf147",
-      "pageVersion": "sha256:4f8a9d628b13cb5cc7f9552b2823944bdebc98549343f227fbe09bc52eb720c9",
+      "pageVersion": "sha256:ba588d77c95aec67cbf78c370bdbade340982f56c15a65d2bf53577cfe9109ef",
       "completedBy": "codex",
-      "completedRunId": "ea779a9d-dc0b-4f7d-a470-d44ba09bbc1c"
+      "completedRunId": "4795f384-23c7-4a7a-bb54-dc5c5ef0434a",
+      "gitHead": "eaf2cf78cf405e9b364688e4024e24d895f24719",
+      "sourceFingerprint": "sha256:f539e0038d17387379e08a25cc494389ad99dcd0d6e8616a02fd7e991862abac"
     },
     "/openwiki/udvikling/afproevning.md": {
       "gitHead": "24d6ad51294a9d68619b7d74ae62d59aedf343a2",

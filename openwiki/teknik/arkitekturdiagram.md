@@ -16,6 +16,10 @@ sources:
     resource: repo://ios/UNBUILT/ExportPackage.swift
   - id: openwiki-source-bdc19c3338f30322d826f1de
     resource: repo://ios/UNBUILT/Feltbog.swift
+  - id: openwiki-source-87c47907a8c1e2a4af79673a
+    resource: repo://ios/UNBUILT/Fotografering.swift
+  - id: openwiki-source-bad2e6d7faa73f6331404323
+    resource: repo://ios/UNBUILT/LivePartPreview.swift
   - id: openwiki-source-834ae73631576b14cd622e27
     resource: repo://ios/UNBUILT/PartIdentity.swift
   - id: openwiki-source-5b8f96ebbea5f94fedc66190
@@ -32,6 +36,8 @@ sources:
     resource: repo://ios/UNBUILT/SurfaceView.swift
   - id: openwiki-source-d729c644f26de836dc100d88
     resource: repo://ios/UNBUILT/UNBUILTApp.swift
+  - id: openwiki-source-dcfcdf1d74d0bf4da5fd6357
+    resource: repo://ios/UNBUILTTests/LivePartPreviewTests.swift
   - id: openwiki-source-df62d7aaaa7e32c74d9c6afe
     resource: repo://ios/UNBUILTTests/PhotoAnalysisTests.swift
   - id: openwiki-source-347bc0e0bc47338998d8f139
@@ -46,10 +52,10 @@ sources:
     resource: repo://motor/src/store.rs
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-generated: { by: "codex", at: "2026-12-01T13:51:51.963Z" }
+generated: { by: "codex", at: "2026-12-01T22:44:45.418Z" }
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T13:51:51.963Z
+    at: 2026-12-01T22:44:45.418Z
 ---
 
 # Fra rumscan til aflevering
@@ -58,7 +64,7 @@ verified:
 
 ## Motorens tilstande
 
-Et rum kan være gennemgået, mens et fotojob venter og to fund stadig står som en mulig dublet. Appen gemmer rummets status, hvert fotojob og vurderingen af den fysiske del hver for sig. Pilene viser, hvilken handling eller hændelse der ændrer tilstanden. [Rum og katalog](../../ios/UNBUILT/Feltbog.swift#L47-L60) · [Fotojob](../../ios/UNBUILT/LocalMotor.swift#L41-L54) · [Delidentitet](../../ios/UNBUILT/PartIdentity.swift#L13-L30)
+Et rum kan være gennemgået, mens et fotojob venter og to fund stadig står som en mulig dublet. Appen gemmer rummets status, hvert fotojob og vurderingen af den fysiske del hver for sig. Pilene viser, hvilken handling eller hændelse der ændrer tilstanden. [Rum og katalog](../../ios/UNBUILT/Feltbog.swift#L76-L95) · [Fotojob](../../ios/UNBUILT/LocalMotor.swift#L41-L54) · [Delidentitet](../../ios/UNBUILT/PartIdentity.swift#L13-L30)
 
 ### Fra åbent projekt til delingsark
 
@@ -83,13 +89,36 @@ stateDiagram-v2
     Klar --> Delingsark : Del fil
 ```
 
-**I rummet.** »Start rum« opretter et rum-ID og sætter `ongoing` til sand. »Gennemgå rum« slår flaget fra. »Fortsæt scanning« åbner det samme rum igen. Registranten kan tage eller importere fotos og tilføje en del manuelt. Ved LiDAR-scanning bruger Swift samme ARKit-session til kameraet og RoomPlan. Hver ny scanning har sit eget koordinatsystem inden for rummet. [Projekt og genoptagelse](../../ios/UNBUILT/Projekter.swift#L63-L91) · [Rumgennemgang](../../ios/UNBUILT/Rum.swift#L77-L104) · [Scannerens session](../../ios/UNBUILT/RoomScanner.swift#L65-L91) · [Optagelsens koordinatsystem](../../ios/UNBUILT/RoomScanner.swift#L153-L172)
+**I rummet.** »Start rum« opretter et rum-ID og sætter `ongoing` til sand. »Gennemgå rum« slår flaget fra. »Fortsæt scanning« åbner det samme rum igen. Registranten kan tage eller importere fotos og tilføje en del manuelt. Ved LiDAR-scanning bruger Swift samme ARKit-session til kameraet og RoomPlan. Hver ny scanning har sit eget koordinatsystem inden for rummet. [Projekt og genoptagelse](../../ios/UNBUILT/Projekter.swift#L73-L92) · [Rumgennemgang](../../ios/UNBUILT/Rum.swift#L125-L132) · [Scannerens session](../../ios/UNBUILT/RoomScanner.swift#L65-L91) · [Optagelsens koordinatsystem](../../ios/UNBUILT/RoomScanner.swift#L183-L201)
 
-**Ved aflevering.** Fra rumgennemgangen vælger registranten ét rum, fra projektsiden alle projektets rum. »Klargør ZIP« kalder Swifts `ExportPackage.create`. Gennem `LocalMotor.beginExport` læser Rust én katalogrevision i en SQLite-transaktion og samler de valgte rums originaler, geometri, job og råresultater i en midlertidig fil. Swift bruger samme øjebliksbillede til delpas, registre, HTML og CSV. Rust gør ZIP-filen færdig og omdøber den. Ved fejl rydder Swift det midlertidige forsøg op og viser »Prøv igen«. Først når registranten vælger »Del fil«, får iOS’ delingsark den færdige fil. [Eksportkaldet](../../ios/UNBUILT/ExportPackage.swift#L79-L109) · [Rusts øjebliksbillede](../../motor/src/export.rs#L219-L281) · [Færdig ZIP](../../motor/src/export.rs#L322-L332) · [Deling og nyt forsøg](../../ios/UNBUILT/Aflevering.swift#L52-L83)
+**Ved aflevering.** Fra rumgennemgangen vælger registranten ét rum, fra projektsiden alle projektets rum. »Klargør ZIP« kalder Swifts `ExportPackage.create`. Gennem `LocalMotor.beginExport` læser Rust én katalogrevision i en SQLite-transaktion og samler de valgte rums originaler, geometri, job og råresultater i en midlertidig fil. Swift bruger samme øjebliksbillede til delpas, registre, HTML og CSV. Rust gør ZIP-filen færdig og omdøber den. Ved fejl rydder Swift det midlertidige forsøg op og viser »Prøv igen«. Først når registranten vælger »Del fil«, får iOS’ delingsark den færdige fil. [Eksportkaldet](../../ios/UNBUILT/ExportPackage.swift#L79-L109) · [Rusts øjebliksbillede](../../motor/src/export.rs#L218-L273) · [Færdig ZIP](../../motor/src/export.rs#L314-L324) · [Deling og nyt forsøg](../../ios/UNBUILT/Aflevering.swift#L52-L83)
+
+### Fra søger til gemt rumfoto
+
+I fotokameraet og RoomPlan-søgeren kan registranten se forslag, mens kameraet er åbent. YOLOE viser hurtigt danske navne og masker. Efter ca. 0,3 sekunders stabilt sigte kan YOLOv8m-OIV7 undersøge et senere billede af samme motiv og tilføje en stiplet boks, fx **Dørgreb**. Ved motivskift forsvinder de gamle forslag. I RoomPlan indgår kameraets placering og retning også i kontrollen. [Søgerens stabilitetskontrol](../../ios/UNBUILT/LivePartPreview.swift#L51-L86) · [Kald til de to modeller](../../ios/UNBUILT/LivePartPreview.swift#L155-L212)
+
+```mermaid
+stateDiagram-v2
+    state "Søger åben" as Soeger
+    state "Original gemt med ét fotojob" as Gemt
+    state "Begge modeller på samme billede" as Analyse
+    state "Samlet resultat for originalen" as Fund
+    [*] --> Soeger
+    Soeger --> Soeger : YOLOE viser masker
+    Soeger --> Soeger : Stabilt sigte giver supplerende bokse
+    Soeger --> Soeger : Nyt motiv rydder forslagene
+    Soeger --> [*] : Luk uden foto
+    Soeger --> Gemt : Tryk på udløseren
+    Gemt --> Analyse : Køen henter jobbet
+    Analyse --> Fund : Flet modellernes bokse
+    Fund --> [*]
+```
+
+Mens du sigter, er der ingen originalfiler eller fotojob fra søgeren. Tryk **Tag foto** i fotokameraet eller **Tag billede** i RoomPlan for at gemme. RoomPlan knytter det valgte kamerabillede til scanningens koordinatsystem. Herefter kører begge modeller på samme billede fra den gemte original. Import af et rumfoto går direkte til denne analyse. Diagrammet viser et gennemført job. Fejl og genoptagelse er vist nedenfor. [Fotokameraets udløser](../../ios/UNBUILT/Fotografering.swift#L473-L487) · [RoomPlans udløser](../../ios/UNBUILT/RoomScanner.swift#L410-L421) · [Den gemte original](../../ios/UNBUILT/PhotoAnalysis.swift#L210-L220) · [Se dørgrebet i begge søgere](modeller-og-licenser.md#dørgrebet-i-simulatoren)
 
 ### Fra originalfoto til fysisk del
 
-Diagrammet følger ét fotojob i SQLite og viser ved siden af, hvordan rumkataloget vurderer, om to kilder beskriver samme del. Forbindelsen er det gemte råresultat. Når et detektionsjob er `done`, kan `FieldBook` læse hver boks som en kilde. Et foto med nul bokse bliver også gemt. [Behandling af modellens svar](../../ios/UNBUILT/PhotoAnalysis.swift#L116-L143) · [Fra boks til kilde-ID](../../ios/UNBUILT/Feltbog.swift#L280-L323)
+Diagrammet følger ét fotojob i SQLite og viser ved siden af, hvordan rumkataloget vurderer, om to kilder beskriver samme del. Forbindelsen er det gemte råresultat. Når et detektionsjob er `done`, kan `FieldBook` læse hver boks som en kilde. Et foto med nul bokse bliver også gemt. [Behandling af modellens svar](../../ios/UNBUILT/PhotoAnalysis.swift#L176-L206) · [Fra boks til kilde-ID](../../ios/UNBUILT/Feltbog.swift#L373-L410)
 
 ```mermaid
 stateDiagram-v2
@@ -115,23 +144,23 @@ stateDiagram-v2
     }
 ```
 
-**Foto og analyse.** Kamera, billedvælger og LiDAR-nøglefoto leverer billedet til `FieldBook.ingest`. Via Swift-broen `LocalMotor` gemmer Rust først de oprindelige bytes og registreringen i SQLite. Derefter skriver Rust originalfilen atomisk og registrerer foto og job sammen. Afbrydes overdragelsen, færdiggøres den fra de gemte bytes ved næste åbning. Jobbet identificeres af foto-ID, opgave, revision og eventuelt input, eksempelvis et udsnit. [Optagelsens indgang](../../ios/UNBUILT/Feltbog.swift#L237-L257) · [Lagring og genoptagelse](../../motor/src/capture.rs#L77-L174) · [Jobbets identitet](../../motor/src/store.rs#L205-L227)
+**Foto og analyse.** Kamera, billedvælger og LiDAR-nøglefoto leverer billedet til `FieldBook.ingest`. Via Swift-broen `LocalMotor` gemmer Rust først de oprindelige bytes og registreringen i SQLite. Derefter skriver Rust originalfilen atomisk og registrerer foto og job sammen. Afbrydes overdragelsen, færdiggøres den fra de gemte bytes ved næste åbning. Jobbet identificeres af foto-ID, opgave, revision og eventuelt input, eksempelvis et udsnit. [Optagelsens indgang](../../ios/UNBUILT/Feltbog.swift#L315-L349) · [Lagring og genoptagelse](../../motor/src/capture.rs#L90-L195) · [Jobbets identitet](../../motor/src/store.rs#L245-L263)
 
-Swifts `PhotoAnalysis.drain` henter ét ventende job ad gangen. Opgaven bestemmer, hvad appen spørger om. [Modelkald](../../ios/UNBUILT/PhotoAnalysis.swift#L81-L143)
+Swifts `PhotoAnalysis.drain` henter ét ventende job ad gangen. Opgaven bestemmer, hvad appen spørger om. [Modelkald](../../ios/UNBUILT/PhotoAnalysis.swift#L176-L195)
 
 | Kilde | Swift kalder | Gemmer som råresultat |
 | --- | --- | --- |
-| Vægfoto | YOLOE via Core ML | Fund med kategori og boks i fotoet. Et tomt resultat er gyldigt. |
+| Rumfoto | YOLOE-26s-seg og YOLOv8m-OIV7 via Core ML | Én liste med kategori, boks og modelkilde for hvert fund. Et tomt resultat er gyldigt. |
 | Mærkeplade på en valgt del | Apple Vision OCR | Genkendte tekstlinjer. Registranten kan vælge »Brug tekstforslag«. |
 | Udsnit valgt på et kildefoto | DMS46 via Core ML | Forslag til det synlige materiale. Registranten kan bekræfte, angive en anden overflade eller vælge »Angiv som ukendt«. |
 
-Mærkepladens tekst og overfladens værdi kan således ændres i kataloget, mens analysens oprindelige svar følger kilden. [Mærkepladens tekstforslag](../../ios/UNBUILT/Bygningsdel.swift#L252-L265) · [DMS46-udsnittet](../../ios/UNBUILT/SurfaceAnalysis.swift#L212-L231) · [Valg af overflade](../../ios/UNBUILT/SurfaceView.swift#L43-L78)
+Mærkepladens tekst og overfladens værdi kan således ændres i kataloget, mens analysens oprindelige svar følger kilden. [Mærkepladens tekstforslag](../../ios/UNBUILT/Bygningsdel.swift#L335-L349) · [DMS46-udsnittet](../../ios/UNBUILT/SurfaceAnalysis.swift#L212-L231) · [Valg af overflade](../../ios/UNBUILT/SurfaceView.swift#L43-L78)
 
-**Ved analysefejl.** Rust ændrer `pending` til `running` og øger forsøgsnummeret, når Swift henter jobbet. Ved succes gemmer Rust råresultat og `done` i én transaktion. Ved fejl gemmes fejlteksten og `retryable`. Under »Rumfotos« kan registranten læse fejlen for et vægfoto og vælge »Prøv analysen igen«. Det sætter jobbet til `pending`. Ved næste åbning af databasen kommer efterladte `running`-job automatisk tilbage til `pending`, og appen starter køen igen. [Jobovergange](../../motor/src/store.rs#L297-L355) · [Fejlvisning og nyt forsøg](../../ios/UNBUILT/Bygningsdel.swift#L403-L421) · [Gendannelse](../../motor/src/store.rs#L110-L121) · [Appstart](../../ios/UNBUILT/UNBUILTApp.swift#L17-L24)
+**Ved analysefejl.** Rust ændrer `pending` til `running` og øger forsøgsnummeret, når Swift henter jobbet. Ved succes gemmer Rust råresultat og `done` i én transaktion. Ved fejl gemmes fejlteksten og `retryable`. Under »Rumfotos« kan registranten læse fejlen for et vægfoto og vælge »Prøv analysen igen«. Det sætter jobbet til `pending`. Ved næste åbning af databasen kommer efterladte `running`-job automatisk tilbage til `pending`, og appen starter køen igen. [Jobovergange](../../motor/src/store.rs#L357-L419) · [Fejlvisning og nyt forsøg](../../ios/UNBUILT/Bygningsdel.swift#L509-L531) · [Gendannelse](../../motor/src/store.rs#L134-L142) · [Appstart](../../ios/UNBUILT/UNBUILTApp.swift#L17-L24)
 
-**Hvilke fund viser samme del?** `FieldBook` genlæser færdige detektioner ved opstart og efter analyse. En boks kan genfindes via foto-ID, job-ID og boksens indeks. `Room.reconcile` sender rummets aktive kilder, tidligere grupper og registrantens svar gennem `LocalMotor.match` til Rust. Motoren sammenligner fund af samme kategori i samme scanningskoordinater. En fælles RoomPlan-flade kan identificere fx et vindue. To nærliggende målte 3D-punkter på samme væg kan også give et stærkt match, når begge mangler flade-ID. Ved radiatorer kan motoren bruge to kalibrerede synsvinkler, når projektionerne overlapper på samme væg, og de to sigtelinjer passer til placeringen. To fund på samme foto holdes adskilt. Konkurrerende eller kun sandsynlige match kan blive til »Mulig dublet«. [Genlæsning](../../ios/UNBUILT/Feltbog.swift#L280-L323) · [Rusts sammenligning](../../motor/src/identity.rs#L106-L193) · [Konkurrerende match](../../motor/src/identity.rs#L255-L335)
+**Hvilke fund viser samme del?** `FieldBook` genlæser færdige detektioner ved opstart og efter analyse. En boks kan genfindes via foto-ID, job-ID og boksens indeks. `Room.reconcile` sender rummets aktive kilder, tidligere grupper og registrantens svar gennem `LocalMotor.match` til Rust. Motoren sammenligner fund af samme kategori i samme scanningskoordinater. En fælles RoomPlan-flade kan identificere fx et vindue. To nærliggende målte 3D-punkter på samme væg kan også give et stærkt match, når begge mangler flade-ID. Ved radiatorer kan motoren bruge to kalibrerede synsvinkler, når projektionerne overlapper på samme væg, og de to sigtelinjer passer til placeringen. To fund på samme foto holdes adskilt. Konkurrerende eller kun sandsynlige match kan blive til »Mulig dublet«. [Genlæsning](../../ios/UNBUILT/Feltbog.swift#L373-L410) · [Rusts sammenligning](../../motor/src/identity.rs#L106-L193) · [Konkurrerende match](../../motor/src/identity.rs#L255-L335)
 
-**Registranten afgør tvivlen.** »Samme« knytter kilderne til én fysisk del. »En anden« holder dem adskilt. »Ved ikke« lader spørgsmålet stå åbent og blokerer automatisk sammenlægning af parret. Kilderne beholder deres ID, fotos og registrerede værdier, også når kataloget viser én del. »Fortryd« gendanner det forrige svar eller fjerner det første svar og lader motoren vurdere kilderne igen. [Svar og kildebevaring](../../ios/UNBUILT/PartIdentity.swift#L113-L170) · [Fortryd i rumgennemgangen](../../ios/UNBUILT/Rum.swift#L168-L185) · [Eksempel med genåbning og fortrydelse](../../ios/UNBUILTTests/PartIdentityTests.swift#L80-L115)
+**Registranten afgør tvivlen.** »Samme« knytter kilderne til én fysisk del. »En anden« holder dem adskilt. »Ved ikke« lader spørgsmålet stå åbent og blokerer automatisk sammenlægning af parret. Kilderne beholder deres ID, fotos og registrerede værdier, også når kataloget viser én del. »Fortryd« gendanner det forrige svar eller fjerner det første svar og lader motoren vurdere kilderne igen. [Svar og kildebevaring](../../ios/UNBUILT/PartIdentity.swift#L113-L170) · [Fortryd i rumgennemgangen](../../ios/UNBUILT/Rum.swift#L238-L251) · [Eksempel med genåbning og fortrydelse](../../ios/UNBUILTTests/PartIdentityTests.swift#L148-L181)
 
 ### Find originalen i det udpakkede arkiv
 
@@ -141,7 +170,7 @@ Mærkepladens tekst og overfladens værdi kan således ændres i kataloget, mens
 
 ## Tidligere arkitekturforslag
 
-De følgende diagrammer gengiver det oprindelige forslag med 23 nummererede kald. Særligt trin 13 samlede match og jobafslutning i ét kald. Den implementerede motor gemmer råresultatet først og kan derefter gendanne katalogets tilknytninger ud fra det. HTML-udgaven af forslaget har tekstvisning på smalle skærme. [Åbn det nummererede forslag](../../diagrammer/appens-arkitektur.html) · [Motorens tilstande](#motorens-tilstande)
+De følgende diagrammer gengiver det oprindelige arkitekturforslag med 23 nummererede kald. Det aktuelle kameraforløb er beskrevet i [Fra søger til gemt rumfoto](#fra-søger-til-gemt-rumfoto). Særligt trin 13 samlede match og jobafslutning i ét kald. Den implementerede motor gemmer råresultatet først og kan derefter gendanne katalogets tilknytninger ud fra det. HTML-udgaven af forslaget har tekstvisning på smalle skærme. [Åbn det nummererede forslag](../../diagrammer/appens-arkitektur.html) · [Motorens tilstande](#motorens-tilstande)
 
 ### Komponenter på telefonen
 

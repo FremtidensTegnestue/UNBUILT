@@ -1,9 +1,29 @@
 ---
 type: reference
 title: Modeller og licenser
-description: Modelkandidater til komponenter, overflader, tracking og danske beskrivelser samt åbne distributionsspørgsmål.
+description: Lokal genkendelse af 84 typer i fotokameraet, RoomPlan og gemte rumfotos. Dørgrebet i simulatoren, målinger på Open Images, modelkilder og licenser.
 tags: [models, licensing, on-device]
 sources:
+  - id: openwiki-source-5254a8da0deedbfeef273243
+    resource: repo://ios/ModelSources/validering.md
+  - id: openwiki-source-ea288594cb52304eba274e6a
+    resource: repo://ios/README.md
+  - id: openwiki-source-a1742e940f6f5c342f44f66b
+    resource: repo://ios/UNBUILT/ArchiveNavigation.swift
+  - id: openwiki-source-bdc19c3338f30322d826f1de
+    resource: repo://ios/UNBUILT/Feltbog.swift
+  - id: openwiki-source-bad2e6d7faa73f6331404323
+    resource: repo://ios/UNBUILT/LivePartPreview.swift
+  - id: openwiki-source-df14c13c2a70264c3ccde888
+    resource: repo://ios/UNBUILT/OpenImagesDetector.swift
+  - id: openwiki-source-5b8f96ebbea5f94fedc66190
+    resource: repo://ios/UNBUILT/PhotoAnalysis.swift
+  - id: openwiki-source-8109d02f457c044460d62a6f
+    resource: repo://ios/UNBUILT/RoomScanner.swift
+  - id: openwiki-source-860418ea8b9d5db54a32a386
+    resource: repo://ios/UNBUILTTests/BuildingPartCatalogueTests.swift
+  - id: openwiki-source-dcfcdf1d74d0bf4da5fd6357
+    resource: repo://ios/UNBUILTTests/LivePartPreviewTests.swift
   - id: openwiki-source-83b298251cc23fc4de9dfb17
     resource: repo://kilder/eksisterende-loesninger.md
   - id: openwiki-source-01c266091cf87667b8bdccd9
@@ -14,17 +34,45 @@ sources:
     resource: repo://kilder/primaerkilder.md
   - id: openwiki-source-21c275f24cef3be88c8805ae
     resource: repo://kilder/produktretning-december-2026.md
-generated: { by: "codex", at: "2026-12-01T09:14:36.641Z" }
+  - id: openwiki-source-916743836a2f32bdfe335d69
+    resource: repo://motor/src/store.rs
+generated: { by: "codex", at: "2026-12-01T22:44:45.418Z" }
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T09:17:17.742Z
+    at: 2026-12-01T22:44:45.418Z
 ---
 
 # Modeller og licenser
 
 En brugbar registrering kræver svar på forskellige spørgsmål. Geometri fortæller, hvor døren er. En komponentmodel kan foreslå, hvad genstanden er. En materialemodel kan markere den synlige overflade. Ingen af de tre observationer afgør alene, om døren kan genbruges. Den første prototype kan aflevere et pas med rum, fotos og registrantens egne svar. [Samlet modelresearch med primærkilder](../../kilder/modelresearch.md) · [Forløbet på iPhone](modelkoersel-paa-iphone.md)
 
-| Opgave | Kandidat | Første beslutning i UNBUILT |
+## Fra søger til feltbog
+
+Fotokameraet og RoomPlan-søgeren bruger det samme katalog med **84 typer** af bygningsdele og inventar. Peg fx på en dør. YOLOE-26s-seg (`BuildingParts`) viser hurtigt danske navne og lægger en farvet maske over de dele, den genkender. Holder du kameraet roligt i ca. 0,3 sekunder, kan YOLOv8m-OIV7 (`PhotoParts`) supplere med en stiplet boks omkring grebet. Dens 30 valgte Open Images-klasser svarer til 29 af feltbogens typer. Når motivet eller udsnittet skifter, forsvinder de gamle forslag. I RoomPlan indgår kameraets stilling også i kontrollen. [Katalog med engelske og danske navne](../../ios/UNBUILT/Models/BuildingParts.tsv) · [Søgerens stabilitetskontrol](../../ios/UNBUILT/LivePartPreview.swift#L51-L86)
+
+Søgerens markeringer er midlertidige. Først når du trykker **Tag foto** i fotokameraet eller **Tag billede** i RoomPlan, gemmer appen en original og opretter et fotojob. Live kan modellerne se forskellige billeder af det samme stabile motiv. Ved et gemt eller importeret rumfoto får de begge præcis det samme orienterede billede fra originalen. [Tilstandsdiagram fra søger til gemt rumfoto](arkitekturdiagram.md#fra-søger-til-gemt-rumfoto) · [Analysen af originalen](../../ios/UNBUILT/PhotoAnalysis.swift#L210-L220)
+
+**Sådan bliver to bokse til ét fund.** YOLOE-forslaget beholder sit boksindeks og eventuelle radiatormål. Et supplerende forslag kommer kun med, hvis det ikke gentager et eksisterende fund. For samme type er grænsen et boksoverlap (IoU) på 0,45. En særregel kan også samle grebet og dets bagplade, selv om deres bokse har forskellig størrelse. Døren og dens lille greb kan stadig blive til to dele. [Flettereglerne](../../ios/UNBUILT/OpenImagesDetector.swift#L142-L175) · [Test med dør, greb og bagplade](../../ios/UNBUILTTests/BuildingPartCatalogueTests.swift#L140-L186)
+
+**Kilden følger fundet.** Feltbogen viser *Billedforslag · YOLOE* eller *Billedforslag · YOLOv8*. Delpasset forbinder fundets boks og modelrevision med foto og job. Ved en modelopdatering beholder et afsluttet job sin revision, og tidligere fund beholder deres ID og registrantens rettelser. Ældre fund uden modelrevision vises som YOLOE. Et ventende eller genoptaget job fra en understøttet ældre revision får den nye revision ved overtagelsen. Den oprindeligt bestilte revision bevares. [Modelkilde](../../ios/UNBUILT/PhotoAnalysis.swift#L47-L54) · [Modelrevisioner og test af ældre registreringer](../../ios/UNBUILTTests/BuildingPartCatalogueTests.swift#L189-L251)
+
+### Dørgrebet i simulatoren
+
+På Christiansborg-fotoet foreslog den hurtige model fejlagtigt **Akustikpanel** på trædøren. Den supplerende model viste ét **Dørgreb** i begge søgere. På en iPhone 17-simulator med iOS 26.5 kom grebet efter **0,75 s i fotokameraet** og **0,48 s i RoomPlan-søgeren**. Tiderne er fra en CPU-kørsel med videobuffere og en simuleret, fast kamerastilling i RoomPlan. Da motivet skiftede, forsvandt grebet. Begge søgere havde stadig nul originalfiler og nul billedjob. Efter tryk på **Tag foto** fandt fotoanalysen ét greb på den gemte original. [Fotokamera før udløseren](../../billeder/live-doergreb-foto.webp) · [RoomPlan ved fast kamerastilling](../../billeder/live-doergreb-rumscan.webp) · [Testforløb og målinger](../../ios/ModelSources/validering.md#fotos-i-ios-testen)
+
+Begge bilag viser et beskåret foto med appens etiketter. Foto af Dietmar Rabich / Wikimedia Commons, *Kopenhagen (DK), Christiansborg -- 2017 -- 1485*. De to bearbejdelser er også udgivet under CC BY-SA 4.0. [Originalfoto](https://commons.wikimedia.org/w/index.php?oldid=1271783014) · [Licens](https://creativecommons.org/licenses/by-sa/4.0/)
+
+### Genfinding og fejlforslag på testfotos
+
+På **356 uafhængige testfotos** fra Open Images genfandt de to modeller **103 af 191** referencegenstande mod **82 af 191** med YOLOE alene. Et fund krævede korrekt type og mindst 0,50 IoU med referenceboksen. Af **258 foto/type-par** med verificeret fravær fik **31** mindst ét fejlforslag mod **23** med YOLOE alene. Testen dækkede 26 udvalgte typer. Andre forslag var ubedømte, så tallene kan ikke bruges til at beregne præcision for alle 84 typer. [Valideringsmetode og frosne referencer](../../ios/ModelSources/validering.md#356-uafhængige-testfotos)
+
+Den særskilte **udviklingsprøve** omfattede 47 fotos. Her steg antallet af genfundne referencegenstande fra **24 til 34 af 52**. Denne prøve indgik i valget af supplerende model og scoregrænse. [Udviklingsprøve og modelvalg](../../ios/ModelSources/validering.md#52-genstande-på-47-udviklingsfotos)
+
+## Modelresearch og oprindelige forslag
+
+Tabellen gengiver de første forslag til modelvalg og afprøvning. Den leverede app har også særskilte funktioner til at læse mærkeplader med Vision og undersøge et valgt overfladeudsnit med DMS46. [Modelkald for de tre fotoopgaver](../../ios/UNBUILT/PhotoAnalysis.swift#L176-L195)
+
+| Opgave | Kandidat | Forslag i den oprindelige research |
 | --- | --- | --- |
 | Geometri og placering | Apple RoomPlan og ARKit | Brug rumscanning som udgangspunkt, og sammenlign de aftalte mål med kontrolmål. |
 | Mærkeplader og stillbilledmasker | Apple Vision | Aflæs koder på nærfotos, og lad brugeren rette objektgrænsen med et tryk. |
@@ -68,6 +116,8 @@ ReUseX forbinder YOLO11, SAM 2/2.1 samt en SAM 3.1-rute gennem ONNX og TensorRT 
 EmbeddingGemma 2 kan bruges til at rangere lignende fotos ved mulige dubletter. Modellerne WildDet3D og MAOAM giver forskningsreferencer for henholdsvis rumlig udpegning og brugerens valg af overflade. På produktsiden findes de konkrete feltforsøg og dokumentationen for, hvilke dele der kører på en server. [Teknologispor og feltprøve](../koncept/produktretning-december-2026.md)
 
 ## Hvilke vilkår følger med en pakke?
+
+De to leverede detektorer har AGPL-3.0 angivet i modellernes metadata. Ved eksport af YOLOE bruges MobileCLIP2-B til at fastlægge klasseindlejringerne. Apples vægte har særskilte vilkår. iOS-vejledningen angiver modelkilderne og det åbne spørgsmål om distribution af vægtene. [Kilder, eksport og vilkår for de leverede modeller](../../ios/README.md#model-kilder-og-eksport)
 
 Noten foreslår MIT eller Apache-2.0 til egen kernekode. En beslutning om distribution kræver også kontrol af versioner og vilkår for biblioteker, vægte, træningsdata og originale billeder. Det gælder både den første app og modeller, der hentes bagefter. [Licensovervejelser](../../kilder/koncept-og-arkitektur.md#L511-L530)
 

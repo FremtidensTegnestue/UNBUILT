@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4f8a9d628b13cb5cc7f9552b2823944bdebc98549343f227fbe09bc52eb720c9",
+  "pageVersion": "sha256:ba588d77c95aec67cbf78c370bdbade340982f56c15a65d2bf53577cfe9109ef",
   "claims": [
     {
       "id": "claim_b4f81774f6a8408381c870ae076d6321",
@@ -165,7 +165,7 @@
       "statement": "Apples iOS-eksport af SAM 3 muliggør tekststyret segmentering af et stillfoto med nye søgeord på telefonen. Metas vægte kræver særskilt accept.",
       "evidence": [
         {
-          "resource": "repo://kilder/produktretning-december-2026.md#L33-L33",
+          "resource": "repo://kilder/produktretning-december-2026.md#L35-L35",
           "version": "repo-lines-v1:sha256:fc85a64bd01cdd35e8ce6d260a498259c26b02994365759ea5b800c4efaa498f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmM4NWE2NGJkMDFjZGQzNWU4Y2U2ZDI2MGE0OTgyNTljMjZiMDI5OTQzNjU3NTllYTViODAwYzRlZmFhNDk4ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmM4NWE2NGJkMDFjZGQzNWU4Y2U2ZDI2MGE0OTgyNTljMjZiMDI5OTQzNjU3NTllYTViODAwYzRlZmFhNDk4ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmE2YWEzZTNkMGM2NTIzM2I4MmZiNmJiZjY3YzU5ZGJhN2ExZmUxNWRhYzdjMDFlNzA5Y2VhZjA3ZTU5NzkwYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjU5YTAyN2Q3ZjZkNGNiNzM4MDM4OTJhNzdhMWYwMDA1NThlZTY4ZjJiNDA4OWZjNjc4MWNkYzQxOWEzYWJkYiJ9"
         }
       ]
@@ -175,7 +175,7 @@
       "statement": "Googles iPhone-eksempel beskriver lokal Gemma 4 E2B med en modelfil på ca. 2,6 GB, og modelkortet angiver Apache-2.0.",
       "evidence": [
         {
-          "resource": "repo://kilder/produktretning-december-2026.md#L35-L35",
+          "resource": "repo://kilder/produktretning-december-2026.md#L37-L37",
           "version": "repo-lines-v1:sha256:2acb13c890137c47c8b0c33be1e2f7925ae58e377aca989fa3513835d756563a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmFjYjEzYzg5MDEzN2M0N2M4YjBjMzNiZTFlMmY3OTI1YWU1OGUzNzdhY2E5ODlmYTM1MTM4MzVkNzU2NTYzYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmFjYjEzYzg5MDEzN2M0N2M4YjBjMzNiZTFlMmY3OTI1YWU1OGUzNzdhY2E5ODlmYTM1MTM4MzVkNzU2NTYzYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODRmMjZkNWFhZDZmMDIyYTE3MDZkMjY3NWFjOGYyZmU5NWNmYjJkNzk0YmQ4OGJkYjllZjIyZTlmMmUxOWRlYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzI3OTNkZTE2OTg3ODJlYTMxYmU2YmZlYzdmNTFjZTRkZDY2YzhlMzUzNzU4ZDRhMDJmMGQ2MGM0ZDFjYjI1ZCJ9"
         }
       ]
@@ -185,14 +185,224 @@
       "statement": "Produktnotatet foreslår EmbeddingGemma 2 til at rangere fotos og bruger WildDet3D og MAOAM som forskningsreferencer for udpegning.",
       "evidence": [
         {
-          "resource": "repo://kilder/produktretning-december-2026.md#L34-L39",
+          "resource": "repo://kilder/produktretning-december-2026.md#L36-L41",
           "version": "repo-lines-v1:sha256:e939f3735bb6121aaf8628f4b482f4a847316a4ea2f97639f1104bb886912aeb:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTUwM2NkYmUxNjBlNWE1MWE0MzNjMmVhYzAyMjRmM2JjNjY3MzBjODNlOTVkOTA5M2RjMzBiMTljYjAxMjM3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjQ1MGYxOGY0YTgwNTE2NWIyZTMwMjhjN2Q4NjE5MWQzNGM0MzljOTQyM2VjZDFjMGYzNzg3ZjY1ZTk1NjJiMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGJmNWVkYzdlMDNhN2Y0N2MyNjAxODAzZjg0YTg4MzQ2YWM0MGNmMDUwZTEwYmI0MzkxNTQwOWE4OTZhZDZiZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_569ef41167fa496e9dd4a9f969a6618a",
+      "statement": "Appens hurtige YOLOE-26s-seg bruger et fast katalog med 84 typer, som vises med danske navne, mens den supplerende YOLOv8m-OIV7 kan levere 29 af typerne ud fra 30 Open Images-klasser.",
+      "evidence": [
+        {
+          "resource": "repo://ios/README.md#L115-L121",
+          "version": "repo-lines-v1:sha256:3b95b3b62b65741a49656e6865a31a81549ab35ff9e471377cb344a95e615941:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWY0MjQ3ZDNhYTRmYjFiZGU2ZTk5YjcxNTkxMWFmOTE1ZmI4Zjg3YTc3MjM5NzkyN2Y0ZTE1MTg4M2FlOThiNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTA3ODIxZWYwMGFmYzRlN2EzNjZjYTg1MWRhOWY3MzRjNmZhYTc4ZTg2NjdjYTBkMDM1NzFlMWI3Y2U3ZmIzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmYyZjNjYmM0MWZiY2E5YTRhMmQ3ZmU1YTQyNTYxMTI2N2UwZDViZjViY2VmMDI2YzMzZGMyYjE3MjAxY2E5ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTk0NjdjYmUyZDRjMjYwYjM0Y2VmNjZmYjQ5MzQ4N2RiNzMyZDU4NjVjY2YwNjNhZmM1MjZkNDBiZTQwMzVmYiJ9"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/PhotoAnalysis.swift#L56-L86",
+          "version": "repo-lines-v1:sha256:7e66c96986422332fc54890f44e54c6682f8067733e4ac2e60bc4098e609f885:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyZTM4YzkwMGQ3MGM4NmIwMzA4NDIwYmFhMzI4Nzk3YjU4MGI1MTExNjU0MWNkNTEzMjBlNGIyMjdiMzQ2M2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkNzk1MjZjMTMxNDlkOWM1NTYyYTAxN2RhNjEzZjYwYTU0MzM1Yzk4NTYzNTMwOTI1MDQzYTY1MzVhMGNhMGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmMTM4NTJmYzEyMGZjNjVhODJmMWU3ZTViZGJiNTFiMTlhOWM3OWY0NjQwNGVhNWRiNTNjN2VjYzEzNzUyNGEifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILTTests/BuildingPartCatalogueTests.swift#L40-L46",
+          "version": "repo-lines-v1:sha256:e3c834c90eddb8188ae0caf4ca5f2c3343a1c4ad0c71a5f6ef36d445a5a15a07:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGFkYzIyMzk5ZjIwODliODdiNmNhZWJkNzIyMmJjMzAxZTVhMzA0OTg5NzdmZjk4YWE3ZDRjYzViNjY4MjZhZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2ZlMWY5N2IyNTA0NzI3YmVjYjU2NGRkYWM0N2QxMGIxMzRlNzQyOTg4MDVjZDJmZTBiODFkMGM0YTY1N2RjMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTU2MjM4NTgxOGVkNzM5YWJlN2M5NzZkODg5NTJlNTE0MDlkZDI3NGJiYWY4NzI3ZGQwZWE0MmY5MGVhN2I5MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGRiMGFiYzE3ZjY2NTcxODc0OGQ4OTQ2NjYyODAyMWFkYmJiMzhiOTk0ZDc4Nzk0MWIxZGY5NmVhMDZjNWY2MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a48e69cbd708417fa1266cb014fed6ff",
+      "statement": "Begge søgere viser hurtige masker. Efter ca. 0,3 sekunders stabilt sigte kan en supplerende model tilføje stiplede bokse fra et senere billede af samme motiv. Ved motivskift kasseres tidligere forslag, og i RoomPlan sammenlignes også kamerapositur.",
+      "evidence": [
+        {
+          "resource": "repo://ios/README.md#L119-L121",
+          "version": "repo-lines-v1:sha256:062f46e73bc20027408db17a94bf117dfb3ec2f2e166b9e9576ddcffdadeea0e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGFhMWYxNDE2MTBlYjZmOTVmNmJlNDQzYTM4NjRmNzU4ZDNhY2MwMjFiYjU2NDg4YWIwYTlmMjA5N2RlZjExMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTA3ODIxZWYwMGFmYzRlN2EzNjZjYTg1MWRhOWY3MzRjNmZhYTc4ZTg2NjdjYTBkMDM1NzFlMWI3Y2U3ZmIzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDQ1OGU4MGUyMzVlY2NiYmE1YjA5MTg3NTdhOWI4ZTM5YjAxYjM0YmY0YmIxNDZjOWY2NGFkYjgzYzA1YWRlOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTk0NjdjYmUyZDRjMjYwYjM0Y2VmNjZmYjQ5MzQ4N2RiNzMyZDU4NjVjY2YwNjNhZmM1MjZkNDBiZTQwMzVmYiJ9"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/LivePartPreview.swift#L155-L172",
+          "version": "repo-lines-v1:sha256:bd5a5827f58a6d1f1995a2902f2c10ab4ebcf57a4ee261e52af28c08a9d89cd8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZTEyNWYwMmFmMTQ3ZTdmZmZlNzRlYjg1N2Y5ZWE5NjRhNzA1YzE1Y2RmODU4NDQ3MTkzMzBlN2ZkNjMzOWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5NjM2YTM3Y2I0OTM3ZWQzNTU4MThjY2UzYjUyNzY1ZGQzN2VlZjY0MTYyMTM1MDcyNmRlNTg5M2ZhMWM2ZTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3YTRkZDFiYmVkMzU5MjA2OTM5ZDg4NzZlMjhiZGVmMzNkMDdmMDQ5NzUyNDRmOTMxNzI3OGU2OTAzMWRkMzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4NTE5N2M1MjE3ZDM1ZGYxZTI4NGJhYTlhMWQwNDk0Njc1YmM3OTgwNTc1N2FkYTVmYTIyNDQ3NjczYmZhYWUifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/LivePartPreview.swift#L197-L212",
+          "version": "repo-lines-v1:sha256:054d5978e7104748625fae67f38b7efe0d864ea0e5ae29504fc7722040beffbe:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ODFiODNmNWRkNjAwMmIyZDdmOWUxZjFkOWMyYTU4ODRjOTVkNjhiYjQzYTVkNjk3OTg5MDY4MmQ0ZjhiNzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNjcwMTEzMjQxNTQ2ZjA2NzhmN2QyYWU4NmZjNzNiZDE2N2RmNDI4YmRmNTI3ZThhZmMyYzZjMDNlZDIxNjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRhOWY4NmQyOGU3ODRmOWZkMzFmYjcyZDE1ZjYwY2JjZWFhZmRkNjY5Y2JkNWI2ZGE3ODg4YTAyMzMyMWViYjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0YTM2NWE5MGVjMTFlOTA0MzI3NTJjZjkzNzZlYzVlZDM2YjgwYmE1ZThlNjg1NGZjZjk4OTcwZDMwNDQ0NjkifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/LivePartPreview.swift#L343-L358",
+          "version": "repo-lines-v1:sha256:de2a20fe9e336a6158bfe21ef3963e19ace0e11ae6ba102555c92869743dbdb1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMDhlZjQ3MTRkMGVjZTViNTY0MTliMzA4Y2Q4MGNhZWU1YjAwNWM0NTlhNmExYWM5YTBjZjgwNjZhNjFmYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjJjNDJjZDE5YzZkMDNkODA4YzQ1MjcyMDU1MjgyNWI3ZWExYzViNDkxYjIxODUxMWNhYzc0MTVjZjlkOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxNWFkMTEwODBjMGE1ODZiMzE5YjEwYzdjNmNiMWIwMDdkMDBhNjBlM2RmNjk5OWI3YWU0NGZjMTBmYzZkYTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA1MDAyOTRlYmRiZWQwYzQzYWMxZjBlOWNkM2YyMmZhNTIwNmMzMDJlZDcxOGM4MmVjYTQ5MTc1OWNiOGMwOTkifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/LivePartPreview.swift#L51-L65",
+          "version": "repo-lines-v1:sha256:2c14ebecf8a3347bf7e22754603c159c39775222e17327ac4f8eb474b0a91566:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE5M2NhYmIyZmJiMDU1YWM4MzBkY2Q2NmVlMTRkZDE1YWRhZGZiMTA5OGVlY2RhNTJlYTcwY2ZiOTA2NjA4NjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwNjBlZmFiYjIxZWIyZmY4OGI1MTZlNzhiMGUyYjFhZTE2ZmU5MWRlM2NlMDkyODNhNjY2NTNkMTYzZTI1MzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmYTM3NjFiODMxZGFmYmVjYjAzM2JjZTBiMTgwNDc4YWIyNDZkYTNiNjNjNjE1ODI2YzJiZjhiNzA3ZTY2ZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1MDc3NmE2YzUyY2QxNDhhYjkxZjY1NjJhYzk3MzNkM2M3N2UwOGU0NDA5ZmEyN2ViMzhhNTcwOWY4NjUwOTcifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/RoomScanner.swift#L141-L164",
+          "version": "repo-lines-v1:sha256:dfe09cf92e4c144c61581e21b6dba10443d57d6c0c12375ca184ec116cd87576:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxMjUwYWExMTU4NDkxOTdlNjFiZTMxNWI3NzEwMGM0OGRlMzMzNjM3MDVlNzMyYjc5ZmFlNzZjYjJlYTg2ZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5YjE5ODJlOGRkNzQ4MTE4MTQ2YjM5YTJkMDA2MmY0MDgxZTM0Nzc5Yjg2NzVjMjM0YzRmYjEyNGRjMzkzOTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4N2U1NGQyYzk2ZmRiYWNiN2NmYWQxOTMyNzJiMTQ0YzQ1MWU0OTFlNDc3NDYzMDI3ZDg5MjhlZmQwOWNhYmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6806de60f65e4e11bb57d25dd1143eef",
+      "statement": "Genkendelse i en søger opretter ingen original eller fotojob. Manuel udløsning eller fotoimport fører til et job, hvor begge modeller analyserer samme billede fra det gemte rumfoto.",
+      "evidence": [
+        {
+          "resource": "repo://ios/UNBUILT/Feltbog.swift#L315-L337",
+          "version": "repo-lines-v1:sha256:d1d7ef31064def527ed513292a5add711427328dd92541b9749a362a659c9da8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmODBmMDY1NjZlOGE1N2VhMjM1ODgzMTczZTJmNTJjYzQxODIzNWE3NWFlN2E3MGRjMmJlNmVlZTRjNzljNzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyNDZkMzFiYmVlYjA2OTMwMzEwZTM4MTc2YjM2MGRmN2NhYmI3YjI0MzI2YTg1MTcwZmU5OWE3OGZjZjliNDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1OWEwMDFjNTQ1NjY3NjNhN2U2YWVjZGI4MzYzZTJlZmMxZGYwYjdiZTgxMmRiNDYxMDRiNjkwN2NhZjI3ZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM1ODAwM2RhZjI3NTk1MzBkNTc5YjVmZjcyNWYxODE1YzE5YTc4MmViN2IyZWFlNDViZGU2ODUwMDdlZTJkYTUifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/PhotoAnalysis.swift#L210-L220",
+          "version": "repo-lines-v1:sha256:5bd16b400fe3058011ed74f1173adf1e98319e3d4459528774a085a1dc43b0f3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiNzU3NGVhNDFiMjliMGNiYWE2NGJlNTEyNWE1YWY1OWM1NmU0MzIwOWE1MmEzZGQ0Njg2MTU5ODJjYmQwZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjNjVhMDQzMzhmM2MyZmI3ZDQ1MDA4YmMxOTZhZThiNDVhNWRkZjYzODIwOTc0YTQwZjU5MGNhMGQxMGEyMGQifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/RoomScanner.swift#L410-L421",
+          "version": "repo-lines-v1:sha256:e8f781033d184ecdd662cbbc909c1e167f7b7f7413c71d980cbf4ca59b686675:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmMWYzYWMwNTljODIxMzJjZjhlYjQ4M2JiYjUxOTQ2NTNhMTNiYjgzZThiZTIyMTBjZDQ1YmRmOGZlNjk3ZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjNjQ3OWNjMjMwNDQwZmQ0MWU4MjI0MjE4Njc5Njk4NTU5ZDI4OTNiZDY3YjQzODBhZmFiODExYjM4YTU1YWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczNmMzY2FlY2Q0ODA0NTFjZTFkZmM4YmMzM2VjZDU1YWY0MDBiOGE2NzI1ZmE3MTkwYTM0MWY2YzQ0MDc3NzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4OTE1MTFiMTBlZWI5MTkwM2QyNTQ2YmM5MTEwMjI3MDA5ODc5YTFjNDhmNWM0YmU1MThkNDNjY2IyOTUzNDYifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILTTests/LivePartPreviewTests.swift#L1170-L1195",
+          "version": "repo-lines-v1:sha256:ce8a630c644ce929b287048ccd0a23560bdf01867d119eb9c05b681660168bf6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0ZDAzNTE4N2U5ZjJhNDAzZDZhMDA5MmUwMmYxNWI2NDlmNWM4MTZmYmY0ZGU0ZjZhMDM1N2U0NjUzMThiNWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MDZiY2Q4MTk3NzI4OGI3OGNjODZkYjU1NGJhZWY0ZjhiYTQ4NmVkNGEyNWJkYzcwMTAyZGViOWMxOGQ4YzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAzYTI4ZDQ4MDNhM2NhYjAwZTkzNjkxNTcwMTE2MDA2MDliZjQ4YTUxNTFkZmM4YjI0NjI4MDkxYjY5NmI3YzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlNjM3YmRhOGQxMWE1OGFjNGIzNTgzZjEwNTE4YzY5ODkzMzgzNWY5M2Y5NWMwNTkyYzQyYjJkZmJhMzg2NmMifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILTTests/LivePartPreviewTests.swift#L1242-L1254",
+          "version": "repo-lines-v1:sha256:b9f57d0016fc5d962aec2b0aadd82f8c72bceaa93f3498563c4a95e034cf6faf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyY2ZlNjIyMGZiMmYyNDgyN2E1YmYyYmQxYmYxMjc5NzVjYTQ2YzFkN2RhYWQ0ZjA2YzliNDkyNzE0YzRiMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwYWUyYWMwNjZiOTg3Y2VmZDRkMjFlNjI4YTZkNGM2MjNlOGIyMDFkMjNhNzA3ODg5YjE2ZDMyMzBkZDNkYjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY3ZTM3YjlkZmRmZDVjNDY1ZWNkNGYzYTRlOTE4NjRhM2JlOWFhOWVmNWVlNWMzN2Q3YWQzNmE1NjE5ZmQ5YmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5MDk5MzZlMTdkYzA4Y2EzNjA1MmEyZmM3MzZiZGU4YjUzZDBkYWJmNGNhYmZjMWUyN2M1NmRjOTllNDVkYzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e6ee47c00d4a4616a4461792692e334b",
+      "statement": "Fusionen prioriterer YOLOE-fundets oprindelige indeks og eventuelle radiatormål, filtrerer overlap og kan samle samme dørgreb og bagplade, mens en dør og dens separate greb kan bevares.",
+      "evidence": [
+        {
+          "resource": "repo://ios/README.md#L119-L121",
+          "version": "repo-lines-v1:sha256:062f46e73bc20027408db17a94bf117dfb3ec2f2e166b9e9576ddcffdadeea0e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGFhMWYxNDE2MTBlYjZmOTVmNmJlNDQzYTM4NjRmNzU4ZDNhY2MwMjFiYjU2NDg4YWIwYTlmMjA5N2RlZjExMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTA3ODIxZWYwMGFmYzRlN2EzNjZjYTg1MWRhOWY3MzRjNmZhYTc4ZTg2NjdjYTBkMDM1NzFlMWI3Y2U3ZmIzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDQ1OGU4MGUyMzVlY2NiYmE1YjA5MTg3NTdhOWI4ZTM5YjAxYjM0YmY0YmIxNDZjOWY2NGFkYjgzYzA1YWRlOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTk0NjdjYmUyZDRjMjYwYjM0Y2VmNjZmYjQ5MzQ4N2RiNzMyZDU4NjVjY2YwNjNhZmM1MjZkNDBiZTQwMzVmYiJ9"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/OpenImagesDetector.swift#L142-L175",
+          "version": "repo-lines-v1:sha256:6b064f04c70d4c0247fe67b1630b418b214bf36889646e3310c41f8b8ae66959:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwYzE2ZjVhZGFhYmY3M2RkZDQ2YjgyZTMwMDA0NTY0ZTJjNjE2NDNhNjM0OTI3MTcwMzMwNTVmODFjMGU4NjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3Y2U5YzI5MGJkZjkzMTljNTU5MDVhMjliYWVmZDA2N2I2MmQ4Yzg5MDBiYTFiNTQ0MzRmYWNmZjQyMGUzMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3OTRkMDJhODEyMTk0NGQxNzZkMjY1ZTliYjljYzU5ZjZhYjg5MGJjYWRmOGFlZmRlYmRiYmI0ZjJlYTg0NDQifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILTTests/BuildingPartCatalogueTests.swift#L140-L154",
+          "version": "repo-lines-v1:sha256:b26cf26367df5afa2448fd34d946ef15451b3c89b1c9c8488efbe4fb088a544a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZWFkYzY2MzY2OGYxNjQyMjEwMWZmYmJlOTg5NmFhMjc2YWVkYzc4MWMzNmViNzAwYmE3NDc2NTlmMjllNGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1OTg0MTdmZDY1ZWY4ODBkZTIyNzRkNzc5NjBiOWEwNzIwZGI5ZGVhYzBlMTYwNzI2ZmYyYTFlMGE3YTNkNzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUyYTEwMzVkOWIwNmY4ZWRjNzViNWFhNmVmYjRmNzRjMjYxMGNiYzEwZWE2MWFmMTIwY2JmNWI2NTM5NzkyZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhYmU4N2VlMjI2YzhkM2RlMjBmOGNkNGI3Mjc5YTA5NGQ5NzQ5OTQ4ZThjOTdjZTVhNmNhZGYwZGIyZjk4YWUifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILTTests/BuildingPartCatalogueTests.swift#L176-L186",
+          "version": "repo-lines-v1:sha256:80ce93a9a605ca23c81db5b4179d7a4805d596e2d9eab937e49e3e358bdd7ff9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkMDdlMDg2OTRmZDU3Mzk2OThlNTI3ZTg4MGVjMGJlYjViNzRlZjhiYjY0YTY0MTE5NjkwMTBlMDE4ZTZlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4MThhNDQxNjRmNzIyYTIzYTIyMmI0Y2VlYjNhMDI2OTIwYTY2Y2RjY2FmMWQ1MjdjNWRiNGQwYmVhOGFmYjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1NDg1YzY1MDc1NDY2MzA1YmZmNzdkYmRkOGE2NDVmNTZiNGY0YjhlMjA1MzFjZWNiODgyZjgxNDk4OGE3YTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0fe59f3739334284ab9ebd77a0105eee",
+      "statement": "Feltbogen og delpasset bevarer modelkilden for hvert fund. Ældre fund uden modelrevision vises som YOLOE.",
+      "evidence": [
+        {
+          "resource": "repo://ios/UNBUILT/ArchiveNavigation.swift#L111-L125",
+          "version": "repo-lines-v1:sha256:119619ce638fa084103c97b94426fb4e1c2a45baf4fe781d85f3c6945a4c5d4c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwYWRhNTk0MzVhNzhjOTJiMzQ1NDgzMjhmY2M0ZWZjYjU2Nzc4ZWQwN2Q5YWQwZjY5OGJhOGMyZWIxZWY2NWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNzBmYzkwMGE2YWMyYTE5MDZiYWIwZGY4YTdiNzc1MjNiODFjYTAyZTQ4NzJiNzkwYzMxYzMzZGQwZTVmMTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5MWRiNjIzYjdhMTM3NDE2ODEyZjA1MWM4ZDRiMmE4MWM3NTQ4MmI4ZWY4MzEwMGE0Mjk1MWZmMWU2NTI3Y2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjViNWQ0YzhjNjAzYzE1MjU1ODMyMDE1NDNhMGVhYzU3NjhhOTMwYTFlYmYxYTU0YjhlZWEzMzAyYmNlZDE0NGIifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/PhotoAnalysis.swift#L47-L54",
+          "version": "repo-lines-v1:sha256:98fd71483335f7ef1dbb723b57094b0f8234813aadbd235b8e886fd6b398c2b9:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDllYWU4MzcxMDVmNDFlMzAyZGExOTgzZGVhMmI1MTUzZjhkOGI4NjBiZDU3NWU4NTE5ZjY1MWNhY2Q5MjlhNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjYzMmE2MTI0YWE1OTZjY2QzNmQ2ZDhlNmQ2NzI2NjE1MjNhYzNiMDA1YzdjYTdiM2ZjNjllNDczMzRmMDFiMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGU3YTIwODY1NTM4ZmUzOTk2OTAyYjNjZGU1MDIxOGQ5YTE5MjRhMTZjMjg5MzQxNWIyYmZjNTNhYjA3ZDlhZSJ9"
+        },
+        {
+          "resource": "repo://ios/UNBUILTTests/BuildingPartCatalogueTests.swift#L131-L137",
+          "version": "repo-lines-v1:sha256:bd8e0d74ddcd3987a17f576f82c09ebc140825a33f7e9d41732c10b3f614a6d5:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODI4ZWI3YTk0MWYyOWQ2ODFiYmQwZjY1YTkyYmQzY2M5ZjEzMGU2OWE5ZTUzMTQ2MDczNzI5ZGEyYmVlNWU2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTZhYjlkZDAyOTUxMWQxMmU1YTRkNzk3MGVhNmVjMTg1M2MxNTg0NGJiOWQ3YThhNTAwNzU0ZTA4YmZkNDQ0OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTk5YmRlZmVlYWNhNjM0MGUwMjkwZGM4NmU4ODljODlkNWUxODlhYTViYTQ0YjU4NWIzYjcwNzM0ZjRhNjJkOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTIyYjkwNTQ3YmVjOTBkMzE1YjkxNmRkZGM4MTcyY2Y4NzYxOGM2MjQ0NjE4NTE1ZDExNmUzNDFjMDI5ZGFlYiJ9"
+        },
+        {
+          "resource": "repo://ios/UNBUILTTests/BuildingPartCatalogueTests.swift#L78-L96",
+          "version": "repo-lines-v1:sha256:c3213d02db3ba20fe18aa06a6230b286921e469bc9273d6df927d633faf35fb0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMzYyZmJiMDYwYWU1NThmMDBhOTRlNjYyODk4ZjY4ZDMxOTU1N2YxYjBkNWM1ZjA0OGU3MTc3NTQyNjMyMjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzYzA4NDIwY2Q5NTA4OTZjOWVkNDZmMTAzYTU1ODBmYmEzOGE1MGE1ZjJhOGM1NTljMmNjZjBmMWEzYzk5NzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5YjliZWUxZGIzODBiNDdiNDdmYjkzMTYwOGI2YmZmMTg5MWFjODEyZmExNDg0MTdiYmU1ZDY4MTFlOTczNmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY3ZDA0Njk4YmMxNjA0OWMyNWNiOThjZTNjZWVlODEyMTM1MDkzOGViYjNjMDc2NjUzYWI3ZTlkMWIwYzIwYmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f2c4a2be0bde484db67e4b65aca62cdb",
+      "statement": "Et afsluttet fotojob bevarer sin revision og tidligere fund deres ID og brugerrettelser ved modelopdatering. Ventende og genoptagne job fra understøttede ældre revisioner kan opgraderes atomisk med det oprindelige revisionsønske bevaret.",
+      "evidence": [
+        {
+          "resource": "repo://ios/README.md#L123-L123",
+          "version": "repo-lines-v1:sha256:0d438de3f22810c14383978011879ca6e5336bb171d249bd91fda7d53264e19d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQ0MzhkZTNmMjI4MTBjMTQzODM5NzgwMTE4NzljYTZlNTMzNmJiMTcxZDI0OWJkOTFmZGE3ZDUzMjY0ZTE5ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQ0MzhkZTNmMjI4MTBjMTQzODM5NzgwMTE4NzljYTZlNTMzNmJiMTcxZDI0OWJkOTFmZGE3ZDUzMjY0ZTE5ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGZjMzU0NmE1YTJlZTE4YzQzYTFhODIzZGQwNjEyOTVjY2Q4YmY0YTk1ODMxNDYwMjc3MjNmNTE5NjY1ZmUxMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWFjM2QyMDRlNDA3OGVlM2Q3M2QyNmRmOTU0NmU1NjM3MmJlYzMyZTg5NmMyMzU0MjU4ZTUzZDE4YzFkMjg4OCJ9"
+        },
+        {
+          "resource": "repo://ios/UNBUILT/PhotoAnalysis.swift#L125-L131",
+          "version": "repo-lines-v1:sha256:b4ae419461eef4ebb059b8670ba048ba23fa5760481d35b3f4ddd9533a5dae02:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWY4ZDViODYwNWExZGEyYzc3ZmEyOTI0ZTQwMGJjNTljYWVlZjkzMjlkMWFlYmVhN2M2YjA5Y2ZkOThhNDc1YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTMwZTY0Mzc3Yjg4MDhjZGQ0Y2U4ZTQ0MmQ5YjgzMmVkNzA5MTFiNTY5YTQyYzY5NmVjMmM3ZDA5MzZkNGM3ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTllNzYzNTVjZjExOTk0ODBjM2Y5OTgzNmIxNDg2Yzg0MWQ4OTFmYWFkOTA0YzYwOGUwOTMwMjJkMzc1N2FlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTY3M2FjNWY0NDJlNmE3YmZjOTIzZDVlMDQzYjljY2Y5YjE5ZDMwN2Q0ZGQwNjdjZGUzOWQ5NjhjZDgyNTIxYiJ9"
+        },
+        {
+          "resource": "repo://ios/UNBUILTTests/BuildingPartCatalogueTests.swift#L221-L251",
+          "version": "repo-lines-v1:sha256:bea1c88075ed14ca5a7dafc391dc6bd84f1b304e7185e9a282b1790e32e38994:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3OTUxMDUxODNiZWU2MGFmMmVmN2JjODdhNTMwZjg4OTMyYTU5ZDgzNGZmMzc3ZjUxNjk2OTEwNTA0ZDVlMGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2ZTNkNTM5YzUyNGQ5ZjhkZWU3ZWUxNDA2ZDIwZDU0ZTZjOTQ4MTlkMzU1MmE1OGQzYTc2OTljMzdmMzQ5YjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUzYzkyOTBhYzEyZTAxMGE2Y2JkNmVmMWZhMGQ2ZmJmMDJhZWY4NDdiOTA1MmQ1NTBiMWM1NzNkMTRhNGJkZDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4MDg1ZTA0MTFiZjdiNDBjNGZiMDJlY2QzYjFjYjE2MDU4NDQwNmE0OWVkMzA3OGFhZWJkYzE5NDcwY2ZiZGYifQ"
+        },
+        {
+          "resource": "repo://motor/src/store.rs#L357-L374",
+          "version": "repo-lines-v1:sha256:b3e5d923fb6bb9070a654017a3ce18df8030c2eede935d8357c81333d140ff4c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmNmI5YmZhYzliZTUxNWI0OWZmOWZmZjQzZjYwYmI2Y2RhNzZjNTBkMGVhMWQ4Y2Q3ZmY4ZGZmNmFiMjM4NDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhMTMyNGUyM2JjMDIxY2U3MmM5NjQ5ODk3Yzk3OTcxZGQyOWNlMWRmN2E2NTJiOWI2N2ExN2Q1MjNkNTIzZDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2ZDE4MjlhYjhiZWQ0NzM1OWQ5MzllMWUzN2QwZTUwNzI4YjBlN2IxZjNhMGYyOWUwODBiMGNjNTExZmM3NTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlMzA5N2QzYWVmYmM4ZjQwMTNmZmIxYWU1NjA0MGVjOTZhYWZmYmEzZTllYTE2ZGRmODUxNDkwMmRlNTYxNDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7b4805df11c24dc0af1c8cf06358df1d",
+      "statement": "Med begge modeller på 356 uafhængige testfotos steg genfinding fra 82 til 103 af 191 korrekt klassificerede referencegenstande ved IoU mindst 0,50, mens fejlforslag steg fra 23 til 31 af 258 verificeret fraværende foto/type-par. Udvalget omfatter 26 typer og giver ikke en samlet præcision for kataloget.",
+      "evidence": [
+        {
+          "resource": "repo://ios/ModelSources/validering.md#L3-L9",
+          "version": "repo-lines-v1:sha256:095c13bee1688b5e172b4b88a12a65d4449d1c6b3b1cc667ac3bc5a0bb2fc6f0:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODk2N2Y4ZThiOTBhZWJkNjJmYzZlYzg1NTM5ZjIzMmU0MjUwMmFmMjU3YTA0YjJiYTFhYzkwNDEzMjc2ZjUyNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmZlMjU0MWIwZmFiNmExNDMxZGJjZGJjNDIzZWJiMzBkZjIyMmY5NjNkYTk4ZGFiZDcwNWI0ZDJlM2M3MmFiMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjViMmMwNWFiZDc2MjY5YTNmYzA4MDI0NDRmNjMyM2Q4YTJlOWY3NjU0MjdkZTJmYThlMzY5MGQ5NWI1NjVlMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGYzOTE2YWNlZDg0OGQ0MWZmNGY2ODJkYjNlODBhZjU0NDg2NDJiMjgwY2JjZWFmN2Q2ZDYxZmVkYmQ2MmM3YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_df99c12ae1f04bdbb86b144416b99f59",
+      "statement": "På de 47 udviklingsfotos steg genfinding fra 24 til 34 af 52. Udviklingsprøven indgik i valget af supplerende model og scoregrænse.",
+      "evidence": [
+        {
+          "resource": "repo://ios/ModelSources/validering.md#L11-L15",
+          "version": "repo-lines-v1:sha256:84bbc1cc0edc25a9639f8daabf6bb1488bdfe4ad035bbeae28c581bbb163ae9c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2FmYTRhMzg3NzNkNGFjMzBiMmU1YWMzZGIwNGNkYzFmNGQxMWM2YmM5NzM0M2NkMDk4MzgxOWY1ODA0ZjYwNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTliYTAxZjJiYTJiMGM1MzVmZTQwYTZmZDRiNWMxNDFhMDNhMWE2Y2FmOGYwNGI2MjUwMjgxNzIyZmE5ODA0OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmEyZDdjNmQ2YzM4YWUyNzJiYzA4MjIyYTM5Zjk2MWY2ZDBkNWZjYzNlYmFiZTJhZWQ2MGJhOGU4ZWE1OTk5YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTE5ZmMyMjg2ODk1YzU4MGY4MmMwZmZiMmY5YjQ0MDY2ODU4MWViYzVjM2RmNzNiZmFmMWQ2MGYxNDc5Y2FlNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6572acafc56145c98edd3754b93827d0",
+      "statement": "I CPU-replayet af Christiansborg-fotoet på en iPhone 17-simulator med iOS 26.5 viste fotokameraet ét dørgreb efter 0,75 s og RoomPlan med simuleret stilling ét efter 0,48 s. Begge søgere havde nul originalfiler og billedjob før udløsning, og ved fotokameraets udløsning fandt analysen ét greb på originalen.",
+      "evidence": [
+        {
+          "resource": "repo://ios/ModelSources/validering.md#L39-L43",
+          "version": "repo-lines-v1:sha256:4e590f07342d39c09fd09660d5820f633787f2bb476f884485f75d081f0ffaa0:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODU2Yzg5NWUzNDM3YWMzYWZjZGI3MzAyODAxZGQzNWQxZGYzYzM0MTZjMDllYTIyODRlNmNlODEyZjA5YmFjNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzIwNzExZjVlYmViZWRlMTZkZTU0YjRlN2Q5MmMyOWRlOTk2YTM1YjUyNjM1NTNmY2RmNTQ3MDU2YTQ5Y2U0MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmQzNDNmNjIwNDJmOTc5ODI5ZTk0OWI5YmZhNDExMTJlYmU2YTVhMjhiYzQzM2E1YWI3YzRiNTFlNGQ5ODQ2NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDhjMjU3ZjU3NzFjZmVhNWM0ZjgxYzcxNzIyZWQzYjM5YTUyMmE1OGRjMmIxYzA0OWU1NGQ0NTU1ZjUyZjViNSJ9"
+        },
+        {
+          "resource": "repo://ios/UNBUILTTests/LivePartPreviewTests.swift#L1173-L1195",
+          "version": "repo-lines-v1:sha256:dd3736c283b38b935f2d479d5cfe130f7f49d3020b85c5cd30f786e672d5d056:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1MDUxYzRmNGYxYjc1MjJjNjA1YzFlMjA4ZmFhMjM0MGI3NmMxMDMxMGYyZDUxZDcyZDlhMDBjNTgwMzQ2ZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MDZiY2Q4MTk3NzI4OGI3OGNjODZkYjU1NGJhZWY0ZjhiYTQ4NmVkNGEyNWJkYzcwMTAyZGViOWMxOGQ4YzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0NzUzMDhhYWY3YzgzN2ExNzY2OWU4MDI5YzVjYzBmZDliNjVlOGU2ODExOTdiNzM2OTg1ODBlYWVhYzg4ZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlNjM3YmRhOGQxMWE1OGFjNGIzNTgzZjEwNTE4YzY5ODkzMzgzNWY5M2Y5NWMwNTkyYzQyYjJkZmJhMzg2NmMifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILTTests/LivePartPreviewTests.swift#L1218-L1229",
+          "version": "repo-lines-v1:sha256:aee8c0d4aa142295996e2f6e1e0d72e2831b9dd5165478ea364820889ae9bbbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjYTI3NjZjNjEwMTZlMWU4MTVjNmQxNTNhMTRlMmYxZDM4NDgyY2Y4Njk5Y2MxOGZmMGQ4NTU1MzAyOGM2ZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzOTlhZTg1ZjBmODM3OGIzNmE2Nzc0ZWFhMTE2OTEwNjdiNTFiNjQ5OWYyZmRmZTJlZDgyYTNjNTEzYTJjODYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwYTdmZThmOTZkNTY4ZmE4OTI5ZjYwMjg5YmRlNDNmMjUxNGY3NTkzNzJkYmJmZTY4NWMzMDFjNTFlMDYxMWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJjZDU4OTJmNTAwN2QyNzFjNjRhZjQwODkyYzc4MDNjOGY5YjBlM2RiNzU1ZGIwODJkNDQyMGZjNGIzMTM4Y2MifQ"
+        },
+        {
+          "resource": "repo://ios/UNBUILTTests/LivePartPreviewTests.swift#L1242-L1254",
+          "version": "repo-lines-v1:sha256:b9f57d0016fc5d962aec2b0aadd82f8c72bceaa93f3498563c4a95e034cf6faf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyY2ZlNjIyMGZiMmYyNDgyN2E1YmYyYmQxYmYxMjc5NzVjYTQ2YzFkN2RhYWQ0ZjA2YzliNDkyNzE0YzRiMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwYWUyYWMwNjZiOTg3Y2VmZDRkMjFlNjI4YTZkNGM2MjNlOGIyMDFkMjNhNzA3ODg5YjE2ZDMyMzBkZDNkYjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY3ZTM3YjlkZmRmZDVjNDY1ZWNkNGYzYTRlOTE4NjRhM2JlOWFhOWVmNWVlNWMzN2Q3YWQzNmE1NjE5ZmQ5YmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5MDk5MzZlMTdkYzA4Y2EzNjA1MmEyZmM3MzZiZGU4YjUzZDBkYWJmNGNhYmZjMWUyN2M1NmRjOTllNDVkYzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7b5744c4f93f46daa46891d73df7aeea",
+      "statement": "De to offentlige søgerbilag viser YOLOEs fejlforslag Akustikpanel på trædøren og suppleringens stiplede Dørgreb på en beskæring af Dietmar Rabichs Christiansborg-foto under CC BY-SA 4.0.",
+      "evidence": [
+        {
+          "resource": "repo://ios/ModelSources/validering.md#L41-L43",
+          "version": "repo-lines-v1:sha256:5d645c31477149b6a90ed213f278d2f22c772f09f6f80e9c69233a48d70bb86b:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzUyYWRiY2I1MWRlOGUyNGRlOGM1OTZlMTFjNjJlZmQyYjBlOWYzNWEwMDQ5NWQzOTY4NjdkMGY1YjdmMTAzNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzIwNzExZjVlYmViZWRlMTZkZTU0YjRlN2Q5MmMyOWRlOTk2YTM1YjUyNjM1NTNmY2RmNTQ3MDU2YTQ5Y2U0MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDMxOThhNmY3OTMyMzRkNGM5NjQ4ZWQ5OTA3M2ZlMzJkYmJiYjM4Y2E1ODNkZDg1NTVhYzU0OWEzYmVhODFiYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDhjMjU3ZjU3NzFjZmVhNWM0ZjgxYzcxNzIyZWQzYjM5YTUyMmE1OGRjMmIxYzA0OWU1NGQ0NTU1ZjUyZjViNSJ9"
+        },
+        {
+          "resource": "repo://ios/ModelSources/validering.md#L53-L53",
+          "version": "repo-lines-v1:sha256:7ad281bed9aff2c70fa9bda02cc332f3403b98f86c43401398d735e3c6cb9908:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2FkMjgxYmVkOWFmZjJjNzBmYTliZGEwMmNjMzMyZjM0MDNiOThmODZjNDM0MDEzOThkNzM1ZTNjNmNiOTkwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2FkMjgxYmVkOWFmZjJjNzBmYTliZGEwMmNjMzMyZjM0MDNiOThmODZjNDM0MDEzOThkNzM1ZTNjNmNiOTkwOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzk0Y2JlNDAyYzExNTI3NGI0Y2IyOWYzZWE2MmEwNWUxNzQ5NDk0OTY1MDBmZTA4Y2JhYmUwNDcxYjdmNWY5ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjUwMTcwMzg4MDdjMDgwMjM5YjRkN2U4YWI5YjgzM2RhYTNkMjFlOTVmNTlkZGY4NzRiODcxNzE4YTk2M2ZmYiJ9"
+        },
+        {
+          "resource": "repo://ios/ModelSources/validering.md#L60-L62",
+          "version": "repo-lines-v1:sha256:d09f04812c531c33775aa936fe3e09a08b706f71ee29355cd7b9ea9d0895fe5b:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjBkZGIyYWFmMjEwNGU2YWFjODk3ZjJlODczYmM0ZjdjZDZjYmEwYmMxNzcxZjgxZGYyZjIzMzFhMjkxNTc2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTVhZjRmMmY2YWQ4MTBlMzlmMWMzMjhlYjVjNjc5NjgwMjNlNmFmNmNkZTNjMjI4ZGQyZmFkNzhmYzRhMDE0YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWM3MmNiZmM1Mjg1YmUyZDI1NTYxNzI0ZDNjZDQ3NjBkNTQzZDI3OWRmNjQ4NDA0Y2UxY2Q4NmYyNWI4NGI0MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDcyNmVlMjM0Mzg5YzZlNzlkZTFjZjI5MWEyMzQ1Yzk1NjFkZDNkZWRiOTk1OTA4MzZhZTM3ZDFmMjU3MzMyMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_71016758a19a405293f966032d2bfe69",
+      "statement": "De to leverede detektorer angiver AGPL-3.0 i deres metadata. MobileCLIP2-B indgår ved eksport til fastlæggelse af klasseindlejringer med særskilte vægtvilkår.",
+      "evidence": [
+        {
+          "resource": "repo://ios/README.md#L123-L127",
+          "version": "repo-lines-v1:sha256:8e1f23d5435ef6e6aebc099bcf6c43d67affd370e80f28fdd230b0193d1bb38a:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQ0MzhkZTNmMjI4MTBjMTQzODM5NzgwMTE4NzljYTZlNTMzNmJiMTcxZDI0OWJkOTFmZGE3ZDUzMjY0ZTE5ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWU4OWNkMmI0MzZiYjcyMWZmM2QyODRiNGEyNjU2ZGQyNWY2MTkwZjY0YWI4OTljMTJlMjQ1NmE3ZTFiYjUzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGZjMzU0NmE1YTJlZTE4YzQzYTFhODIzZGQwNjEyOTVjY2Q4YmY0YTk1ODMxNDYwMjc3MjNmNTE5NjY1ZmUxMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzZmZjNiZGFkMDAwZWQzMTUyYzhjNjBiNzc0Y2M4MjNjNmJhNGJmNDI1OGRlODk4YjgyZDA1YTFhODg4YjMyNiJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T09:17:17.742Z"
+    "at": "2026-12-01T22:44:45.418Z"
   }
 }
