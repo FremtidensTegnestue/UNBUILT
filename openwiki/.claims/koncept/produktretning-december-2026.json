@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c64915a5367c4391e195b20323dd1026af8ccf2a4eca7970dfaf738c3c1eafb5",
+  "pageVersion": "sha256:2c6733e8645c1dc501686569302e7fc91355b6d277bb6af898d052ad0e5d79fd",
   "claims": [
     {
       "id": "claim_e54b8a1d2a8a423199c1f05d3a1d2e7a",
@@ -61,10 +61,20 @@
           "version": "repo-lines-v1:sha256:4f543533b65a9c9e7c7fb506b00003b1686df37503fc498be510a6e29992e777:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjUzMjg2YmNmNjcxN2RmMzk1NjdiYjllNWE2ZDgwNWU0NDE2MjkxZGQzOGU5YjRkYzgzOGM2YjYwMTEzMDgwNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODk5NmVlOGFlMTI1ZTcxYjhlNzY5YjRmNzJmZTU4ODBlNWU4ZjdjN2ZmZDJiZmZiZWIzMTY1MjQ1YzI4MjQ0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGJmNWVkYzdlMDNhN2Y0N2MyNjAxODAzZjg0YTg4MzQ2YWM0MGNmMDUwZTEwYmI0MzkxNTQwOWE4OTZhZDZiZCJ9"
         }
       ]
+    },
+    {
+      "id": "claim_7f0df49a56fa49e4b5093b01c51fef12",
+      "statement": "Den planlagte Om-side og eksportens læsbare rumoversigt skal kreditere UNBUILT by Fremtidens Tegnestue, og oversigten skal angive registranten særskilt.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L7-L7",
+          "version": "repo-lines-v1:sha256:e0c7b7985e0633f82abd570c2f7ae64f6999509e3f448d44081f123409e578fa:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTBjN2I3OTg1ZTA2MzNmODJhYmQ1NzBjMmY3YWU2NGY2OTk5NTA5ZTNmNDQ4ZDQ0MDgxZjEyMzQwOWU1NzhmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTBjN2I3OTg1ZTA2MzNmODJhYmQ1NzBjMmY3YWU2NGY2OTk5NTA5ZTNmNDQ4ZDQ0MDgxZjEyMzQwOWU1NzhmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTc5OTE5NzEwYjM2NjJjMWJhOTQwZDA2Mjg2NmYxNjAwNmY5ODY3YTVkM2YwZmZhMzM5ZjYxMmJmOTgzOTdiNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2FmYzIwMzAxZjM2ZWMwZTQ0MTg5ZTEwNTRlNzYwMDNmZmVjODhkNWJjZmRlNDkyNzI0N2M1YzViMmMzYTNiZSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T09:17:17.742Z"
+    "at": "2026-12-01T10:00:16.174Z"
   }
 }

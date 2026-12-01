@@ -1,6 +1,6 @@
 ---
 type: overview
-title: Start her
+title: UNBUILT by Fremtidens Tegnestue
 description: Start her for at finde UNBUILTs produktidé, arbejdsgang, tekniske muligheder, kilder og åbne feltafprøvninger.
 tags: [overview, material-mapping, circular-construction]
 sources:
@@ -12,15 +12,21 @@ sources:
     resource: repo://kilder/primaerkilder.md
   - id: openwiki-source-21c275f24cef3be88c8805ae
     resource: repo://kilder/produktretning-december-2026.md
-generated: { by: "codex", at: "2026-12-01T09:55:24.576Z" }
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
+generated: { by: "codex", at: "2026-12-01T10:00:16.174Z" }
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T09:55:24.576Z
+    at: 2026-12-01T10:00:16.174Z
 ---
 
-# Start her
+<a id="start-her"></a>
 
-**UNBUILT** er et forslag til en gratis, åben iPhone-app, der skal hjælpe med at finde bygningsdele til muligt genbrug. Målet for december 2026 er, at registranten går én tur gennem rummet, retter de få tvivlsspørgsmål ved døren og afleverer en oversigt, som en kollega kan bruge til at finde hver del. To ens radiatorer på forskellige vægge skal kunne genfindes hver for sig. [Produktretning og feltprøve](koncept/produktretning-december-2026.md)
+# UNBUILT by Fremtidens Tegnestue
+
+Fremtidens Tegnestue bygger UNBUILT. [Læs om tegnestuen](https://fremtidenstegnestue.dk/om).
+
+UNBUILT er et forslag til en gratis, åben iPhone-app, der skal hjælpe med at finde bygningsdele til muligt genbrug. Målet for december 2026 er, at registranten går én tur gennem rummet, retter de få tvivlsspørgsmål ved døren og afleverer en oversigt, som en kollega kan bruge til at finde hver del. To ens radiatorer på forskellige vægge skal kunne genfindes hver for sig. [Produktretning og feltprøve](koncept/produktretning-december-2026.md)
 
 Wikiens emne er konceptet, som kaldes **ReMaterial** i de to originalnoter. Lokalt feltarbejde uden konto og analyse på telefonen er produktmål. Noterne beskriver fiktive eksempelregistreringer og dokumentationsstudier. Der foreligger endnu ingen afprøvning af den samlede scanner på en iPhone 16 Pro. [Konceptskitse](../kilder/koncept-og-arkitektur.md#L243-L277) · [Afgrænsning](../kilder/koncept-og-arkitektur.md#L590-L620)
 

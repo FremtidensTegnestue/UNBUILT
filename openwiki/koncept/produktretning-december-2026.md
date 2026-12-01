@@ -3,18 +3,22 @@ type: product-direction
 title: Produktretning for december 2026
 description: Den foreslåede rumgennemgang på iPhone, fem teknologispor og feltprøven, der skal vise, om to fagpersoner når hurtigere frem til en korrekt aflevering.
 tags: [product-direction, fieldwork, accessibility, on-device, evaluation]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-12-01T09:17:17.742Z
 sources:
   - id: openwiki-source-21c275f24cef3be88c8805ae
     resource: repo://kilder/produktretning-december-2026.md
-generated: { by: "codex", at: "2026-12-01T09:17:17.742Z" }
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
+generated: { by: "codex", at: "2026-12-01T10:00:16.174Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-12-01T10:00:16.174Z
 ---
 
 # Produktretning for december 2026
 
 **1. december 2026.** En registrant går forbi to ens radiatorer, vender sig ved døren og ser den første igen. En god aflevering indeholder præcis to radiatorer. En kollega kan finde begge, se bulen på den ene og læse, at mærkepladen på den anden var malet over. Hvor meget arbejde kan telefonen spare de to personer tilsammen? Det er endnu et åbent produktspørgsmål. [Beslutningsnotat med primærkilder og feltprotokol](../../kilder/produktretning-december-2026.md)
+
+I den planlagte app skal **UNBUILT by Fremtidens Tegnestue** stå på Om-siden og i den rumoversigt, kollegaen får med eksporten. Oversigten skal også angive, hvem der registrerede delene. [Projektets kreditering](../../README.md)
 
 ## Hvad møder registranten?
 

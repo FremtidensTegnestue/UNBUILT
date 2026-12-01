@@ -3,16 +3,20 @@ type: architecture
 title: Fra rumscan til aflevering
 description: Komponentdiagram, tre sekvensdiagrammer og byggerækkefølgen for den foreslåede offline iPhone-app.
 tags: [architecture, sequence-diagram, on-device, scanning]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-12-01T09:57:02.712Z
 sources:
   - id: openwiki-source-ff719cf65cbe9ca0e5e0fc85
     resource: repo://diagrammer/appens-arkitektur.html
-generated: { by: "codex", at: "2026-12-01T09:57:02.712Z" }
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
+generated: { by: "codex", at: "2026-12-01T10:00:16.174Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-12-01T10:00:16.174Z
 ---
 
 # Fra rumscan til aflevering
+
+**UNBUILT by Fremtidens Tegnestue** · [Om tegnestuen](https://fremtidenstegnestue.dk/om)
 
 I det foreslåede design gemmer telefonen først originalfoto og placering. Derefter kan analysekøen foreslå, hvilken bygningsdel billedet viser. Registranten afgør tvivlsspørgsmål og vælger, om projektet skal deles. Diagrammerne kan også åbnes offline med en tekstvisning på smalle skærme. [Åbn HTML-udgaven](../../diagrammer/appens-arkitektur.html)
 

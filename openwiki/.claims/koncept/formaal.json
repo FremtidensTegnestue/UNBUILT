@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:3d37458edf40c3a13b9640570631371bcfe775a303d9e5fa852e7c684bae54d3",
+  "pageVersion": "sha256:770880f5b9dd31547985e6644c977ce65eb8faced821d55ab733fefb9968c463",
   "claims": [
     {
       "id": "claim_0c415940129d4d0c95b91ccc4d10c1d9",
@@ -41,10 +41,30 @@
           "version": "repo-lines-v1:sha256:14ab3de38f7cf02e3c8b063c3e182737c1fe7ec09c4572983eaccdb215280597:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODIxNjZmOTY5YzE3OGM3ZDBkZDEwNDQxN2FjZWQ1ZDk1YWFmZjhjZTFlZjcyNzcxMWUyODdlODA1Y2Q2MDc2ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmMwMDMwYzNmZmJhY2I2Mjk1ZjdiOWZiYTc5ZGFjNDMzYjgzZGMxNWJiZjQyN2EyZDlkZjk3YzljY2ZjNGJmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODYzODg1MTgzNjM1MzFlMDIyNzg3NGQ2MTdmOGEyMzk2MGE5ODZhMjA1NzkxZTE1MDQ4N2UzZTdhOWVjMDRkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE5ZGExNWRiYjczMzc5ZWMxNTczZjRjZDQ3NDc2MTA4MGEwZmQ2MjYwNjMyNzFjN2Y2OGViZTFmMWE1MzViNSJ9"
         }
       ]
+    },
+    {
+      "id": "claim_f2ef69d63a414e28aa9c7b02e46b8b53",
+      "statement": "Fremtidens Tegnestue bygger UNBUILT.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L1-L3",
+          "version": "repo-lines-v1:sha256:a3cf329bad86966a827456cbcc7e8350a2f94725490e7fdcfb88a4d497833913:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU0MmRjYmYyZjgwZjhmYWZmZjcxYzBmNGM0NjcxMjM5YWJlNWFmYzY3YWFiNmMxNzU3ZjI1ZThmNzRiN2Q3OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjAzYmY3ZmY5NGFhOGYzNTg4MGIwMWQ1YjU5ODI3ZWY5YWM3OTYyMzc0NGMzZmQzNGM3M2U4YjhjMjA5Mzg1YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTc5OTE5NzEwYjM2NjJjMWJhOTQwZDA2Mjg2NmYxNjAwNmY5ODY3YTVkM2YwZmZhMzM5ZjYxMmJmOTgzOTdiNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_36cbb2755cc84f37a0a2a227a8af84f4",
+      "statement": "Tegnestuen forener Thais Espersens arkitektarbejde med eksisterende bygninger og materialer og Mikkel Freltoft Krogsholms AI- og systemudvikling og gør grundlaget for faglige vurderinger synligt.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L5-L5",
+          "version": "repo-lines-v1:sha256:de76aeae3b22e685bb995beb1fad92fc35f361e8bad1a2188b308ec07675dc9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGU3NmFlYWUzYjIyZTY4NWJiOTk1YmViMWZhZDkyZmMzNWYzNjFlOGJhZDFhMjE4OGIzMDhlYzA3Njc1ZGM5ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGU3NmFlYWUzYjIyZTY4NWJiOTk1YmViMWZhZDkyZmMzNWYzNjFlOGJhZDFhMjE4OGIzMDhlYzA3Njc1ZGM5ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmY5MGQ3ZTYzNTllMTNiOWI3YTBkZGNmZDljZTEzZDhhOGMwNGJkYzgwZTJiNWI4YzMxNjc1OTJkNGVhOTEzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWI1OGM3MDNjYjNlNWNlZmUyZTBjZTczOWZjYmZjYTUxZTg2Y2Y2ZDMwOTZkM2E1NjYzNDBlNTRkZjRlYjAwOCJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T08:25:52.810Z"
+    "at": "2026-12-01T10:00:16.174Z"
   }
 }

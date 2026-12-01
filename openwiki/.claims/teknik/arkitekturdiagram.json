@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:66c1d886484702e20b095b343915a3df0ce5a4058cadab151803da7604d5cc61",
+  "pageVersion": "sha256:3f91add8fca9fd4d31e44e4154cf304edd27732f6525b7a37ce0f89d588901b1",
   "claims": [
     {
       "id": "claim_1ead595c46ce440791de484fd24a6dc9",
       "statement": "Koordinatoren fordeler arbejdet mellem rumoptagelse, lokal analysekø og eksport og kan læse og rette projektlageret direkte.",
       "evidence": [
         {
-          "resource": "repo://diagrammer/appens-arkitektur.html#L35-L54",
-          "version": "repo-lines-v1:sha256:914079bbc531aefa7bad1d29b2e0a554a6cc66ae0c3e048cd0fe9731839e82b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjNzczNTdjMjM4YjEzZTc4YjM2NTZjZTQ1ZDBiNDgyNTliYzMyODZiYWMxMGFhNTM0YjU1ZDY2YmExNjJjNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5ZGEzNGNlMjdhYjc5Mzg1ZTE5MWIyYWQ3NTkyZWIzMTkyZjkzYWQxYTE4ODliNmIwZDNjOTQwNWViZmUwNTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUzMjhhMGYwN2NiMzQ3ZjVmNjUyOTM3Yjg3NGVjNjc1ZDY4NDAxNjIzMDViZGY4NGM3NjUwZTJlNzJmYzA0ZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1M2Q4MTNhMzRiYjkwZGEyMTkxZGM1ZTgxNjcyNWRkYTFlMTc0NWI4ODgzMWYyMWVhMWU0Y2Y3MjBkZjY0NTgifQ"
+          "resource": "repo://diagrammer/appens-arkitektur.html#L54-L54",
+          "version": "repo-lines-v1:sha256:39da34ce27ab79385e191b2ad7592eb3192f93ad1a1889b6b0d3c9405ebfe059:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzlkYTM0Y2UyN2FiNzkzODVlMTkxYjJhZDc1OTJlYjMxOTJmOTNhZDFhMTg4OWI2YjBkM2M5NDA1ZWJmZTA1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzlkYTM0Y2UyN2FiNzkzODVlMTkxYjJhZDc1OTJlYjMxOTJmOTNhZDFhMTg4OWI2YjBkM2M5NDA1ZWJmZTA1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmM5NDJjYjg3NmI0ZGFkZjUxZTc1MDNjNjYzYjE5NzdjNTJkNjMwNDAxY2QwYjJiMWVlNWI1MTEwY2IwNTVjNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjUzZDgxM2EzNGJiOTBkYTIxOTFkYzVlODE2NzI1ZGRhMWUxNzQ1Yjg4ODMxZjIxZWExZTRjZjcyMGRmNjQ1OCJ9"
         }
       ]
     },
@@ -17,8 +17,8 @@
       "statement": "Køen får besked om nøglefotoet, efter at rumoptagelsen har gemt foto og placering.",
       "evidence": [
         {
-          "resource": "repo://diagrammer/appens-arkitektur.html#L72-L91",
-          "version": "repo-lines-v1:sha256:651fcc4fbfd85e6314e7b32b76ac5144af181e0f213d524fa059b2875435f0ac:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5YjRjOTM5ZWM5YzRiYTA0NTg3Y2E1ODk5MGNhYzc1M2M1NDZhNTM0NjdjMGU3ZjNjZTE2ZDZkOGNlZjVjYjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0MzQxODVlZmE2OTA4Njc2NzlmMzQ2MTA0MmIyZjM1OWIzNTY0MjllODU0N2EyMjllMGIyMjdmYWZjY2VhYzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkMTY1ODVjYzMzYmEwNjE2NDdkNzIxNWUyZTRmZmI5YjkzYmQ3ZmRhMmFkYTYyYzk1OWI5Zjk0Y2YwZjNiN2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5YTc0Y2Y5MmYzNDlkYTIyZDhhOTdmMmExODc3NmU1NTI5MjhmNGEzZGYzNzQ1YmJmNzgwZWViY2FiMjNmZTUifQ"
+          "resource": "repo://diagrammer/appens-arkitektur.html#L85-L91",
+          "version": "repo-lines-v1:sha256:676431917afdbd095d21d760118fc7a39218b5dd47bfca41e37883abcf884e9a:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDYxYTQzZTBjZTI3MzU5NTA4MDAzZmRlY2Q0YzJiMTE0MTk5MjZhZjQ2ODFiY2U5NGJhNzljNWI0Y2M3ZWJhYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTQzNDE4NWVmYTY5MDg2NzY3OWYzNDYxMDQyYjJmMzU5YjM1NjQyOWU4NTQ3YTIyOWUwYjIyN2ZhZmNjZWFjMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTYxZGVhOGQxMGM5M2Y3OTI2MDk1OTcyNTEwNjIzYzdjZTZlNDg2NTdkODQxN2NlMjVhZWNhMmFiNDU5MGM3OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWM2ZTJlYzUzZjRjMzAyZmUyN2U3M2EyNzk0ZmZlYzUyNTYxODMzMDgwNzcyY2YzNzk1ZTUyZWI2OTYxODEyNiJ9"
         }
       ]
     },
@@ -27,8 +27,8 @@
       "statement": "Køen bruger en valgt adapter og et 3D-match, før den gemmer observation, tilknytning og afsluttet job samlet. Gemte fotos uden job og uafsluttede job kan genoptages.",
       "evidence": [
         {
-          "resource": "repo://diagrammer/appens-arkitektur.html#L101-L123",
-          "version": "repo-lines-v1:sha256:1355338e11c334f6a5c5219887dcc62c2ebef65b73941ec490ec889476cc2236:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllYzJhOGNkOWM0MTZmN2YzM2I0YThhNzcwY2JhMDE2NDcxOTEwOTc3ZTgyNGJhOTU5OGFmNTI0YTIyMmY3MjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5MjBjNzc1NDFjMzg0ODNiMzVmMzE2YjBmYjEzNzdkMDg2OWEzNjhhYTJjNTRmNTYzMmViOWYxYzUzNTg0ZDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYzYTYwNWViZGM1ZGI5NGFiNWNiMTJlMTNiNTEzZmE0MzVmZDc4NzNjNTkzYTZlNTJjZWViYmZhZjA5N2Q0YzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhZjQ0MzZkNjZiNzQ5ZGE3YTViZmFkZjMzNzI1N2FhZjZhMTkxMjQzMGY5MjdkMzc1MzAzYTdjODY3ZjMxOTEifQ"
+          "resource": "repo://diagrammer/appens-arkitektur.html#L116-L123",
+          "version": "repo-lines-v1:sha256:8152fcc6e9ad14ec2021c9c1a7eda30206e7d863b6e251f25b099a85c9511ace:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjcxOGYyYjZkZTRjMmNkYmZlYzZmMGJmYjhiYWIzODdiYWQxMWI0MGMxYWZiMzRlM2I5OTZmM2ZhNjA0MDFmNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjkyMGM3NzU0MWMzODQ4M2IzNWYzMTZiMGZiMTM3N2QwODY5YTM2OGFhMmM1NGY1NjMyZWI5ZjFjNTM1ODRkNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmQwMTlmNzU1Y2M2YTFmNDQ0ZTgyMDkxNzc0ZTNkYjMwN2IwNjQ4MWQyZmJjMmZhYzAwZDg0ODVhMjIwMjQwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzNmZWE1MTNlNThlNjU2MmNkNDRlZWM0OGNmYmRkNTRkZWFjYTRkYThiYjE0Yzg1MGZlN2JkODMzMjlkMDI1MSJ9"
         }
       ]
     },
@@ -37,8 +37,8 @@
       "statement": "Registranten kan afklare tvivl og dele en lokal ZIP med oversigt, data og originalfotos med stabile ID’er.",
       "evidence": [
         {
-          "resource": "repo://diagrammer/appens-arkitektur.html#L133-L164",
-          "version": "repo-lines-v1:sha256:81f36752a41155b6d392a9b81bea76d754e2ac8592b704b827767dd37fece8af:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwYzVjNjllNTViZmM5NDczNDk5MDY0ZTJmOGQ4MmVmMDMwZGM1OTM4NWNiMmI1MGVjNTk5YTUwMTczNzE2ZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlZGVlYmYwMzgyMjMwZjI3NzIzYTdmZTBjNjE4MDIyMjA5ZDY4Y2ZkMTM3NWVjYTY3ODgwMzJmZWI5NWQwMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxNTM4NWU1MWZjMzQyM2FhMTY0ZjVjYmRlMWRkZDkzMDIxNjJjNTMzYTE1NjVkNmZmZjJkM2UxY2U1ZTE0MDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY3MjUyNWFiMjBiMTg1YWM3OTY5ZmU2MjBmMDQ0MTM2MzM0N2EwYzRkYTEyMmM1YzBkMTlmNGM1YTA0NjZiNjQifQ"
+          "resource": "repo://diagrammer/appens-arkitektur.html#L153-L164",
+          "version": "repo-lines-v1:sha256:875aa347bb87831426e605826c517f9a17afd6e3618f0bc2d423030aec4ee1bd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkMGYwYTZmMjk1NTI1MGNkMTI4NTIyYjY4YjNiZTNmMzM5YzY5MWU3ZDg0NjFmMzZjODQ0YzEwMmFiOGFlNzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlZGVlYmYwMzgyMjMwZjI3NzIzYTdmZTBjNjE4MDIyMjA5ZDY4Y2ZkMTM3NWVjYTY3ODgwMzJmZWI5NWQwMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg0YTkwZTlhMTM4ZWE0YjlkY2I2YWU5OTU0NDcyNTIwZGY2NWY5N2I3Y2Q2YjczMjE1M2ZhODNkNGZkZmNiZjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY3MjUyNWFiMjBiMTg1YWM3OTY5ZmU2MjBmMDQ0MTM2MzM0N2EwYzRkYTEyMmM1YzBkMTlmNGM1YTA0NjZiNjQifQ"
         }
       ]
     },
@@ -51,10 +51,20 @@
           "version": "repo-lines-v1:sha256:44278bfea2644d82298778811e1080ded4f99c73899e129617da9f78f4f94562:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjdhMDQ3ZjE3Y2M2MGNmOWE2YzYzM2ZmNzIzMWNkZjUzN2RjNzdkNzI1M2ZhNmM4OTY0OGI0OGQ0NTY5M2MyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTExMzUxYmY2ZDlhYWRhOTJkNzVhNjVjMjIxZDEyN2FiNjJiYmRjNDljNTk4NGU2NDVlZTUyMjA2YzFmMTcyMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGRhNDUzOGEyMjdiODBjMjNjZDBjY2VkZTYxMGI4NDE5YTE3NjI5Yzg5Y2YxNTE5YTkzMDlmMTBkMDMyZmVkZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTVhY2I0ZmVmYzc5ODExMzJiYzg4MzQ1NWYzZjg1N2I0ZGMzZDhmYTRkNzg3Mjg2ODhmMzU1ZmNjMjM5NDM3MCJ9"
         }
       ]
+    },
+    {
+      "id": "claim_165d599861074390b2b7a136ec68a6e7",
+      "statement": "Fremtidens Tegnestue bygger UNBUILT.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L1-L3",
+          "version": "repo-lines-v1:sha256:a3cf329bad86966a827456cbcc7e8350a2f94725490e7fdcfb88a4d497833913:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU0MmRjYmYyZjgwZjhmYWZmZjcxYzBmNGM0NjcxMjM5YWJlNWFmYzY3YWFiNmMxNzU3ZjI1ZThmNzRiN2Q3OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjAzYmY3ZmY5NGFhOGYzNTg4MGIwMWQ1YjU5ODI3ZWY5YWM3OTYyMzc0NGMzZmQzNGM3M2U4YjhjMjA5Mzg1YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTc5OTE5NzEwYjM2NjJjMWJhOTQwZDA2Mjg2NmYxNjAwNmY5ODY3YTVkM2YwZmZhMzM5ZjYxMmJmOTgzOTdiNSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-12-01T09:57:02.712Z"
+    "at": "2026-12-01T10:00:16.174Z"
   }
 }

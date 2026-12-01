@@ -5,16 +5,22 @@ description: UNBUILTs målgrupper, produktmål og faglige anvendelsesgrænser ve
 tags: [product-vision, reuse, screening]
 verified:
   - by: openwiki/0.7.3
-    at: 2026-12-01T08:25:52.810Z
+    at: 2026-12-01T10:00:16.174Z
 sources:
   - id: openwiki-source-01c266091cf87667b8bdccd9
     resource: repo://kilder/koncept-og-arkitektur.md
-generated: { by: "codex", at: "2026-12-01T08:25:52.810Z" }
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
+generated: { by: "codex", at: "2026-12-01T10:00:16.174Z" }
 ---
 
 # Formål og målgruppe
 
 UNBUILT er et koncept til at kortlægge eksisterende bygningsdele, mens de stadig sidder i bygningen. En registrering skal gøre det muligt for den næste person at finde delen, se billeder og mål og beslutte, hvilken undersøgelse der mangler før et eventuelt genbrug. **ReMaterial** er arbejdstitlen i originalnoterne. Eksempelskærmene og materialepasset bruger fiktive data. [Konceptskitsen](../../kilder/koncept-og-arkitektur.md#L243-L277)
+
+## Hvem bygger UNBUILT?
+
+**UNBUILT by Fremtidens Tegnestue** er tegnestuens projekt. Arkitekt Thais Espersen arbejder med de bygninger og materialer, der allerede findes. AI- og systemudvikler Mikkel Freltoft Krogsholm udvikler værktøjer til at indsamle og sammenholde oplysninger. I UNBUILT betyder det, at den næste fagperson skal kunne se fotoet eller målet bag et udsagn og afgøre, hvad der kræver en nærmere undersøgelse. [Om tegnestuen](https://fremtidenstegnestue.dk/om) · [Projektets afsender](../../README.md)
 
 ## Hvem skal bruge registreringen?
 
