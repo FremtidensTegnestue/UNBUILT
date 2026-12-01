@@ -1,0 +1,312 @@
+import Foundation
+import simd
+
+/// Column-major ARKit transforms map camera coordinates (+x right, +y up, -z forward) to world metres.
+struct FrameEvidence: Codable {
+    static let schema = "arkit-keyframe/1"
+    let epochID: UUID
+    let frameTimestamp: TimeInterval
+    let cameraTransform: [Float]
+    let intrinsics: [Float]
+    let sensorWidth: Int
+    let sensorHeight: Int
+    /// EXIF transform applied to sensor pixels when writing the upright JPEG.
+    let sensorToUpright: UInt32
+    let geometryPath: String
+    var depthPath: String?
+}
+
+struct SpatialLocation: Codable, Hashable {
+    let epochID: UUID
+    let worldMeters: SIMD3<Float>
+    let method: String
+    var wallID: UUID?
+    var surfaceID: UUID?
+    var wallLabel: String { wallID.map { "Væg " + $0.uuidString.prefix(6) } ?? "" }
+}
+
+struct ScanSurface: Codable {
+    let id: UUID
+    let category: String
+    let parentID: UUID?
+    let confidence: String
+    let dimensionsMeters: SIMD3<Float>
+    let transform: [Float]
+    let isCurved: Bool
+    var polygon: [SIMD3<Float>] = []
+    var curve: ScanCurve?
+
+    var center: SIMD3<Float>? { matrix?.columns.3.xyz }
+    var matrix: simd_float4x4? { simd_float4x4(columnMajor: transform) }
+
+    /// Distance to a finite, vertical RoomPlan surface. Curved walls need a different intersection model.
+    func distance(to point: SIMD3<Float>) -> Float? {
+        guard !isCurved, let matrix else { return nil }
+        let local = (matrix.inverse * SIMD4(point, 1)).xyz
+        guard abs(local.x) <= dimensionsMeters.x / 2 + 0.05,
+              abs(local.y) <= dimensionsMeters.y / 2 + 0.05 else { return nil }
+        return abs(local.z)
+    }
+}
+
+struct ScanCurve: Codable {
+    let centerMeters: SIMD2<Float>
+    let radiusMeters: Float
+    let startRadians: Double
+    let endRadians: Double
+}
+
+struct RoomGeometry: Codable {
+    let schema: String
+    let epochID: UUID
+    let roomID: UUID
+    let updatedAt: Date
+    let surfaces: [ScanSurface]
+}
+
+struct RoomGeometryReference: Codable, Equatable {
+    let epochID: UUID
+    let assetPath: String
+}
+
+/// Row-major native depth pixels, high-confidence optical-axis depths only. Zero denotes missing depth.
+struct KeyframeDepth: Codable {
+    let schema: String
+    let width: Int
+    let height: Int
+    let millimetersLE: Data
+
+    func meters(x: Int, y: Int) -> Float? {
+        guard x >= 0, x < width, y >= 0, y < height,
+              width > 0, height > 0, width <= 4096, height <= 4096,
+              millimetersLE.count == width * height * 2 else { return nil }
+        let i = (y * width + x) * 2
+        let mm = Int(millimetersLE[i]) + 256 * Int(millimetersLE[i + 1])
+        return mm > 0 ? Float(mm) / 1000 : nil
+    }
+}
+
+extension SIMD4 where Scalar == Float {
+    var xyz: SIMD3<Float> { SIMD3(x, y, z) }
+}
+
+extension simd_float4x4 {
+    init?(columnMajor values: [Float]) {
+        guard values.count == 16, values.allSatisfy(\.isFinite) else { return nil }
+        func column(_ i: Int) -> SIMD4<Float> { SIMD4(values[i], values[i + 1], values[i + 2], values[i + 3]) }
+        self.init(columns: (column(0), column(4), column(8), column(12)))
+    }
+    var columnMajor: [Float] { (0..<4).flatMap { i in [self[i].x, self[i].y, self[i].z, self[i].w] } }
+}
+
+struct SpatialProjector {
+    let frame: FrameEvidence
+    let depth: KeyframeDepth?
+    let surfaces: [ScanSurface]
+
+    /// Inverse of the physical rotation applied to the saved image. Coordinates use a top-left origin.
+    static func sensorPoint(_ point: CGPoint, orientation: UInt32) -> CGPoint? {
+        switch orientation {
+        case 1: point
+        case 3: CGPoint(x: 1 - point.x, y: 1 - point.y)
+        case 6: CGPoint(x: point.y, y: 1 - point.x)
+        case 8: CGPoint(x: 1 - point.y, y: point.x)
+        default: nil
+        }
+    }
+
+    private func ray(_ point: CGPoint) -> SIMD3<Float>? {
+        let k = frame.intrinsics
+        guard k.count == 9, k[0] > 0, k[4] > 0, let sensor = Self.sensorPoint(point, orientation: frame.sensorToUpright)
+        else { return nil }
+        return SIMD3((Float(sensor.x) * Float(frame.sensorWidth) - k[6]) / k[0],
+                     -(Float(sensor.y) * Float(frame.sensorHeight) - k[7]) / k[4], -1)
+    }
+
+    /// Reproject a candidate opening and require overlap with the actual upright detection.
+    private func silhouetteAgrees(_ surface: ScanSurface, cameraFromWorld: simd_float4x4, box: CGRect) -> Bool {
+        guard let matrix = surface.matrix else { return false }
+        let k = frame.intrinsics
+        let inverseOrientation: UInt32 = switch frame.sensorToUpright {
+        case 6: 8
+        case 8: 6
+        default: frame.sensorToUpright
+        }
+        var corners: [CGPoint] = []
+        for signX: Float in [-0.5, 0.5] {
+            for signY: Float in [-0.5, 0.5] {
+                let local = SIMD4(surface.dimensionsMeters.x * signX, surface.dimensionsMeters.y * signY, 0, 1)
+                let camera = cameraFromWorld * (matrix * local)
+                guard -camera.z > 0.1 else { return false }
+                let u = (k[0] * camera.x / -camera.z + k[6]) / Float(frame.sensorWidth)
+                let v = (k[7] - k[4] * camera.y / -camera.z) / Float(frame.sensorHeight)
+                guard let upright = Self.sensorPoint(CGPoint(x: CGFloat(u), y: CGFloat(v)), orientation: inverseOrientation)
+                else { return false }
+                corners.append(upright)
+            }
+        }
+        let xs = corners.map(\.x), ys = corners.map(\.y)
+        guard let left = xs.min(), let right = xs.max(), let top = ys.min(), let bottom = ys.max() else { return false }
+        let projected = CGRect(x: left, y: top, width: right - left, height: bottom - top)
+            .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        let intersection = projected.intersection(box)
+        guard !intersection.isNull, !projected.isNull else { return false }
+        let overlap = intersection.width * intersection.height
+        let union = projected.width * projected.height + box.width * box.height - overlap
+        return union > 0 && overlap / union >= 0.25
+    }
+
+    func location(for detection: Detection) -> SpatialLocation? {
+        let box = detection.box
+        let center = CGPoint(x: box.midX, y: box.midY)
+        guard let pose = simd_float4x4(columnMajor: frame.cameraTransform), let direction = ray(center) else { return nil }
+        let origin = pose.columns.3.xyz
+        let worldDirection = (pose * SIMD4(direction, 0)).xyz
+        let candidateSurfaces = surfaces.filter { $0.category == detection.label && $0.confidence != "low" }
+
+        // A ray may supply component geometry only when a matching RoomPlan door/window bounds the hit.
+        let structuralHits: [(surface: ScanSurface, depth: Float)] = candidateSurfaces.compactMap { surface in
+            guard let matrix = surface.matrix, !surface.isCurved,
+                  silhouetteAgrees(surface, cameraFromWorld: pose.inverse, box: box) else { return nil }
+            let normal = matrix.columns.2.xyz
+            let denominator = simd_dot(normal, worldDirection)
+            guard abs(denominator) > 0.2 else { return nil }
+            let distance = simd_dot(normal, matrix.columns.3.xyz - origin) / denominator
+            guard distance > 0.15, distance < 8, surface.distance(to: origin + distance * worldDirection) != nil
+            else { return nil }
+            return (surface, distance)
+        }.sorted { $0.depth < $1.depth }
+
+        if let distance = reliableDepth(in: box) {
+            let position = origin + distance * worldDirection
+            let structural = structuralHits.first.flatMap { abs($0.depth - distance) < 0.18 ? $0.surface : nil }
+            let wall = surfaces.compactMap { surface -> (UUID, Float)? in
+                guard surface.category == "wall", surface.confidence != "low",
+                      let d = surface.distance(to: position), d < 0.35 else { return nil }
+                return (surface.id, d)
+            }.min { $0.1 < $1.1 }
+            return SpatialLocation(epochID: frame.epochID, worldMeters: position, method: "scene-depth",
+                                   wallID: structural?.parentID ?? wall?.0, surfaceID: structural?.id)
+        }
+        guard detection.label == "door" || detection.label == "window", structuralHits.count == 1,
+              let hit = structuralHits.first else { return nil }
+        return SpatialLocation(epochID: frame.epochID, worldMeters: origin + hit.depth * worldDirection,
+                               method: "roomplan-surface", wallID: hit.surface.parentID, surfaceID: hit.surface.id)
+    }
+
+    private func reliableDepth(in box: CGRect) -> Float? {
+        guard let depth, depth.schema == "lidar-depth-mm/1" else { return nil }
+        guard let center = Self.sensorPoint(CGPoint(x: box.midX, y: box.midY), orientation: frame.sensorToUpright),
+              let centerDepth = depth.meters(x: Int(center.x * CGFloat(depth.width)), y: Int(center.y * CGFloat(depth.height))) else { return nil }
+        var values: [Float] = []
+        var pixels = Set<Int>()
+        for x in 0..<5 {
+            for y in 0..<5 {
+                let upright = CGPoint(x: box.minX + box.width * (0.25 + 0.125 * Double(x)),
+                                      y: box.minY + box.height * (0.25 + 0.125 * Double(y)))
+                guard let sensor = Self.sensorPoint(upright, orientation: frame.sensorToUpright) else { continue }
+                let sx = Int(sensor.x * CGFloat(depth.width)), sy = Int(sensor.y * CGFloat(depth.height))
+                guard pixels.insert(sy * depth.width + sx).inserted, let z = depth.meters(x: sx, y: sy) else { continue }
+                values.append(z)
+            }
+        }
+        guard values.count >= 5, values.count * 2 >= pixels.count else { return nil }
+        values.sort()
+        let middle = values[values.count / 2]
+        let scatter = values[3 * values.count / 4] - values[values.count / 4]
+        let tolerance = max(0.10, middle * 0.05)
+        return scatter < tolerance && abs(centerDepth - middle) < tolerance ? middle : nil
+    }
+}
+
+extension LocalMotor {
+    func spatialURL(for path: String) throws -> URL {
+        let components = path.components(separatedBy: "/")
+        guard components.count == 4, components[0] == "spatial",
+              UUID(uuidString: components[1]) != nil, UUID(uuidString: components[2]) != nil,
+              components[3] == "room.json" || [".depth.json", ".room.json"].contains(where: { suffix in
+                  components[3].hasSuffix(suffix) && UUID(uuidString: String(components[3].dropLast(suffix.count))) != nil
+              }) else {
+            throw MotorError("Ugyldig sti til rummet.")
+        }
+        return directory.appendingPathComponent(path)
+    }
+
+    func writeSpatial<T: Encodable>(_ value: T, at path: String) throws {
+        let url = try spatialURL(for: path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(value).write(to: url, options: .atomic)
+    }
+
+    func projector(for photo: MotorPhoto) throws -> SpatialProjector? {
+        guard photo.metadata?.schema == "field-photo/1",
+              let metadata = try photo.metadata?.decode(PhotoCaptureMetadata.self),
+              let spatial = metadata.spatial, spatial.schema == FrameEvidence.schema else { return nil }
+        let frame = try spatial.decode(FrameEvidence.self)
+        let decoder = JSONDecoder()
+        let geometry = try decoder.decode(RoomGeometry.self, from: Data(contentsOf: spatialURL(for: frame.geometryPath)))
+        guard geometry.epochID == frame.epochID, geometry.roomID == photo.roomID,
+              geometry.schema == "roomplan-surfaces/1" else { throw MotorError("Rumgeometrien tilhører en anden scanning.") }
+        let depth = try frame.depthPath.map { try decoder.decode(KeyframeDepth.self, from: Data(contentsOf: spatialURL(for: $0))) }
+        return SpatialProjector(frame: frame, depth: depth, surfaces: geometry.surfaces)
+    }
+}
+
+extension FieldBook {
+    /// Preserve registrant edits when a subsequent RoomPlan snapshot refines the same surface.
+    @MainActor
+    func saveRoomGeometry(_ geometry: RoomGeometry, projectID: UUID) throws {
+        guard let motor, let room = room(projectID, geometry.roomID) else { throw MotorError("Rummet kunne ikke åbnes.") }
+        let reference = RoomGeometryReference(epochID: geometry.epochID,
+            assetPath: "spatial/\(room.id.uuidString)/\(geometry.epochID.uuidString)/room.json")
+        try motor.writeSpatial(geometry, at: reference.assetPath)
+        try projectGeometry(geometry, reference: reference, room: room, projectID: projectID)
+    }
+
+    /// Reconcile an atomic geometry replacement followed by an interrupted catalogue transaction.
+    func restoreRoomGeometry() throws {
+        guard let motor else { return }
+        for project in projects {
+            for room in project.rooms {
+                for reference in room.geometry ?? [] {
+                    let bytes = try Data(contentsOf: motor.spatialURL(for: reference.assetPath))
+                    let geometry = try JSONDecoder().decode(RoomGeometry.self, from: bytes)
+                    guard geometry.schema == "roomplan-surfaces/1", geometry.roomID == room.id,
+                          geometry.epochID == reference.epochID, let current = self.room(project.id, room.id) else {
+                        throw MotorError("Den gemte geometri tilhører en anden rumscanning.")
+                    }
+                    try projectGeometry(geometry, reference: reference, room: current, projectID: project.id)
+                }
+            }
+        }
+    }
+
+    private func projectGeometry(_ geometry: RoomGeometry, reference: RoomGeometryReference, room: Room, projectID: UUID) throws {
+        var parts = room.parts
+        var next = Int(nextPartID(prefix: "G").dropFirst(2)) ?? 1
+        for surface in geometry.surfaces where surface.category == "door" || surface.category == "window" {
+            guard surface.confidence != "low", let center = surface.center else { continue }
+            let location = SpatialLocation(epochID: geometry.epochID, worldMeters: center, method: "roomplan-center",
+                                          wallID: surface.parentID, surfaceID: surface.id)
+            let width = (Double(surface.dimensionsMeters.x) * 1000).rounded() / 10
+            if let index = parts.firstIndex(where: { $0.geometry?.epochID == geometry.epochID && $0.geometry?.surfaceID == surface.id }) {
+                if parts[index].wall == parts[index].geometry?.wallLabel { parts[index].wall = location.wallLabel }
+                parts[index].geometry = location
+                if parts[index].widthSource == "Estimat · RoomPlan" { parts[index].width = width }
+            } else if room.mergedPart?.geometry?.surfaceID != surface.id {
+                let name = surface.category == "door" ? "Dør" : "Vindue"
+                parts.append(Part(id: String(format: "G-%03d", next), name: name,
+                                  wall: location.wallLabel,
+                                  position: "", kind: name, typeSource: "Rumforslag · RoomPlan", width: width,
+                                  widthSource: "Estimat · RoomPlan", condition: "Ikke vurderet", geometry: location))
+                next += 1
+            }
+        }
+        let references = room.geometry ?? []
+        guard parts != room.parts || !references.contains(reference) else { return }
+        guard updateRoom(projectID, room.id, { updated in
+            updated.parts = parts
+            if !references.contains(reference) { updated.geometry = references + [reference] }
+        }) else { throw MotorError(storageError ?? "Rumgeometrien kunne ikke gemmes.") }
+    }
+}

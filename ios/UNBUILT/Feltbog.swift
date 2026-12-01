@@ -20,6 +20,7 @@ struct Part: Codable, Identifiable, Hashable {
     var photoColor: String?
     var detection: DetectionReference?
     var plateConfirmationPhotoID: UUID?
+    var geometry: SpatialLocation?
 
     var asksForPlate: Bool { needsPlate && plateAnswer == nil }
     var shortLocation: String { [wall, id].filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -50,6 +51,7 @@ struct Room: Identifiable, Codable {
     var duplicateAnswer: DuplicateAnswer?
     var mergedPart: Part?
     var mergedIndex: Int?
+    var geometry: [RoomGeometryReference]?
     var previousTypes: [String: FormerType] = [:]
     var openQuestions: [String] {
         var result = parts.filter(\.asksForPlate).map { "Kan mærkepladen aflæses? · " + $0.id }
@@ -170,6 +172,7 @@ enum Fixtures {
             }
             self.motor = motor
             try refreshPhotos()
+            try restoreRoomGeometry()
         } catch { storageError = error.localizedDescription }
     }
 
@@ -308,7 +311,7 @@ extension FieldBook {
         let metadata = try? photo.metadata?.decode(PhotoCaptureMetadata.self)
         let first = Int(nextPartID(prefix: "F").dropFirst(2)) ?? 1
         let parts = detections.enumerated().map { offset, item in
-            Part(id: String(format: "F-%03d", first + offset), name: item.name, wall: metadata?.wall ?? "",
+            Part(id: String(format: "F-%03d", first + offset), name: item.name, wall: metadata?.wall ?? item.spatial?.wallLabel ?? "",
                  position: metadata?.position ?? "", kind: item.name, typeSource: "Billedforslag · YOLOE",
                  condition: "Ikke vurderet", photo: photo.assetPath,
                  detection: DetectionReference(photoID: photo.id, detection: item))

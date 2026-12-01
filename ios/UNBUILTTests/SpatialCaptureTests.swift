@@ -1,0 +1,202 @@
+import ImageIO
+import XCTest
+@testable import UNBUILT
+import simd
+#if !targetEnvironment(simulator)
+import ARKit
+#endif
+
+final class SpatialCaptureTests: XCTestCase {
+    let epoch = UUID()
+    private func transform(_ x: Float = 0, _ y: Float = 0, _ z: Float = 0) -> [Float] {
+        var pose = matrix_identity_float4x4
+        pose.columns.3 = SIMD4(x, y, z, 1)
+        return pose.columnMajor
+    }
+    private func makeFrame() -> FrameEvidence {
+        FrameEvidence(epochID: epoch, frameTimestamp: 12, cameraTransform: transform(1, 2, 3),
+                      intrinsics: [50, 0, 0, 0, 50, 0, 50, 40, 1],
+                      sensorWidth: 100, sensorHeight: 80, sensorToUpright: 6, geometryPath: "")
+    }
+    private func surface(_ category: String, _ id: UUID, _ parent: UUID? = nil, width: Float = 4) -> ScanSurface {
+        ScanSurface(id: id, category: category, parentID: parent, confidence: "high",
+                    dimensionsMeters: SIMD3(width, 3, 0), transform: transform(1, 2, 0.9), isCurved: false)
+    }
+    private func detection(_ label: String, box: CGRect = CGRect(x: 0.15, y: 0.6, width: 0.2, height: 0.2)) -> Detection {
+        Detection(index: 0, label: label, confidence: 0.9, box: box)
+    }
+
+    func testPortraitDetectionUsesAlignedSensorDepthAndTranslatedCamera() throws {
+        var mm = [UInt16](repeating: 0, count: 100 * 80)
+        for y in 53...68 { for x in 60...80 { mm[y * 100 + x] = UInt16(2000).littleEndian } }
+        let depth = KeyframeDepth(schema: "lidar-depth-mm/1", width: 100, height: 80,
+                                  millimetersLE: mm.withUnsafeBytes { Data($0) })
+        let wall = UUID()
+        let projector = SpatialProjector(frame: makeFrame(), depth: depth, surfaces: [surface("wall", wall)])
+        let result = try XCTUnwrap(projector.location(for: detection("radiator")))
+        XCTAssertEqual(result.worldMeters.x, 1.8, accuracy: 0.001)
+        XCTAssertEqual(result.worldMeters.y, 1.2, accuracy: 0.001)
+        XCTAssertEqual(result.worldMeters.z, 1, accuracy: 0.001)
+        XCTAssertEqual(result.wallID, wall)
+        XCTAssertEqual(result.epochID, epoch)
+        XCTAssertEqual(result.method, "scene-depth")
+        XCTAssertNil(projector.location(for: detection("radiator", box: CGRect(x: 0.6, y: 0.1, width: 0.15, height: 0.15))))
+    }
+
+    func testAbsentDepthCanUseOnlyUnambiguousMatchingStructuralSurface() throws {
+        let wall = UUID(), door = UUID()
+        let surfaces = [surface("wall", wall), surface("door", door, wall, width: 0.9)]
+        let observedDoor = detection("door", box: CGRect(x: 0.08, y: 0.39, width: 0.84, height: 0.22))
+        let projector = SpatialProjector(frame: makeFrame(), depth: nil, surfaces: surfaces)
+        XCTAssertNil(projector.location(for: detection("radiator")))
+        XCTAssertNil(projector.location(for: detection("window")))
+        let result = try XCTUnwrap(projector.location(for: observedDoor))
+        XCTAssertEqual(result.wallID, wall)
+        XCTAssertEqual(result.surfaceID, door)
+        XCTAssertEqual(result.worldMeters.z, 0.9, accuracy: 0.001)
+        XCTAssertEqual(result.method, "roomplan-surface")
+        let ambiguous = SpatialProjector(frame: makeFrame(), depth: nil, surfaces: surfaces + [surface("door", UUID(), wall, width: 0.9)])
+        XCTAssertNil(ambiguous.location(for: observedDoor))
+        XCTAssertNil(projector.location(for: detection("door", box: CGRect(x: 0.45, y: 0.45, width: 0.06, height: 0.06))))
+    }
+
+    @MainActor
+    func testRealYOLOResultCarriesPerDetectionSpatialEvidenceThroughCatalogue() async throws {
+        let book = FieldBook(demoOnly: true)
+        let projectID = try XCTUnwrap(book.projects.last?.id)
+        let roomID = try XCTUnwrap(book.startRoom(projectID))
+        let motor = try XCTUnwrap(book.motor)
+        let wall = ScanSurface(id: UUID(), category: "wall", parentID: nil, confidence: "high",
+                               dimensionsMeters: SIMD3(8, 6, 0), transform: transform(0, 0, -2.12), isCurved: false)
+        try book.saveRoomGeometry(RoomGeometry(schema: "roomplan-surfaces/1", epochID: epoch, roomID: roomID,
+                                               updatedAt: Date(), surfaces: [wall]), projectID: projectID)
+        let reference = try XCTUnwrap(book.room(projectID, roomID)?.geometry?.first)
+        let photoID = UUID()
+        let depthPath = "spatial/\(roomID.uuidString)/\(epoch.uuidString)/\(photoID.uuidString).depth.json"
+        let samples = [UInt16](repeating: UInt16(2000).littleEndian, count: 100 * 80)
+        let depth = KeyframeDepth(schema: "lidar-depth-mm/1", width: 100, height: 80,
+                                  millimetersLE: samples.withUnsafeBytes { Data($0) })
+        try motor.writeSpatial(depth, at: depthPath)
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "music-room", withExtension: "jpg"))
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let width = Float(image.width), height = Float(image.height)
+        let frame = FrameEvidence(epochID: epoch, frameTimestamp: 4, cameraTransform: transform(),
+                                  intrinsics: [width, 0, 0, 0, width, 0, width / 2, height / 2, 1],
+                                  sensorWidth: image.width, sensorHeight: image.height, sensorToUpright: 1,
+                                  geometryPath: reference.assetPath, depthPath: depthPath)
+        let metadata = PhotoCaptureMetadata(source: "Test", spatial: try MotorPayload(schema: FrameEvidence.schema, value: frame))
+        try await book.ingest(Data(contentsOf: url), photoID: photoID, projectID: projectID, roomID: roomID, metadata: metadata)
+        let job = try XCTUnwrap(book.photoJobs[roomID]?.first)
+        XCTAssertEqual(job.state, .done, job.error ?? "")
+        let result = try XCTUnwrap(book.photoResults[job.id]).result.decode([Detection].self)
+        let locations = result.filter { $0.label == "radiator" }.compactMap(\.spatial)
+        XCTAssertGreaterThanOrEqual(locations.count, 2)
+        XCTAssertTrue(locations.allSatisfy { $0.epochID == epoch && $0.wallID == wall.id && $0.method == "scene-depth" })
+        let xs = locations.map { $0.worldMeters.x }
+        XCTAssertGreaterThan((xs.max() ?? 0) - (xs.min() ?? 0), 0.5)
+        let parts = try XCTUnwrap(book.room(projectID, roomID)).parts.compactMap(\.detection)
+        XCTAssertEqual(parts.filter { $0.detection.label == "radiator" }.compactMap { $0.detection.spatial }, locations)
+    }
+
+    @MainActor
+    func testRepeatedGeometryUpdatesPreserveTheOpeningIDAndWidthProvenanceAcrossReopen() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func open() -> FieldBook { FieldBook(openMotor: { try LocalMotor(directory: dir) }, legacyDefaults: nil) }
+        var book: FieldBook? = open()
+        let projectID = try XCTUnwrap(book?.projects.last?.id)
+        let roomID = try XCTUnwrap(book?.startRoom(projectID))
+        let wall = UUID(), door = UUID()
+        func geometry(_ width: Float) -> RoomGeometry {
+            RoomGeometry(schema: "roomplan-surfaces/1", epochID: epoch, roomID: roomID, updatedAt: Date(),
+                         surfaces: [surface("wall", wall), surface("door", door, wall, width: width)])
+        }
+        try book?.saveRoomGeometry(geometry(0.9), projectID: projectID)
+        let first = try XCTUnwrap(book?.room(projectID, roomID)?.parts.first)
+        XCTAssertEqual(first.width, 90)
+        XCTAssertEqual(first.widthSource, "Estimat · RoomPlan")
+        try book?.saveRoomGeometry(geometry(0.91), projectID: projectID)
+        XCTAssertEqual(book?.room(projectID, roomID)?.parts.first?.width, 91)
+        _ = book?.updateRoom(projectID, roomID) {
+            $0.parts[0].name = "Dør til gården"
+            $0.parts[0].width = 89
+            $0.parts[0].widthSource = "Målt med målebånd"
+        }
+        try book?.saveRoomGeometry(geometry(0.92), projectID: projectID)
+        book = nil
+        let reopened = open()
+        let room = try XCTUnwrap(reopened.room(projectID, roomID))
+        XCTAssertEqual(room.parts.map(\.id), [first.id])
+        XCTAssertEqual(room.parts.first?.width, 89)
+        XCTAssertEqual(room.parts.first?.name, "Dør til gården")
+        XCTAssertEqual(room.parts.first?.geometry?.surfaceID, door)
+        XCTAssertEqual(room.geometry?.count, 1)
+        let url = try XCTUnwrap(reopened.motor).spatialURL(for: XCTUnwrap(room.geometry?.first?.assetPath))
+        let saved = try JSONDecoder().decode(RoomGeometry.self, from: Data(contentsOf: url))
+        XCTAssertEqual(saved.surfaces.last?.dimensionsMeters.x, 0.92)
+    }
+}
+
+final class SpatialCaptureDeviceTests: XCTestCase {
+    @MainActor
+    func testLiveRoomFramePersistsAndRunsDetection() async throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("Kræver fysisk LiDAR-kamera.")
+        #else
+        XCTAssertTrue(RoomScannerSheet.supported, "Testen kræver en iPhone med LiDAR.")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = FieldBook(openMotor: { try LocalMotor(directory: dir) }, legacyDefaults: nil)
+        let projectID = try XCTUnwrap(book.projects.last?.id)
+        let roomID = try XCTUnwrap(book.startRoom(projectID))
+        let scanner = RoomScanner(book: book, projectID: projectID, roomID: roomID)
+        defer { scanner.stop() }
+        try await scanner.start(automatic: false)
+        let deadline = Date().addingTimeInterval(45)
+        while Date() < deadline {
+            if scanner.ended { throw MotorError(scanner.status) }
+            if let frame = scanner.arSession?.currentFrame, case .normal = frame.camera.trackingState,
+               frame.sceneDepth?.confidenceMap != nil { break }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        XCTAssertNotNil(scanner.arSession?.currentFrame?.sceneDepth, "Ret telefonen mod en oplyst væg og bevæg den langsomt. " + scanner.status)
+        let id = try await scanner.captureCurrentFrame()
+        scanner.stop()
+        let reopened = FieldBook(openMotor: { try LocalMotor(directory: dir) }, legacyDefaults: nil)
+        let job = try XCTUnwrap(reopened.photoJobs[roomID]?.first { $0.photo.id == id })
+        XCTAssertEqual(job.task, PhotoAnalysis.detectionTask.task)
+        XCTAssertEqual(job.state, .done, job.error ?? "")
+        let observation = try XCTUnwrap(reopened.photoResults[job.id])
+        XCTAssertEqual(observation.result.schema, PhotoAnalysis.detectionsSchema)
+        let detections = try observation.result.decode([Detection].self)
+        let motor = try XCTUnwrap(reopened.motor)
+        let projector = try XCTUnwrap(motor.projector(for: job.photo))
+        let frame = projector.frame
+        XCTAssertEqual(frame.epochID, scanner.epochID)
+        XCTAssertEqual(frame.cameraTransform.count, 16)
+        XCTAssertTrue(frame.cameraTransform.allSatisfy(\.isFinite))
+        XCTAssertEqual(frame.intrinsics.count, 9)
+        XCTAssertGreaterThan(frame.intrinsics[0], 0)
+        XCTAssertGreaterThan(frame.frameTimestamp, 0)
+        XCTAssertEqual(frame.sensorToUpright, CGImagePropertyOrientation.right.rawValue)
+        let depth = try XCTUnwrap(projector.depth)
+        XCTAssertEqual(depth.millimetersLE.count, depth.width * depth.height * 2)
+        let original = try motor.assetURL(for: job.photo.assetPath)
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(original as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any]
+        XCTAssertEqual(properties?[kCGImagePropertyOrientation as String] as? Int ?? 1, 1)
+        XCTAssertEqual(image.width, frame.sensorHeight)
+        XCTAssertEqual(image.height, frame.sensorWidth)
+        let reference = try XCTUnwrap(reopened.room(projectID, roomID)?.geometry?.first)
+        XCTAssertEqual(reference.epochID, frame.epochID)
+        XCTAssertTrue(frame.geometryPath.hasSuffix(id.uuidString + ".room.json"))
+        XCTAssertNotEqual(reference.assetPath, frame.geometryPath)
+        let report = XCTAttachment(string: "ARKit \(frame.sensorWidth)×\(frame.sensorHeight), LiDAR \(depth.width)×\(depth.height), gemt original \(image.width)×\(image.height), YOLO-resultater \(detections.count), RoomPlan-flader \(projector.surfaces.count).")
+        report.name = "Fysisk kamera til lokalt katalog"
+        report.lifetime = .keepAlways
+        add(report)
+        #endif
+    }
+}

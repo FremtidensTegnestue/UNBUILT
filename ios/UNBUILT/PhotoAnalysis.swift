@@ -19,6 +19,7 @@ struct Detection: Codable, Hashable {
     let confidence: Double
     /// Coordinates relative to the upright original, with the origin at the top left.
     let box: CGRect
+    var spatial: SpatialLocation?
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(index)
@@ -101,7 +102,11 @@ actor PhotoAnalysis {
                     let url = try motor.assetURL(for: job.photo.assetPath)
                     let result: MotorPayload
                     if job.task == Self.detectionTask.task {
-                        result = try MotorPayload(schema: Self.detectionsSchema, value: detections(url))
+                        var items = try detections(url)
+                        if let projector = try motor.projector(for: job.photo) {
+                            for index in items.indices { items[index].spatial = projector.location(for: items[index]) }
+                        }
+                        result = try MotorPayload(schema: Self.detectionsSchema, value: items)
                     } else {
                         result = try MotorPayload(schema: Self.textSchema, value: textLines(url))
                     }

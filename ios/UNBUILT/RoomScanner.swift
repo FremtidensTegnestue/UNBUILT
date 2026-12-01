@@ -1,0 +1,384 @@
+import SwiftUI
+#if !targetEnvironment(simulator)
+import ARKit
+import AVFoundation
+import CoreImage
+import MetalKit
+import RoomPlan
+#endif
+
+struct RoomScannerSheet: View {
+    let book: FieldBook
+    let projectID: UUID
+    let roomID: UUID
+    @State private var attemptID = UUID()
+
+    static var supported: Bool {
+        #if targetEnvironment(simulator)
+        false
+        #else
+        RoomCaptureSession.isSupported && ARWorldTrackingConfiguration.isSupported
+        #endif
+    }
+
+    var body: some View {
+        #if targetEnvironment(simulator)
+        Text("Rumscanning kræver en iPhone med LiDAR.")
+        #else
+        RoomScannerScreen(book: book, projectID: projectID, roomID: roomID) { attemptID = UUID() }
+            .id(attemptID)
+        #endif
+    }
+}
+
+#if !targetEnvironment(simulator)
+@MainActor
+final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate, ARSessionDelegate {
+    let epochID = UUID()
+    private let book: FieldBook
+    private let projectID: UUID
+    private let roomID: UUID
+    @Published private(set) var arSession: ARSession?
+    @Published private(set) var status = "Starter kamera …"
+    @Published private(set) var normalTracking = false
+    @Published private(set) var isSaving = false
+    @Published private(set) var savedPhotos = 0
+    @Published private(set) var surfaceCount = 0
+    private var session: RoomCaptureSession?
+    @Published private(set) var ended = false
+    private var polling: Task<Void, Never>?
+    private var latestRoom: CapturedRoom?
+    private var lastGeometry: RoomGeometry?
+    private var geometryChanged = false
+    private var lastGeometrySave = Date.distantPast
+    private var lastPose: simd_float4x4?
+    private var lastTimestamp = -Double.infinity
+    private var guidance = "Bevæg dig langsomt langs væggene."
+
+    init(book: FieldBook, projectID: UUID, roomID: UUID) {
+        self.book = book
+        self.projectID = projectID
+        self.roomID = roomID
+    }
+
+    func start(automatic: Bool = true) async throws {
+        guard !ended, session == nil, RoomScannerSheet.supported else { throw MotorError("Rumscanning kræver LiDAR.") }
+        guard await AVCaptureDevice.requestAccess(for: .video) else {
+            throw MotorError("Giv adgang til kameraet i Indstillinger, eller fortsæt med fotos og manuel registrering.")
+        }
+        try Task.checkCancellation()
+        guard !ended else { throw CancellationError() }
+        // Register the coordinate system before a frame can refer to it, including scans with no surfaces yet.
+        try persistGeometry()
+        let ar = ARSession()
+        ar.delegate = self
+        let tracking = ARWorldTrackingConfiguration()
+        tracking.worldAlignment = .gravity
+        if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) { tracking.frameSemantics.insert(.sceneDepth) }
+        ar.run(tracking)
+        let session = RoomCaptureSession(arSession: ar)
+        session.delegate = self
+        self.session = session
+        self.arSession = ar
+        var configuration = RoomCaptureSession.Configuration()
+        configuration.isCoachingEnabled = true
+        session.run(configuration: configuration)
+        polling = Task { [weak self] in
+            while !Task.isCancelled {
+                guard self != nil else { return }
+                self?.tick(automatic: automatic)
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+    }
+
+    private func tick(automatic: Bool) {
+        guard !ended, let frame = arSession?.currentFrame else { return }
+        guard case .normal = frame.camera.trackingState else {
+            normalTracking = false
+            status = "Finder kamerastillingen. Bevæg telefonen langsomt."
+            return
+        }
+        normalTracking = true
+        status = guidance
+        if geometryChanged && Date().timeIntervalSince(lastGeometrySave) >= 3 {
+            do { try persistGeometry() } catch { stop(reason: error.localizedDescription); return }
+        }
+        guard automatic, !isSaving, savedPhotos < 24, frame.timestamp - lastTimestamp >= 4 else { return }
+        let pose = frame.camera.transform
+        if let lastPose {
+            let walked = simd_distance(lastPose.columns.3.xyz, pose.columns.3.xyz)
+            let facing = simd_dot(lastPose.columns.2.xyz, pose.columns.2.xyz)
+            guard walked >= 0.45 || facing < cos(25 * Float.pi / 180) else { return }
+        }
+        Task {
+            do { _ = try await captureCurrentFrame() }
+            catch { if !ended { stop(reason: error.localizedDescription) } }
+        }
+    }
+
+    /// The deliberate shutter, automatic keyframes and hardware smoke test use this acquisition path.
+    func captureCurrentFrame() async throws -> UUID {
+        guard !ended, !isSaving, let frame = arSession?.currentFrame,
+              case .normal = frame.camera.trackingState, let motor = book.motor else {
+            throw MotorError("Vent, til kameraet har fundet sin position.")
+        }
+        isSaving = true
+        defer { isSaving = false }
+        let photoID = UUID()
+        let pose = frame.camera.transform, timestamp = frame.timestamp
+        lastPose = pose
+        lastTimestamp = timestamp
+        if geometryChanged { try persistGeometry() }
+        guard let geometry = lastGeometry else { throw MotorError("Scanningen mangler et koordinatsystem.") }
+        let folder = "spatial/\(roomID.uuidString)/\(epochID.uuidString)"
+        let evidence = try await Self.encode(frame, folder: folder, geometry: geometry, photoID: photoID, motor: motor)
+        try await book.ingest(evidence.0, photoID: photoID, projectID: projectID, roomID: roomID,
+                              fileExtension: "jpg", metadata: evidence.1)
+        savedPhotos += 1
+        return photoID
+    }
+
+    private static let imageContext = CIContext(options: [.cacheIntermediates: false])
+
+    private static func encode(_ frame: ARFrame, folder: String, geometry: RoomGeometry, photoID: UUID, motor: LocalMotor)
+        async throws -> (Data, PhotoCaptureMetadata) {
+        let context = imageContext
+        return try await Task.detached(priority: .userInitiated) {
+            // The iPhone UI is portrait locked; the rear AR camera supplies landscape sensor pixels.
+            let rotation = CGImagePropertyOrientation.right
+            let upright = CIImage(cvPixelBuffer: frame.capturedImage).oriented(rotation)
+                .settingProperties([kCGImagePropertyOrientation as String: CGImagePropertyOrientation.up.rawValue])
+            guard let bytes = context.jpegRepresentation(of: upright, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                        options: [:]) else { throw MotorError("Kamerabilledet kunne ikke gemmes.") }
+            let camera = frame.camera
+            let k = camera.intrinsics
+            let snapshotPath = folder + "/" + photoID.uuidString + ".room.json"
+            try motor.writeSpatial(geometry, at: snapshotPath)
+            var evidence = FrameEvidence(epochID: geometry.epochID, frameTimestamp: frame.timestamp, cameraTransform: camera.transform.columnMajor,
+                                         intrinsics: (0..<3).flatMap { [k[$0].x, k[$0].y, k[$0].z] },
+                                         sensorWidth: Int(camera.imageResolution.width), sensorHeight: Int(camera.imageResolution.height),
+                                         sensorToUpright: rotation.rawValue, geometryPath: snapshotPath)
+            if let data = frame.sceneDepth, let depth = copyDepth(data) {
+                let path = folder + "/" + photoID.uuidString + ".depth.json"
+                try motor.writeSpatial(depth, at: path)
+                evidence.depthPath = path
+            }
+            let time = Date(timeIntervalSinceNow: frame.timestamp - ProcessInfo.processInfo.systemUptime)
+            return (bytes, PhotoCaptureMetadata(source: "Rumscanning", capturedAt: time,
+                                                spatial: try MotorPayload(schema: FrameEvidence.schema, value: evidence)))
+        }.value
+    }
+
+    private nonisolated static func copyDepth(_ data: ARDepthData) -> KeyframeDepth? {
+        let map = data.depthMap
+        guard let confidence = data.confidenceMap,
+              CVPixelBufferGetPixelFormatType(map) == kCVPixelFormatType_DepthFloat32,
+              CVPixelBufferGetPixelFormatType(confidence) == kCVPixelFormatType_OneComponent8 else { return nil }
+        let w = CVPixelBufferGetWidth(map), h = CVPixelBufferGetHeight(map)
+        guard w == CVPixelBufferGetWidth(confidence), h == CVPixelBufferGetHeight(confidence),
+              CVPixelBufferLockBaseAddress(map, .readOnly) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(map, .readOnly) }
+        guard CVPixelBufferLockBaseAddress(confidence, .readOnly) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(confidence, .readOnly) }
+        guard let depthBase = CVPixelBufferGetBaseAddress(map), let confidenceBase = CVPixelBufferGetBaseAddress(confidence) else { return nil }
+        var values = [UInt16](repeating: 0, count: w * h)
+        for y in 0..<h {
+            let row = depthBase.advanced(by: y * CVPixelBufferGetBytesPerRow(map)).assumingMemoryBound(to: Float.self)
+            let quality = confidenceBase.advanced(by: y * CVPixelBufferGetBytesPerRow(confidence)).assumingMemoryBound(to: UInt8.self)
+            for x in 0..<w where quality[x] == ARConfidenceLevel.high.rawValue && row[x] >= 0.15 && row[x] <= 8 {
+                values[y * w + x] = UInt16((row[x] * 1000).rounded()).littleEndian
+            }
+        }
+        return KeyframeDepth(schema: "lidar-depth-mm/1", width: w, height: h, millimetersLE: values.withUnsafeBytes { Data($0) })
+    }
+
+    func stop(reason: String? = nil) {
+        guard !ended else { return }
+        ended = true
+        polling?.cancel()
+        polling = nil
+        session?.stop(pauseARSession: true)
+        arSession?.pause()
+        arSession = nil
+        session = nil
+        normalTracking = false
+        status = reason ?? "Scanningen er stoppet."
+        if geometryChanged {
+            do { try persistGeometry() } catch { status = error.localizedDescription; book.storageError = status }
+        }
+    }
+
+    private func persistGeometry() throws {
+        let surfaces: [ScanSurface]
+        if let room = latestRoom {
+            let all = room.walls + room.doors + room.windows + room.openings + room.floors
+            surfaces = all.map { surface in
+                let category: String = switch surface.category {
+                case .wall: "wall"; case .door: "door"; case .window: "window"; case .opening: "opening"; case .floor: "floor"
+                @unknown default: "unknown"
+                }
+                let confidence: String = switch surface.confidence {
+                case .high: "high"; case .medium: "medium"; case .low: "low"; @unknown default: "low"
+                }
+                return ScanSurface(id: surface.identifier, category: category, parentID: surface.parentIdentifier,
+                                   confidence: confidence, dimensionsMeters: surface.dimensions, transform: surface.transform.columnMajor,
+                                   isCurved: surface.curve != nil, polygon: surface.polygonCorners,
+                                   curve: surface.curve.map {
+                                       ScanCurve(centerMeters: $0.center, radiusMeters: $0.radius,
+                                                 startRadians: $0.startAngle.converted(to: .radians).value,
+                                                 endRadians: $0.endAngle.converted(to: .radians).value)
+                                   })
+            }
+        } else { surfaces = [] }
+        let geometry = RoomGeometry(schema: "roomplan-surfaces/1", epochID: epochID, roomID: roomID, updatedAt: Date(), surfaces: surfaces)
+        try book.saveRoomGeometry(geometry, projectID: projectID)
+        lastGeometry = geometry
+        geometryChanged = false
+        surfaceCount = surfaces.count
+        lastGeometrySave = Date()
+    }
+
+    nonisolated func captureSession(_ session: RoomCaptureSession, didUpdate room: CapturedRoom) {
+        Task { @MainActor in
+            guard self.session === session, !ended else { return }
+            latestRoom = room
+            geometryChanged = true
+        }
+    }
+
+    nonisolated func captureSession(_ session: RoomCaptureSession, didProvide instruction: RoomCaptureSession.Instruction) {
+        Task { @MainActor in
+            guard self.session === session else { return }
+            guidance = switch instruction {
+            case .moveCloseToWall: "Gå tættere på væggen."
+            case .moveAwayFromWall: "Træd lidt tilbage fra væggen."
+            case .slowDown: "Bevæg telefonen langsommere."
+            case .turnOnLight: "Tænd mere lys i rummet."
+            case .lowTexture: "Ret kameraet mod tydelige kanter."
+            case .normal: "Følg væggene med kameraet."
+            @unknown default: "Bevæg dig langsomt langs væggene."
+            }
+        }
+    }
+
+    nonisolated func captureSession(_ session: RoomCaptureSession, didEndWith data: CapturedRoomData, error: Error?) {
+        Task { @MainActor in
+            guard self.session === session else { return }
+            stop(reason: error.map(Self.guidanceForFailure) ?? "Rumscanningen sluttede.")
+        }
+    }
+    nonisolated func sessionWasInterrupted(_ session: ARSession) {
+        Task { @MainActor in
+            if arSession === session { stop(reason: "Scanningen blev afbrudt. Åbn rumscanningen igen for at fortsætte.") }
+        }
+    }
+    nonisolated func session(_ session: ARSession, didFailWithError error: Error) {
+        Task { @MainActor in if arSession === session { stop(reason: Self.guidanceForFailure(error)) } }
+    }
+
+    private static func guidanceForFailure(_ error: Error) -> String {
+        if let roomError = error as? RoomCaptureSession.CaptureError {
+            switch roomError {
+            case .deviceTooHot: return "Telefonen er for varm. Lad den køle af, eller fortsæt med fotos."
+            case .exceedSceneSizeLimit: return "Området er for stort. Start en ny scanning af en mindre del af rummet."
+            case .worldTrackingFailure: return "Kameraet mistede sin position. Ret det mod en oplyst væg med tydelige detaljer, og bevæg telefonen langsomt."
+            default: break
+            }
+        }
+        if (error as NSError).domain == ARError.errorDomain {
+            return "Kameraet mistede sin position. Ret det mod en oplyst væg med tydelige detaljer, og bevæg telefonen langsomt."
+        }
+        return "Rumscanningen blev afbrudt. Prøv igen, eller fortsæt med fotos fra rummet."
+    }
+}
+
+private struct RoomScannerScreen: View {
+    @StateObject private var scanner: RoomScanner
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var failure: String?
+    let restart: () -> Void
+
+    init(book: FieldBook, projectID: UUID, roomID: UUID, restart: @escaping () -> Void) {
+        self.restart = restart
+        _scanner = StateObject(wrappedValue: RoomScanner(book: book, projectID: projectID, roomID: roomID))
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                Color.black
+                if let ar = scanner.arSession { RoomCameraPreview(session: ar) }
+            }
+            Text(scanner.ended ? scanner.status : failure ?? scanner.status).multilineTextAlignment(.center)
+            Text("\(scanner.savedPhotos) fotos · \(scanner.surfaceCount) flader").font(.footnote).monospacedDigit()
+            HStack {
+                Button(scanner.ended ? "Tilbage til rummet" : "Afslut scanning") { scanner.stop(); dismiss() }
+                if scanner.ended {
+                    Button("Start scanning igen", action: restart).buttonStyle(.borderedProminent)
+                } else {
+                    Button(scanner.isSaving ? "Gemmer …" : "Gem vægfoto") {
+                        Task {
+                            do { _ = try await scanner.captureCurrentFrame(); failure = nil }
+                            catch { failure = error.localizedDescription }
+                        }
+                    }.buttonStyle(.borderedProminent).disabled(!scanner.normalTracking || scanner.isSaving)
+                }
+            }.padding(.bottom)
+        }
+        .background(.black).foregroundStyle(.white)
+        .task {
+            do { try await scanner.start() }
+            catch is CancellationError {}
+            catch { scanner.stop(reason: error.localizedDescription) }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { scanner.stop(reason: "Scanningen blev sat på pause. Åbn rumscanningen igen for at fortsætte.") }
+        }
+        .onDisappear { scanner.stop() }
+    }
+}
+
+/// Displays the exact shared session's captured image without installing another ARSession delegate.
+private struct RoomCameraPreview: UIViewRepresentable {
+    let session: ARSession
+    func makeCoordinator() -> Renderer { Renderer(session: session) }
+    func makeUIView(context: Context) -> MTKView {
+        let renderer = context.coordinator
+        let view = MTKView(frame: .zero, device: renderer.device)
+        view.framebufferOnly = false
+        view.preferredFramesPerSecond = 24
+        view.delegate = renderer
+        return view
+    }
+    func updateUIView(_ view: MTKView, context: Context) {}
+
+    final class Renderer: NSObject, MTKViewDelegate {
+        let device = MTLCreateSystemDefaultDevice()
+        let session: ARSession
+        let queue: MTLCommandQueue?
+        let context: CIContext?
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        init(session: ARSession) {
+            self.session = session
+            queue = device?.makeCommandQueue()
+            context = device.map { CIContext(mtlDevice: $0, options: [.cacheIntermediates: false]) }
+        }
+        func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+        func draw(in view: MTKView) {
+            guard let frame = session.currentFrame, let drawable = view.currentDrawable, let context,
+                  let buffer = queue?.makeCommandBuffer() else { return }
+            let image = CIImage(cvPixelBuffer: frame.capturedImage).oriented(.right)
+            let bounds = CGRect(origin: .zero, size: view.drawableSize)
+            let scale = max(bounds.width / image.extent.width, bounds.height / image.extent.height)
+            let scaled = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            let crop = CGRect(x: scaled.extent.midX - bounds.width / 2, y: scaled.extent.midY - bounds.height / 2,
+                              width: bounds.width, height: bounds.height)
+            context.render(scaled, to: drawable.texture, commandBuffer: buffer, bounds: crop, colorSpace: colorSpace)
+            buffer.present(drawable)
+            buffer.commit()
+        }
+    }
+}
+#endif

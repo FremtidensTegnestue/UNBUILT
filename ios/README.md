@@ -28,11 +28,23 @@ Rust-testene køres fra repo-roden med `cargo test --locked --manifest-path moto
 
 **Skovvang Skole** og **Registrér eksempel** viser fortsat prøvekataloget. Her kan du afprøve dubletter, fælles type, søgning og deling. Skoleinteriøret på startsiden er et AI-genereret illustrationsfoto. Prøvekatalogets dokumentationsbilleder stammer fra [skærmmockupperne](../mockups/skaerme).
 
+### Scan med LiDAR
+
+Åbn et igangværende rum på en iPhone med LiDAR og vælg **Scan rum med LiDAR**. Giv kameraadgang, ret telefonen mod en oplyst væg med tydelige detaljer og bevæg den langsomt. Kameraet viser samme AR-session som RoomPlan. Når sporingen er stabil, tager appen et første vægfoto. Derefter kræver et automatisk foto mindst fire sekunder og en bevægelse på 45 cm eller en drejning på 25 grader. Appen behandler ét foto ad gangen og tager højst 24 automatisk pr. scanning. **Gem vægfoto** udløser et ekstra foto. **Afslut scanning** gemmer de seneste flader og bringer dig tilbage til rummet. Efter en afbrydelse kan **Start scanning igen** åbne kameraet i samme rum. Hver start har sit eget koordinatsystem.
+
+RoomPlan foreslår døre og vinduer med estimeret bredde. Vælg målemetode i delens redigering, når du har kontrolleret bredden. På telefoner uden LiDAR og i simulatoren kan rummet stadig registreres med fotos og manuelle dele.
+
 ### Fotodata til rumregistrering og eksport
 
 `FieldBook.ingest(_:photoID:projectID:roomID:partID:fileExtension:metadata:)` tager originale billedbytes og en stabil optagelsesidentitet. `PhotoCaptureMetadata` rummer kilde, registreringstidspunkt, væg, placering og valgfri versionsmærket `spatial`-dokumentation. Angiv bygningsdelens ID ved mærkeplader. Monteringen af kataloget fra gennemførte resultater sker også ved appstart. Forslag identificeres ved foto-ID og detektionens indeks i det gemte resultat.
 
 `LocalMotor.jobs(roomID:)` giver foto-ID, filreference og optagelsesmetadata for hvert job. Behandl hver original én gang pr. foto-ID. `assetURL(for:)` slår originalen op. `observations(roomID:)` giver resultater og modelrevision. `building-part-boxes/1` indeholder `[Detection]` med normaliserede bokse fra øverste venstre hjørne i det orienterede foto. `nameplate-lines/1` indeholder `[RecognizedLine]` med tekst, sikkerhed og boks. En bekræftelse fra **Brug tekstforslag** gemmer foto-ID i `Part.plateConfirmationPhotoID`. Tomme resultater er også afsluttede observationer.
+
+Et scanningsfoto har metadata med skemaet `arkit-keyframe/1`. Det indeholder AR-tidsstempel, sessions-ID (`epochID`), kamerastilling i meter, kameraintrinsics, sensorens opløsning og den EXIF-rotation, som allerede er anvendt på den gemte JPEG. Matricerne er kolonneordnede. ARKit bruger højrehåndskoordinater med lodret y-akse og kameraet vendt langs lokal negativ z. Sammenlign punkter inden for samme `epochID`.
+
+`Room.geometry` refererer til en lokal `spatial/<rum>/<epoch>/room.json` pr. scanning. Skemaet `roomplan-surfaces/1` indeholder den seneste geometriske scanning med flader, ID, forældre-ID, transform, mål i meter, polygon og konfidens. `FrameEvidence.geometryPath` peger på en separat kopi af de flader, som var kendt, da netop dette foto blev taget. `FrameEvidence.depthPath` peger på en valgfri dybdefil fra samme AR-billede. I `lidar-depth-mm/1` er dybdepixel lagret rækkevist i sensorretningen som Base64-kodede little-endian UInt16-millimeter. Nul angiver manglende eller utilstrækkeligt pålidelig dybde. `LocalMotor.spatialURL(for:)` åbner begge filtyper.
+
+En detektion kan have `spatial.worldMeters`, `epochID`, `method`, `wallID` og `surfaceID`. Metoden `scene-depth` bruger samstemmende LiDAR-målinger ved boksens midte. `roomplan-surface` kræver en enkelt dør- eller vinduesflade af samme kategori, som stemmer med billedboksen. Uden brugbar måling bevares billedforslaget med sin boks. Geometriske katalogdele har `Part.geometry` med metoden `roomplan-center`. Et vidvinkelbillede og et geometrisk forslag kan dokumentere samme åbning.
 
 ### Model, kilder og eksport
 
@@ -66,3 +78,14 @@ Byggeressourcen er pakken `yoloe-26s-seg.mlpackage` under navnet `ios/UNBUILT/Mo
 ## Test
 
 **Product → Test** kører Swift-test af Rust-broen, migration, billedanalyse og feltbesøgets brugerflade. På simulatoren opretter fotoimporttestene et vægfoto, et læsbart nærfoto og et billede uden fund i testtelefonens Fotos-bibliotek. De vælger billederne gennem iOS’ billedvælger, bekræfter et tekstforslag og genåbner originalerne efter genstart. UI-testene bruger et separat lokalt katalog og gendanner egne eksempler ved teststart.
+
+Kør den fysiske sensortest på en tilsluttet, låst op LiDAR-iPhone med udviklersignering. Peg kameraet mod en oplyst væg og bevæg det langsomt under testen. Indsæt telefonens destinations-ID og det lokale signeringsteam i miljøvariablerne.
+
+```sh
+xcodebuild -project ios/UNBUILT.xcodeproj -scheme UNBUILT \
+  -destination "id=$PHONE_UDID" DEVELOPMENT_TEAM="$SIGNING_TEAM" \
+  -parallel-testing-enabled NO \
+  -only-testing:UNBUILTTests/SpatialCaptureDeviceTests/testLiveRoomFramePersistsAndRunsDetection test
+```
+
+Testen genåbner et separat testkatalog og kontrollerer et faktisk AR-billede, dybdefilen, kamerastillingen og et gennemført YOLO-job. En hel rumopmåling med døre og vinduer kræver en tur rundt i rummet.

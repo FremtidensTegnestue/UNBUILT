@@ -96,6 +96,7 @@ struct PartEditor: View {
     let room: String
     let creating: Bool
     let wallPhotos: [MotorPhoto]
+    let originalEstimatedWidth: Double?
     let save: (Part) -> Void
     @State private var draft: Part
     @State private var width: String
@@ -105,6 +106,7 @@ struct PartEditor: View {
         self.room = room
         self.creating = creating
         self.wallPhotos = wallPhotos
+        originalEstimatedWidth = part.widthSource == "Estimat · RoomPlan" ? part.width : nil
         self.save = save
         _draft = State(initialValue: part)
         _width = State(initialValue: part.width.map { $0.formatted(.number.locale(Locale(identifier: "da_DK")).grouping(.never)) } ?? "")
@@ -127,6 +129,7 @@ struct PartEditor: View {
                 field("Bredde i cm", $width).keyboardType(.decimalPad)
                 if !width.isEmpty {
                     Picker("Målemetode", selection: $draft.widthSource) {
+                        if originalEstimatedWidth != nil { Text("Estimat · RoomPlan").tag("Estimat · RoomPlan") }
                         ForEach(["Målt med målebånd", "Målt med laser", "Anslået af registrant"], id: \.self) { Text($0) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -144,6 +147,9 @@ struct PartEditor: View {
                 ActionButton("Annuller", .outline) { dismiss() }
                 ActionButton("Gem") {
                     draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if draft.widthSource == "Estimat · RoomPlan", parsedWidth != originalEstimatedWidth {
+                        draft.widthSource = "Anslået af registrant"
+                    }
                     draft.width = parsedWidth
                     save(draft)
                     dismiss()

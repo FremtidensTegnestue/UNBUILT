@@ -57,6 +57,7 @@ struct ScanView: View {
     @Environment(Navigation.self) private var navigation
     @State private var sheet: RoomSheet?
     @State private var showFinds = false
+    @State private var scanning = false
     private var walls: [PhotoJob] {
         (book.photoJobs[room.id] ?? []).filter { $0.task == PhotoAnalysis.detectionTask.task }
     }
@@ -75,6 +76,9 @@ struct ScanView: View {
                     Button("Tilføj del") { sheet = .manual }.font(.body.weight(.medium))
                         .padding(.horizontal, 12).frame(minHeight: 44)
                         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.8), lineWidth: 0.8) }
+                }
+                if RoomScannerSheet.supported {
+                    ActionButton("Scan rum med LiDAR", .cameraOutline) { scanning = true }
                 }
                 PhotoAcquisition { bytes, ext, source in
                     try await book.ingest(bytes, photoID: UUID(), projectID: pid, roomID: room.id, fileExtension: ext,
@@ -108,6 +112,9 @@ struct ScanView: View {
             }
             Button("Tilføj del") { sheet = .manual }
             Button("Annuller", role: .cancel) {}
+        }
+        .fullScreenCover(isPresented: $scanning) {
+            RoomScannerSheet(book: book, projectID: pid, roomID: room.id)
         }
         .sheet(item: $sheet) { item in
             if item == .name {
