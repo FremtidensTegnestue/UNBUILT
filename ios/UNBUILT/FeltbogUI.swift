@@ -219,6 +219,7 @@ struct DocPhoto: View {
 struct PartRow: View {
     let part: Part
     var roomName: String? = nil
+    var photoSource: Part? = nil
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var size
     @ScaledMetric(relativeTo: .headline) private var nameSize: CGFloat = 18.5
@@ -228,7 +229,7 @@ struct PartRow: View {
             let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                                                  : AnyLayout(HStackLayout(spacing: 12))
             layout {
-                DocPhoto(name: part.listPhoto, box: part.detection?.detection.box).aspectRatio(contentMode: .fill)
+                DocPhoto(name: (photoSource ?? part).listPhoto, box: (photoSource ?? part).detection?.detection.box).aspectRatio(contentMode: .fill)
                     .frame(width: 116, height: 94).clipShape(RoundedRectangle(cornerRadius: 6))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {

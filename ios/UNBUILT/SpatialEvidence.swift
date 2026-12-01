@@ -25,6 +25,8 @@ struct DetectionRay: Codable, Hashable {
     let directionUnit: SIMD3<Float>
     var intersectedWallID: UUID?
     var wallIntersectionMeters: SIMD3<Float>?
+    /// A finite wall-local bounding rectangle in world metres, starting along the horizontal edge.
+    var wallCorners: [SIMD3<Float>]?
 }
 
 struct SpatialLocation: Codable, Hashable {
@@ -112,9 +114,18 @@ extension simd_float4x4 {
 }
 
 struct SpatialProjector {
+    static let version = 2
     let frame: FrameEvidence
     let depth: KeyframeDepth?
     let surfaces: [ScanSurface]
+
+    func calibrated(_ detection: Detection) -> Detection {
+        var result = detection
+        result.viewRay = viewRay(for: detection) ?? detection.viewRay
+        result.spatial = detection.spatial ?? location(for: detection)
+        result.projectionVersion = Self.version
+        return result
+    }
 
     /// Inverse of the physical rotation applied to the saved image. Coordinates use a top-left origin.
     static func sensorPoint(_ point: CGPoint, orientation: UInt32) -> CGPoint? {
@@ -151,8 +162,36 @@ struct SpatialProjector {
                   surface.distance(to: origin + distance * direction) != nil else { continue }
             nearest = (surface.id, distance)
         }
+        let wall = nearest.flatMap { hit in surfaces.first { $0.id == hit.id } }
         return DetectionRay(epochID: frame.epochID, originMeters: origin, directionUnit: direction,
-                            intersectedWallID: nearest?.id, wallIntersectionMeters: nearest.map { origin + $0.distance * direction })
+                            intersectedWallID: nearest?.id, wallIntersectionMeters: nearest.map { origin + $0.distance * direction },
+                            wallCorners: wall.flatMap { footprint(detection.box, on: $0, pose: pose) })
+    }
+
+    private func footprint(_ box: CGRect, on surface: ScanSurface, pose: simd_float4x4) -> [SIMD3<Float>]? {
+        guard let matrix = surface.matrix else { return nil }
+        let inverse = matrix.inverse
+        let origin = (inverse * pose.columns.3).xyz
+        var left = Float.infinity, right = -Float.infinity, bottom = Float.infinity, top = -Float.infinity
+        for x in [box.minX, box.maxX] {
+            for y in [box.minY, box.maxY] {
+                guard let r = ray(CGPoint(x: x, y: y)) else { return nil }
+                let d = (inverse * (pose * SIMD4(r, 0))).xyz
+                guard abs(d.z) > 0.1 else { return nil }
+                let t = -origin.z / d.z
+                guard t > 0.15, t < 12 else { return nil }
+                let hit = origin + t * d
+                left = min(left, hit.x); right = max(right, hit.x)
+                bottom = min(bottom, hit.y); top = max(top, hit.y)
+            }
+        }
+        let half = surface.dimensionsMeters / 2
+        left = max(-half.x, left); right = min(half.x, right)
+        bottom = max(-half.y, bottom); top = min(half.y, top)
+        guard left < right, bottom < top else { return nil }
+        return [SIMD2(left, bottom), SIMD2(right, bottom), SIMD2(right, top), SIMD2(left, top)].map {
+            (matrix * SIMD4($0.x, $0.y, 0, 1)).xyz
+        }
     }
 
     /// Reproject a candidate opening and require overlap with the actual upright detection.
@@ -211,7 +250,8 @@ struct SpatialProjector {
 
         if let distance = reliableDepth(in: box) {
             let position = origin + distance * worldDirection
-            let structural = structuralHits.first.flatMap { abs($0.depth - distance) < 0.18 ? $0.surface : nil }
+            let matching = structuralHits.filter { abs($0.depth - distance) < 0.18 }
+            let structural = matching.count == 1 ? matching[0].surface : nil
             let wall = surfaces.compactMap { surface -> (UUID, Float)? in
                 guard surface.category == "wall", surface.confidence != "low",
                       let d = surface.distance(to: position), d < 0.35 else { return nil }
@@ -314,7 +354,7 @@ extension FieldBook {
     }
 
     private func projectGeometry(_ geometry: RoomGeometry, reference: RoomGeometryReference, room: Room, projectID: UUID) throws {
-        var parts = room.parts
+        var parts = room.allSources
         var next = Int(nextPartID(prefix: "G").dropFirst(2)) ?? 1
         for surface in geometry.surfaces where surface.category == "door" || surface.category == "window" {
             guard surface.confidence != "low", let center = surface.center else { continue }
@@ -324,20 +364,21 @@ extension FieldBook {
             if let index = parts.firstIndex(where: { $0.geometry?.epochID == geometry.epochID && $0.geometry?.surfaceID == surface.id }) {
                 if parts[index].wall == parts[index].geometry?.wallLabel { parts[index].wall = location.wallLabel }
                 parts[index].geometry = location
+                parts[index].geometryCategory = surface.category
                 if parts[index].widthSource == "Estimat · RoomPlan" { parts[index].width = width }
-            } else if room.mergedPart?.geometry?.surfaceID != surface.id {
+            } else {
                 let name = surface.category == "door" ? "Dør" : "Vindue"
                 parts.append(Part(id: String(format: "G-%03d", next), name: name,
                                   wall: location.wallLabel,
                                   position: "", kind: name, typeSource: "Rumforslag · RoomPlan", width: width,
-                                  widthSource: "Estimat · RoomPlan", condition: "Ikke vurderet", geometry: location))
+                                  widthSource: "Estimat · RoomPlan", condition: "Ikke vurderet", geometry: location, geometryCategory: surface.category))
                 next += 1
             }
         }
         let references = room.geometry ?? []
-        guard parts != room.parts || !references.contains(reference) else { return }
+        guard parts != room.allSources || !references.contains(reference) else { return }
         guard updateRoom(projectID, room.id, { updated in
-            updated.parts = parts
+            updated.replaceSources(parts)
             if !references.contains(reference) { updated.geometry = references + [reference] }
         }) else { throw MotorError(storageError ?? "Rumgeometrien kunne ikke gemmes.") }
     }

@@ -171,6 +171,10 @@ final class LocalMotor: @unchecked Sendable {
         try send(Request(op: "observations", roomId: roomID))
     }
 
+    func match(_ sources: [IdentitySource], decisions: [PartDecision], suggestions: [PartPair], previousGroups: [[String]]) throws -> IdentityMatches {
+        try send(Request(op: "resolveIdentity", sources: sources, decisions: decisions, suggestions: suggestions, previousGroups: previousGroups))
+    }
+
     private struct Request: Encodable {
         let op: String
         var expectedRevision: Int64? = nil
@@ -184,6 +188,10 @@ final class LocalMotor: @unchecked Sendable {
         var error: String? = nil
         var result: MotorPayload? = nil
         var roomId: UUID? = nil
+        var sources: [IdentitySource]? = nil
+        var decisions: [PartDecision]? = nil
+        var suggestions: [PartPair]? = nil
+        var previousGroups: [[String]]? = nil
     }
 
     private func send<T: Decodable>(_ request: Request) throws -> T {

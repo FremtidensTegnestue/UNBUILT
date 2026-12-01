@@ -21,6 +21,7 @@ struct Part: Codable, Identifiable, Hashable {
     var detection: DetectionReference?
     var plateConfirmationPhotoID: UUID?
     var geometry: SpatialLocation?
+    var geometryCategory: String?
 
     var asksForPlate: Bool { needsPlate && plateAnswer == nil }
     var shortLocation: String { [wall, id].filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -51,33 +52,17 @@ struct Room: Identifiable, Codable {
     var duplicateAnswer: DuplicateAnswer?
     var mergedPart: Part?
     var mergedIndex: Int?
+    var identity: RoomIdentity?
     var geometry: [RoomGeometryReference]?
     var previousTypes: [String: FormerType] = [:]
     var openQuestions: [String] {
-        var result = parts.filter(\.asksForPlate).map { "Kan mærkepladen aflæses? · " + $0.id }
-        if duplicateAnswer == .unknown { result.append("Samme radiator? · " + pair.joined(separator: " / ")) }
+        var result = plateQuestions.map { "Kan mærkepladen aflæses? · " + $0.id }
+        for question in identity?.reviews ?? [] {
+            result.append("Samme del? · " + question.display)
+        }
         return result
     }
     var countText: String { parts.count == 1 ? "1 del" : "\(parts.count) dele" }
-
-    mutating func answerDuplicate(_ answer: DuplicateAnswer) {
-        guard pair.count == 2, parts.contains(where: { $0.id == pair[0] }),
-              let index = parts.firstIndex(where: { $0.id == pair[1] }) else { return }
-        if answer == .same {
-            mergedIndex = index
-            mergedPart = parts.remove(at: index)
-        }
-        duplicateAnswer = answer
-    }
-
-    mutating func undoDuplicate() {
-        if let mergedPart, !parts.contains(where: { $0.id == mergedPart.id }) {
-            parts.insert(mergedPart, at: min(mergedIndex ?? parts.count, parts.count))
-        }
-        mergedPart = nil
-        mergedIndex = nil
-        duplicateAnswer = nil
-    }
 
     mutating func applyType(_ kind: String, to selection: Set<String>) {
         previousTypes.removeAll()
@@ -95,10 +80,14 @@ struct Room: Identifiable, Codable {
                 parts[index].typeSource = previous.source
             }
         }
-        if var mergedPart, let previous = previousTypes[mergedPart.id] {
-            mergedPart.kind = previous.kind
-            mergedPart.typeSource = previous.source
-            self.mergedPart = mergedPart
+        if var state = identity {
+            for index in state.linkedSources.indices {
+                if let previous = previousTypes[state.linkedSources[index].id] {
+                    state.linkedSources[index].kind = previous.kind
+                    state.linkedSources[index].typeSource = previous.source
+                }
+            }
+            identity = state
         }
         previousTypes.removeAll()
     }
@@ -187,10 +176,16 @@ enum Fixtures {
     }
     @discardableResult
     func updateRoom(_ pid: UUID, _ rid: UUID, _ change: (inout Room) -> Void) -> Bool {
-        guard room(pid, rid) != nil else { return false }
-        return updateProject(pid) { project in
-            guard let index = project.rooms.firstIndex(where: { $0.id == rid }) else { return }
-            change(&project.rooms[index])
+        guard let motor, let projectIndex = projects.firstIndex(where: { $0.id == pid }),
+              let roomIndex = projects[projectIndex].rooms.firstIndex(where: { $0.id == rid }) else { return false }
+        var updated = projects
+        change(&updated[projectIndex].rooms[roomIndex])
+        do {
+            try updated[projectIndex].rooms[roomIndex].reconcile(using: motor)
+            return save(updated, imagePackReady: imagePackReady)
+        } catch {
+            storageError = error.localizedDescription
+            return false
         }
     }
     func addProject(_ name: String) -> UUID? {
@@ -205,7 +200,7 @@ enum Fixtures {
         _ = save(projects, imagePackReady: ready)
     }
     func nextPartID(prefix: String) -> String {
-        let parts = projects.flatMap(\.rooms).flatMap { $0.parts + [$0.mergedPart].compactMap { $0 } }
+        let parts = projects.flatMap(\.rooms).flatMap(\.allSources)
         let maxID = parts.filter { $0.id.hasPrefix(prefix + "-") }.compactMap { Int($0.id.dropFirst(prefix.count + 1)) }.max() ?? 0
         return String(format: "%@-%03d", prefix, maxID + 1)
     }
@@ -235,7 +230,7 @@ enum Fixtures {
 enum Route: Hashable {
     case projects
     case project(UUID), search(UUID), scan(UUID, UUID), review(UUID, UUID)
-    case part(UUID, UUID, String), duplicate(UUID, UUID), closeup(UUID, UUID, String)
+    case part(UUID, UUID, String), duplicate(UUID, UUID, PartPair), closeup(UUID, UUID, String)
 }
 
 extension FieldBook {
@@ -244,7 +239,7 @@ extension FieldBook {
     func ingest(_ bytes: Data, photoID: UUID, projectID: UUID, roomID: UUID, partID: String? = nil,
                 fileExtension: String? = nil, metadata: PhotoCaptureMetadata) async throws {
         guard let motor, let room = room(projectID, roomID),
-              partID.map({ id in room.parts.contains { $0.id == id } }) ?? true else {
+              partID.map({ id in room.allSources.contains { $0.id == id } }) ?? true else {
             throw MotorError("Rummet eller bygningsdelen findes ikke længere.")
         }
         let task = partID == nil ? PhotoAnalysis.detectionTask : PhotoAnalysis.ocrTask
@@ -287,37 +282,73 @@ extension FieldBook {
         var results: [Int64: PhotoObservation] = [:]
         for project in projects {
             for room in project.rooms {
-                jobs[room.id] = try motor.jobs(roomID: room.id)
-                for observation in try motor.observations(roomID: room.id) {
-                    results[observation.id] = observation
-                    if observation.result.schema == PhotoAnalysis.detectionsSchema {
-                        try projectDetections(observation, projectID: project.id)
-                    }
-                }
+                let roomJobs = try motor.jobs(roomID: room.id)
+                jobs[room.id] = roomJobs
+                let observations = try motor.observations(roomID: room.id)
+                for observation in observations { results[observation.id] = observation }
+                try projectDetections(observations, jobs: roomJobs, room: room, projectID: project.id, motor: motor)
             }
         }
         photoJobs = jobs
         photoResults = results
     }
 
-    private func projectDetections(_ observation: PhotoObservation, projectID: UUID) throws {
-        let photo = observation.job.photo
-        guard let room = room(projectID, photo.roomID) else { return }
-        let existing = (room.parts + [room.mergedPart].compactMap { $0 })
-            .compactMap(\.detection).filter { $0.photoID == photo.id }
-        let seen = Set(existing.map { $0.detection.index })
-        let detections = try observation.result.decode([Detection].self).filter { !seen.contains($0.index) }
-        guard !detections.isEmpty else { return }
-        let metadata = try? photo.metadata?.decode(PhotoCaptureMetadata.self)
-        let first = Int(nextPartID(prefix: "F").dropFirst(2)) ?? 1
-        let parts = detections.enumerated().map { offset, item in
-            Part(id: String(format: "F-%03d", first + offset), name: item.name, wall: metadata?.wall ?? item.spatial?.wallLabel ?? "",
-                 position: metadata?.position ?? "", kind: item.name, typeSource: "Billedforslag · YOLOE",
-                 condition: "Ikke vurderet", photo: photo.assetPath,
-                 detection: DetectionReference(photoID: photo.id, detection: item))
+    private func projectDetections(_ observations: [PhotoObservation], jobs: [PhotoJob], room: Room, projectID: UUID, motor: LocalMotor) throws {
+        var sources = room.allSources
+        let existingIDs = Set(sources.map(\.id))
+        var next = Int(nextPartID(prefix: "F").dropFirst(2)) ?? 1
+        for observation in observations where observation.result.schema == PhotoAnalysis.detectionsSchema {
+            let photo = observation.job.photo
+            let metadata = try? photo.metadata?.decode(PhotoCaptureMetadata.self)
+            let detections = try observation.result.decode([Detection].self)
+            for item in detections {
+                // Older catalogues identify a box by photo and index. Adopt its original job once.
+                let index = sources.firstIndex { part in
+                    guard let ref = part.detection, ref.photoID == photo.id, ref.detection.index == item.index else { return false }
+                    return ref.jobID == observation.id || (ref.jobID == nil && ref.detection.matchesLegacyBox(item))
+                }
+                var ref = index.flatMap { sources[$0].detection } ?? DetectionReference(photoID: photo.id, detection: item)
+                ref.jobID = observation.id
+                if let index {
+                    sources[index].detection = ref
+                } else {
+                    sources.append(Part(id: String(format: "F-%03d", next), name: item.name,
+                                       wall: metadata?.wall ?? ref.detection.spatial?.wallLabel ?? "",
+                                       position: metadata?.position ?? "", kind: item.name, typeSource: "Billedforslag · YOLOE",
+                                       condition: "Ikke vurderet", photo: photo.assetPath, detection: ref))
+                    next += 1
+                }
+            }
         }
-        guard updateRoom(projectID, room.id, { $0.parts.append(contentsOf: parts) }) else {
-            throw MotorError(storageError ?? "Billedforslagene kunne ikke gemmes.")
+        // A legacy catalogue may retain an edited box even if its model job is unavailable.
+        // Derive geometry from the original capture metadata once for each affected photo.
+        var byPhoto: [UUID: [Int]] = [:]
+        for (index, source) in sources.enumerated() {
+            if let ref = source.detection, ref.detection.projectionVersion != SpatialProjector.version {
+                byPhoto[ref.photoID, default: []].append(index)
+            }
         }
+        var visited = Set<UUID>()
+        for job in jobs {
+            let photo = job.photo
+            guard visited.insert(photo.id).inserted, let indices = byPhoto[photo.id],
+                  let projector = try? motor.projector(for: photo) else { continue }
+            for index in indices {
+                guard var ref = sources[index].detection else { continue }
+                ref.detection = projector.calibrated(ref.detection)
+                sources[index].detection = ref
+                if !existingIDs.contains(sources[index].id), sources[index].wall.isEmpty {
+                    sources[index].wall = ref.detection.spatial?.wallLabel ?? ""
+                }
+            }
+        }
+        // Reconcile legacy decisions even for rooms with no photo analysis jobs.
+        var updated = room
+        updated.replaceSources(sources)
+        try updated.reconcile(using: motor)
+        guard updated.parts != room.parts || updated.identity != room.identity || room.mergedPart != nil || room.duplicateAnswer != nil else { return }
+        guard updateProject(projectID, { project in
+            if let index = project.rooms.firstIndex(where: { $0.id == room.id }) { project.rooms[index] = updated }
+        }) else { throw MotorError(storageError ?? "Billedforslagene kunne ikke gemmes.") }
     }
 }

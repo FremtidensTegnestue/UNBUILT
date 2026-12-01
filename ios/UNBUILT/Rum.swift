@@ -88,7 +88,7 @@ struct ScanView: View {
                     Button { sheet = .photos } label: {
                         HStack { Image(systemName: "photo.stack"); Text("Rumfotos (\(walls.count))"); Spacer()
                             if last.state == .retryable { Text("Analyse afbrudt") }
-                            else if last.state == .done && !room.parts.contains(where: { $0.detection?.photoID == last.photo.id }) {
+                            else if last.state == .done && !room.allSources.contains(where: { $0.detection?.photoID == last.photo.id }) {
                                 Text("Ingen fund på seneste foto")
                             }
                         }.font(.subheadline).frame(minHeight: 40)
@@ -139,8 +139,8 @@ struct ReviewView: View {
         Page {
             BackBar {
                 MoreMenu {
-                    if room.pair.count == 2 && room.mergedPart == nil {
-                        Button("Mulig dublet") { navigation.push(.duplicate(pid, room.id)) }
+                    if let pair = room.identity?.reviews.first {
+                        Button("Mulig dublet") { navigation.push(.duplicate(pid, room.id, pair)) }
                     }
                     if !room.parts.isEmpty { Button("Ret fælles type") { sheet = .type } }
                     Button("Tilføj del") { sheet = .manual }
@@ -160,23 +160,34 @@ struct ReviewView: View {
                 }
             }
             ForEach(room.parts) { part in
-                PartRow(part: part) { navigation.push(.part(pid, room.id, part.id)) }
+                PartRow(part: part, photoSource: room.sources(for: part.id).first { $0.photo != nil }) { navigation.push(.part(pid, room.id, part.id)) }
             }
             if room.parts.isEmpty {
                 Text("Ingen dele registreret").foregroundStyle(Palette.secondary).padding(.vertical, 20)
             }
-            if let answer = room.duplicateAnswer {
-                let text = switch answer {
+            ForEach(room.identity?.reviews ?? []) { pair in
+                LineRow(title: "Mulig dublet", value: pair.display) { navigation.push(.duplicate(pid, room.id, pair)) }
+            }
+            ForEach(room.identity?.decisions ?? [], id: \.pair) { decision in
+                let text = switch decision.answer {
                 case .same: "Observationerne er samlet"
                 case .different: "Registreret som to dele"
                 case .unknown: "Dubletspørgsmålet står åbent"
                 }
-                undoRow(text, id: "undo-duplicate") { book.updateRoom(pid, room.id) { $0.undoDuplicate() } }
+                VStack(alignment: .leading) {
+                    Text(decision.pair.display).font(.caption).foregroundStyle(Palette.secondary)
+                    undoRow(text, id: "undo-duplicate") { book.updateRoom(pid, room.id) { $0.decide(decision.pair, nil) } }
+                }
+            }
+            ForEach(room.identity?.excludedIDs ?? [], id: \.self) { id in
+                undoRow("Afvist forslag · " + id, id: "undo-reject-" + id) {
+                    book.updateRoom(pid, room.id) { $0.excludeSource(id, excluded: false) }
+                }
             }
             if !room.previousTypes.isEmpty {
                 undoRow("Fælles type gemt", id: "undo-type") { book.updateRoom(pid, room.id) { $0.undoType() } }
             }
-            ForEach(room.parts.filter(\.asksForPlate)) { part in
+            ForEach(room.plateQuestions) { part in
                 Text("Åbent spørgsmål").font(.title3.weight(.semibold)).padding(.top, 40).padding(.bottom, 16)
                 Divider()
                 LineRow(title: "Kan mærkepladen aflæses?", height: 54) { navigation.push(.closeup(pid, room.id, part.id)) }
@@ -232,13 +243,14 @@ struct ReviewView: View {
 struct DuplicateView: View {
     let pid: UUID
     let room: Room
+    let pair: PartPair
     @Environment(FieldBook.self) private var book
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         Page { BackBar() } content: {
-            PageTitle(title: "Samme radiator?")
+            PageTitle(title: "Samme bygningsdel?")
             HStack(alignment: .top, spacing: 10) {
-                ForEach(room.pair.compactMap { id in room.parts.first { $0.id == id } }) { part in
+                ForEach([pair.first, pair.second].compactMap { id in room.allSources.first { $0.id == id } }) { part in
                     VStack(spacing: 7) {
                         Color.clear.aspectRatio(0.84, contentMode: .fit)
                             .overlay { DocPhoto(name: part.comparisonPhoto, box: part.detection?.detection.box).aspectRatio(contentMode: .fill) }
@@ -256,8 +268,7 @@ struct DuplicateView: View {
         } footer: { EmptyView() }
     }
     private func answer(_ answer: DuplicateAnswer) {
-        book.updateRoom(pid, room.id) { $0.answerDuplicate(answer) }
-        dismiss()
+        if book.updateRoom(pid, room.id, { $0.decide(pair, answer) }) { dismiss() }
     }
 }
 

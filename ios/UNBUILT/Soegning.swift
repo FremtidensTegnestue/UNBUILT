@@ -65,7 +65,11 @@ struct SearchView: View {
         var id: String { part.id }
     }
     private var hits: [Hit] {
-        project.rooms.flatMap { room in room.parts.filter { filters.matches($0, room: room) }.map { Hit(room: room, part: $0) } }
+        project.rooms.flatMap { room in
+            room.parts.filter { part in
+                room.sources(for: part.id).contains { filters.matches($0, room: room) }
+            }.map { Hit(room: room, part: $0) }
+        }
     }
     private var measured: [Hit] {
         guard let minimum = filters.minimum else { return hits }
@@ -141,7 +145,7 @@ struct SearchView: View {
     }
     private func result(_ hit: Hit) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            PartRow(part: hit.part, roomName: hit.room.name) {
+            PartRow(part: hit.part, roomName: hit.room.name, photoSource: hit.room.sources(for: hit.part.id).first { $0.photo != nil }) {
                 focused = false
                 navigation.push(.part(project.id, hit.room.id, hit.part.id))
             }

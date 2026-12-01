@@ -25,6 +25,7 @@ targets:
           - $(SRCROOT)/../motor/Cargo.lock
           - $(SRCROOT)/../motor/src/lib.rs
           - $(SRCROOT)/../motor/src/capture.rs
+          - $(SRCROOT)/../motor/src/identity.rs
           - $(SRCROOT)/../motor/src/store.rs
           - $(SRCROOT)/../motor/src/schema.sql
         outputFiles:

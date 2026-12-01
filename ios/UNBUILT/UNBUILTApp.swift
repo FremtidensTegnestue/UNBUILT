@@ -70,13 +70,13 @@ struct FieldBookView: View {
         case let .review(pid, rid):
             if let room = book.room(pid, rid) { ReviewView(pid: pid, room: room) }
         case let .part(pid, rid, id):
-            if let room = book.room(pid, rid), let part = room.parts.first(where: { $0.id == id }) {
+            if let room = book.room(pid, rid), let part = room.allSources.first(where: { $0.id == id }) {
                 PartView(pid: pid, room: room, part: part)
             }
-        case let .duplicate(pid, rid):
-            if let room = book.room(pid, rid) { DuplicateView(pid: pid, room: room) }
+        case let .duplicate(pid, rid, pair):
+            if let room = book.room(pid, rid) { DuplicateView(pid: pid, room: room, pair: pair) }
         case let .closeup(pid, rid, id):
-            if let room = book.room(pid, rid), let part = room.parts.first(where: { $0.id == id }) {
+            if let room = book.room(pid, rid), let part = room.allSources.first(where: { $0.id == id }) {
                 CloseupView(pid: pid, rid: rid, part: part)
             }
         }

@@ -21,6 +21,13 @@ pub struct Photo {
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Command {
     LoadCatalogue,
+    ResolveIdentity {
+        sources: Vec<crate::identity::Source>,
+        decisions: Vec<crate::identity::Decision>,
+        suggestions: Vec<crate::identity::Pair>,
+        #[serde(default)]
+        previous_groups: Vec<Vec<String>>,
+    },
     SaveCatalogue {
         expected_revision: i64,
         image_pack_ready: bool,
@@ -194,6 +201,17 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
     use Command::*;
     let tx = db.transaction()?;
     let output = match command {
+        ResolveIdentity {
+            sources,
+            decisions,
+            suggestions,
+            previous_groups,
+        } => serde_json::to_value(crate::identity::resolve(
+            &sources,
+            &decisions,
+            &suggestions,
+            &previous_groups,
+        ))?,
         LoadCatalogue => {
             let row = tx
                 .query_row(

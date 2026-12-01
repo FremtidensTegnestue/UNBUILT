@@ -1,0 +1,189 @@
+import XCTest
+@testable import UNBUILT
+
+final class PartIdentityTests: XCTestCase {
+    private var directory: URL!
+    private let epoch = UUID()
+    private let wall = UUID()
+
+    override func setUp() {
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    }
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+    private func open() -> FieldBook {
+        FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
+    }
+
+    private func capture(_ motor: LocalMotor, roomID: UUID, xs: [Float], photoID: UUID = UUID(),
+                         revision: String = "fixture/1") throws {
+        let task = PhotoTask(task: "detect.building-parts", revision: revision)
+        try motor.captureOriginal(Data([1, 2, 3]), photoID: photoID, roomID: roomID, fileExtension: "jpg",
+                                  contentType: "public.jpeg", tasks: [task])
+        let boxes = xs.enumerated().map { index, x in
+            Detection(index: index, label: "radiator", confidence: 0.9,
+                      box: CGRect(x: Double(index) * 0.3, y: 0.1, width: 0.2, height: 0.3),
+                      spatial: SpatialLocation(epochID: epoch, worldMeters: SIMD3(x, 0.5, -2),
+                                               method: "scene-depth", wallID: wall))
+        }
+        let job = try XCTUnwrap(motor.claim(task: task.task))
+        try motor.complete(job, result: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: boxes))
+    }
+
+    func testTwoRadiatorsRemainTwoAcrossReplaySplitUndoAndRejection() throws {
+        let pid: UUID, rid: UUID
+        do {
+            let book = open()
+            pid = try XCTUnwrap(book.projects.last?.id)
+            rid = try XCTUnwrap(book.startRoom(pid))
+            let motor = try XCTUnwrap(book.motor)
+            try capture(motor, roomID: rid, xs: [0, 1.4])
+            try capture(motor, roomID: rid, xs: [0.05, 1.38])
+        }
+        let pair: PartPair
+        let rejectedID: String
+        do {
+            let book = open()
+            let room = try XCTUnwrap(book.room(pid, rid))
+            XCTAssertEqual(room.parts.count, 2)
+            XCTAssertEqual(room.allSources.count, 4)
+            XCTAssertTrue(room.parts.allSatisfy { Set(room.sources(for: $0.id).compactMap { $0.detection?.photoID }).count == 2 })
+            let sources = room.sources(for: room.parts[0].id)
+            pair = PartPair(sources[0].id, sources[1].id)
+            rejectedID = room.sources(for: room.parts[1].id)[1].id
+            XCTAssertTrue(book.updateRoom(pid, rid) {
+                $0.changeSource(pair.second) { $0.note = "Registranten har rettet denne observation" }
+            })
+            XCTAssertTrue(book.updateRoom(pid, rid) { $0.splitSource(pair.second) })
+            XCTAssertTrue(book.updateRoom(pid, rid) { $0.excludeSource(rejectedID, excluded: true) })
+        }
+        do {
+            let book = open()
+            let room = try XCTUnwrap(book.room(pid, rid))
+            XCTAssertEqual(room.parts.count, 3)
+            XCTAssertEqual(room.allSources.count, 4)
+            XCTAssertEqual(room.allSources.first { $0.id == pair.second }?.note, "Registranten har rettet denne observation")
+            XCTAssertNil(room.canonicalID(for: rejectedID))
+            XCTAssertEqual(room.identity?.decisions, [PartDecision(pair: pair, answer: .different)])
+            XCTAssertTrue(book.updateRoom(pid, rid) { $0.decide(pair, nil); $0.excludeSource(rejectedID, excluded: false) })
+        }
+        let book = open()
+        let room = try XCTUnwrap(book.room(pid, rid))
+        XCTAssertEqual(room.parts.count, 2)
+        XCTAssertEqual(room.allSources.count, 4)
+        XCTAssertEqual(room.canonicalID(for: pair.second), pair.first)
+        XCTAssertEqual(try book.motor?.observations(roomID: rid).count, 2)
+        XCTAssertNil(book.storageError)
+    }
+
+    func testAmbiguityUnknownConfirmationAndUndoSurviveReopen() throws {
+        let pid: UUID, rid: UUID
+        do {
+            let book = open()
+            pid = try XCTUnwrap(book.projects.last?.id)
+            rid = try XCTUnwrap(book.startRoom(pid))
+            let motor = try XCTUnwrap(book.motor)
+            try capture(motor, roomID: rid, xs: [0, 0.26])
+            try capture(motor, roomID: rid, xs: [0.13])
+        }
+        let pair: PartPair
+        do {
+            let book = open()
+            let room = try XCTUnwrap(book.room(pid, rid))
+            XCTAssertEqual(room.parts.count, 3)
+            XCTAssertEqual(room.identity?.reviews.count, 2)
+            pair = try XCTUnwrap(room.identity?.reviews.first)
+            XCTAssertTrue(book.updateRoom(pid, rid) { $0.decide(pair, .unknown) })
+        }
+        do {
+            let book = open()
+            let room = try XCTUnwrap(book.room(pid, rid))
+            XCTAssertTrue(room.openQuestions.contains { $0.contains(pair.display) })
+            XCTAssertEqual(room.parts.count, 3)
+            XCTAssertTrue(book.updateRoom(pid, rid) { $0.decide(pair, .same) })
+        }
+        do {
+            let book = open()
+            XCTAssertEqual(book.room(pid, rid)?.parts.count, 2)
+            XCTAssertTrue(book.updateRoom(pid, rid) { $0.decide(pair, nil) })
+        }
+        let book = open()
+        XCTAssertEqual(book.room(pid, rid)?.parts.count, 3)
+        XCTAssertEqual(book.room(pid, rid)?.identity?.reviews.count, 2)
+        XCTAssertEqual(book.room(pid, rid)?.identity?.decisions.first?.answer, .unknown)
+    }
+
+    func testSplittingOneOfFourViewsKeepsTheThreeOtherViewsTogether() throws {
+        let pid: UUID, rid: UUID
+        do {
+            let book = open()
+            pid = try XCTUnwrap(book.projects.last?.id)
+            rid = try XCTUnwrap(book.startRoom(pid))
+            let motor = try XCTUnwrap(book.motor)
+            try capture(motor, roomID: rid, xs: [0])
+            try capture(motor, roomID: rid, xs: [0.01])
+        }
+        for x: Float in [0.02, 0.03] {
+            let book = open()
+            XCTAssertEqual(book.room(pid, rid)?.parts.count, 1)
+            try capture(try XCTUnwrap(book.motor), roomID: rid, xs: [x])
+        }
+        let book = open()
+        let room = try XCTUnwrap(book.room(pid, rid))
+        let sources = room.sources(for: try XCTUnwrap(room.parts.first?.id))
+        XCTAssertEqual(sources.count, 4)
+        let last = try XCTUnwrap(sources.last?.id)
+        XCTAssertTrue(book.updateRoom(pid, rid) { $0.splitSource(last) })
+        let split = try XCTUnwrap(book.room(pid, rid))
+        XCTAssertEqual(split.parts.count, 2)
+        XCTAssertEqual(split.identity?.groups.first?.count, 3)
+        XCTAssertEqual(split.canonicalID(for: last), last)
+    }
+
+    func testDifferentModelJobsWithSamePhotoAndIndexRetainAllRawProposals() throws {
+        let photoID = UUID()
+        let pid: UUID, rid: UUID
+        do {
+            let book = open()
+            pid = try XCTUnwrap(book.projects.last?.id)
+            rid = try XCTUnwrap(book.startRoom(pid))
+            let motor = try XCTUnwrap(book.motor)
+            try capture(motor, roomID: rid, xs: [0], photoID: photoID, revision: "fixture/1")
+            try capture(motor, roomID: rid, xs: [1.4], photoID: photoID, revision: "fixture/2")
+        }
+        for _ in 0..<2 {
+            let book = open()
+            let room = try XCTUnwrap(book.room(pid, rid))
+            let refs = room.allSources.compactMap(\.detection)
+            XCTAssertEqual(Set(refs.compactMap(\.jobID)).count, 2)
+            XCTAssertEqual(room.parts.count, 2)
+            XCTAssertTrue(refs.allSatisfy { $0.photoID == photoID && $0.detection.index == 0 })
+            XCTAssertEqual(try book.motor?.observations(roomID: rid).count, 2)
+        }
+    }
+
+    func testImportsEveryLegacyAnswerAndRetainsEditedSecondary() throws {
+        let fixtures = Fixtures.radiators()
+        let ids = fixtures.map(\.id)
+        var hidden = fixtures[1]
+        hidden.note = "Historisk rettelse"
+        let rooms = [Room(name: "Samme", parts: [fixtures[0]], pair: ids, duplicateAnswer: .same, mergedPart: hidden, mergedIndex: 1),
+                     Room(name: "To", parts: fixtures, pair: ids, duplicateAnswer: .different),
+                     Room(name: "Åben", parts: fixtures, pair: ids, duplicateAnswer: .unknown)]
+        let project = Project(name: "Tidligere svar", rooms: rooms)
+        do {
+            let motor = try LocalMotor(directory: directory)
+            _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
+        }
+        for _ in 0..<2 {
+            let book = open()
+            XCTAssertEqual(book.projects[0].rooms.map { $0.parts.count }, [1, 2, 2])
+            for (index, answer) in [DuplicateAnswer.same, .different, .unknown].enumerated() {
+                let room = try XCTUnwrap(book.room(project.id, rooms[index].id))
+                XCTAssertEqual(room.identity?.decisions.first?.answer, answer)
+            }
+            XCTAssertEqual(book.projects[0].rooms[0].sources(for: ids[0]).last?.note, hidden.note)
+        }
+    }
+}

@@ -1,4 +1,5 @@
 mod capture;
+mod identity;
 mod store;
 
 use rusqlite::Connection;

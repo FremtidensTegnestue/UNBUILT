@@ -13,43 +13,87 @@ struct PartView: View {
     let part: Part
     @Environment(FieldBook.self) private var book
     @Environment(Navigation.self) private var navigation
+    @Environment(\.dismiss) private var dismiss
     @State private var edit = false
     @State private var photo: PhotoSelection?
+    private var sources: [Part] { room.sources(for: part.id) }
+    private var isRepresentative: Bool { room.canonicalID(for: part.id) == part.id }
+    private var cover: Part { part.photo == nil && isRepresentative ? sources.first { $0.photo != nil } ?? part : part }
+
     var body: some View {
         Page {
             BackBar {
                 MoreMenu {
                     Button("Tag nærfoto") { navigation.push(.closeup(pid, room.id, part.id)) }
-                    if let image = part.photo {
+                    if let image = cover.photo {
                         Button("Vis vægfoto") { photo = PhotoSelection(name: image, caption: part.shortLocation) }
                     }
                     Button("Ret note") { edit = true }
+                    if part.detection != nil || part.geometry != nil {
+                        Button("Afvis forslag · " + part.id) {
+                            if book.updateRoom(pid, room.id, { $0.excludeSource(part.id, excluded: true) }) { dismiss() }
+                        }
+                    }
                 }
             }
         } content: {
             PageTitle(title: part.name, subtitle: room.name + " · " + part.shortLocation)
             Button {
-                if let image = part.photo { photo = PhotoSelection(name: image, caption: part.shortLocation) }
+                if let image = cover.photo { photo = PhotoSelection(name: image, caption: part.shortLocation) }
             } label: {
                 Color.clear.aspectRatio(1.25, contentMode: .fit)
-                    .overlay { DocPhoto(name: part.detailPhoto, box: part.detection?.detection.box).aspectRatio(contentMode: .fill) }
+                    .overlay { DocPhoto(name: cover.detailPhoto, box: cover.detection?.detection.box).aspectRatio(contentMode: .fill) }
                     .clipShape(RoundedRectangle(cornerRadius: 9))
-            }.disabled(part.photo == nil).accessibilityLabel("Åbn vægfoto")
+            }.disabled(cover.photo == nil).accessibilityLabel("Åbn vægfoto")
                 .padding(.top, 12).padding(.bottom, 16)
+            if isRepresentative && sources.count > 1 {
+                Text("Observationer (\(sources.count))").font(.headline)
+                let differences = room.differingFields(for: part.id)
+                if !differences.isEmpty {
+                    Text("Forskel i " + differences.joined(separator: ", "))
+                        .font(.subheadline).foregroundStyle(Palette.secondary)
+                }
+                ForEach(sources) { source in
+                    HStack {
+                        if let image = source.photo {
+                            Button { photo = PhotoSelection(name: image, caption: source.shortLocation) } label: {
+                                DocPhoto(name: image, box: source.detection?.detection.box).aspectRatio(contentMode: .fill)
+                                    .frame(width: 92, height: 72).clipped()
+                            }.accessibilityLabel("Åbn foto · " + source.id)
+                        }
+                        VStack(alignment: .leading) {
+                            Text(source.id + " · " + source.name)
+                            Text(source.typeSource).font(.caption)
+                            if source.id != part.id {
+                                Button("Vis registrering") { navigation.push(.part(pid, room.id, source.id)) }
+                                Button("Registrér som en anden del") {
+                                    book.updateRoom(pid, room.id) { $0.splitSource(source.id) }
+                                }
+                            }
+                        }
+                        Spacer()
+                    }.padding(.vertical, 5)
+                }
+                Divider()
+            }
             VStack(spacing: 0) {
                 LineRow(title: "Bredde", value: part.widthText, bold: true,
                         source: part.width == nil ? "Ikke målt" : part.widthSource, height: 71) { edit = true }
                 LineRow(title: "Type", value: part.kind, bold: true, source: part.typeSource, height: 71) { edit = true }
                 LineRow(title: "Tilstand", value: part.condition, bold: true, height: 50) { edit = true }
                 if !part.note.isEmpty { LineRow(title: "Note", value: part.note, bold: true) { edit = true } }
-                ForEach((book.photoJobs[room.id] ?? []).filter { $0.photo.partID == part.id && $0.task == PhotoAnalysis.ocrTask.task }) { job in
+                ForEach((book.photoJobs[room.id] ?? []).filter { job in
+                    guard let owner = job.photo.partID else { return false }
+                    return job.task == PhotoAnalysis.ocrTask.task && (owner == part.id || (isRepresentative && room.canonicalID(for: owner) == part.id))
+                }) { job in
                     NameplateResult(job: job, open: {
                         photo = PhotoSelection(name: job.photo.assetPath, caption: "Mærkeplade · " + part.id)
                     }, confirm: { text in
                         book.updateRoom(pid, room.id) { stored in
-                            guard let i = stored.parts.firstIndex(where: { $0.id == part.id }) else { return }
-                            stored.parts[i].plateAnswer = text
-                            stored.parts[i].plateConfirmationPhotoID = job.photo.id
+                            stored.changeSource(job.photo.partID ?? part.id) {
+                                $0.plateAnswer = text
+                                $0.plateConfirmationPhotoID = job.photo.id
+                            }
                         }
                     })
                 }
@@ -66,11 +110,12 @@ struct PartView: View {
         .sheet(isPresented: $edit) {
             PartEditor(room: room.name, part: part, creating: false) { updated in
                 book.updateRoom(pid, room.id) { stored in
-                    guard let index = stored.parts.firstIndex(where: { $0.id == updated.id }) else { return }
-                    if stored.parts[index].kind != updated.kind { stored.previousTypes.removeValue(forKey: updated.id) }
-                    var revised = updated
-                    if updated.plateAnswer != stored.parts[index].plateAnswer { revised.plateConfirmationPhotoID = nil }
-                    stored.parts[index] = revised
+                    if updated.kind != part.kind { stored.previousTypes.removeValue(forKey: updated.id) }
+                    stored.changeSource(updated.id) { previous in
+                        var revised = updated
+                        if updated.plateAnswer != previous.plateAnswer { revised.plateConfirmationPhotoID = nil }
+                        previous = revised
+                    }
                 }
             }
         }
@@ -259,9 +304,9 @@ struct CloseupView: View {
             }
             if unreadable {
                 guard book.updateRoom(pid, rid, { room in
-                    if let index = room.parts.firstIndex(where: { $0.id == part.id }) {
-                        room.parts[index].plateAnswer = "Kan ikke aflæses"
-                        room.parts[index].plateConfirmationPhotoID = selected?.id
+                    room.changeSource(part.id) {
+                        $0.plateAnswer = "Kan ikke aflæses"
+                        $0.plateConfirmationPhotoID = selected?.id
                     }
                 }) else { return }
             }

@@ -21,6 +21,14 @@ struct Detection: Codable, Hashable {
     let box: CGRect
     var spatial: SpatialLocation?
     var viewRay: DetectionRay?
+    var projectionVersion: Int?
+
+    /// The original serde_json catalogue round-trip can change a normalized coordinate by one ULP.
+    func matchesLegacyBox(_ other: Detection) -> Bool {
+        label == other.label && abs(box.minX - other.box.minX) < 1e-9 &&
+            abs(box.minY - other.box.minY) < 1e-9 && abs(box.width - other.box.width) < 1e-9 &&
+            abs(box.height - other.box.height) < 1e-9
+    }
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(index)
@@ -39,7 +47,8 @@ struct Detection: Codable, Hashable {
 
 struct DetectionReference: Codable, Hashable {
     let photoID: UUID
-    let detection: Detection
+    var detection: Detection
+    var jobID: Int64?
 }
 
 struct RecognizedLine: Codable, Equatable {
@@ -106,8 +115,7 @@ actor PhotoAnalysis {
                         var items = try detections(url)
                         if let projector = try motor.projector(for: job.photo) {
                             for index in items.indices {
-                                items[index].viewRay = projector.viewRay(for: items[index])
-                                items[index].spatial = projector.location(for: items[index])
+                                items[index] = projector.calibrated(items[index])
                             }
                         }
                         result = try MotorPayload(schema: Self.detectionsSchema, value: items)

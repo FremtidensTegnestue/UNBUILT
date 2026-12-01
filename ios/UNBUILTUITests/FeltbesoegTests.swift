@@ -31,6 +31,26 @@ final class FeltbesoegTests: XCTestCase {
         tap("Gennemgå rum")
     }
 
+    func testSamletDelViserBeggeObservationerOgKanOpdeles() {
+        openReview()
+        menu("Mulig dublet")
+        tap("Samme")
+        tap("part-R-014")
+        XCTAssertTrue(app.staticTexts["Observationer (2)"].exists)
+        tap("Åbn foto · R-015")
+        XCTAssertTrue(app.buttons["Luk"].waitForExistence(timeout: 3))
+        tap("Luk")
+        tap("Vis registrering")
+        XCTAssertTrue(app.staticTexts["Ingen synlig skade"].exists)
+        tap("back")
+        tap("Registrér som en anden del")
+        tap("back")
+        XCTAssertTrue(app.buttons["part-R-014"].exists)
+        XCTAssertTrue(app.buttons["part-R-015"].exists)
+        tap("undo-duplicate")
+        XCTAssertFalse(app.buttons["part-R-015"].exists)
+    }
+
     func testStartsideOgRetur() {
         XCTAssertTrue(app.staticTexts["UNBUILT"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["by Fremtidens Tegnestue"].exists)
