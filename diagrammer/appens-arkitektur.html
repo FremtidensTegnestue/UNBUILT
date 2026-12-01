@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UNBUILT · Appens arkitektur</title>
+<style>
+:root{--paper:#f5f8f6;--ink:#102c32;--muted:#536b70;--accent:#406e76;--pale:#e7f0f0;--rule:#b8c7c7}
+*{box-sizing:border-box}html{scroll-behavior:auto}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1060px,100%);margin:auto;padding:36px 36px 64px}
+header{border-top:5px solid var(--ink);padding:24px 0 0}
+.kicker,.section-no{font:600 .76rem/1.5 ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--accent)}
+h1,h2,h3,p,figure,dl,ol{margin:0}h1{font-size:clamp(2.4rem,6vw,4.6rem);font-weight:380;letter-spacing:-.052em;line-height:1.04;margin:14px 0 18px}
+.lead{font-size:clamp(1.05rem,2vw,1.3rem);max-width:62ch}.lead,section>p,.note,dd,.steps p{color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:8px 26px;margin:26px 0 0}
+nav a{color:var(--ink);text-underline-offset:5px}
+section{margin-top:42px;border-top:1px solid var(--rule);padding-top:18px}
+h2{font-size:clamp(1.65rem,3.8vw,2.4rem);line-height:1.13;font-weight:550;letter-spacing:-.045em;margin:8px 0 12px}
+h3{font-size:1.25rem;font-weight:600;letter-spacing:-.025em}
+section>p{max-width:76ch}figure{margin-top:22px}
+svg{display:block;width:100%;height:auto;font-family:system-ui,sans-serif}
+svg .name{font-size:19px;font-weight:620;fill:var(--ink)}
+svg .sub{font-size:15px;fill:var(--muted)}svg .msg{font-size:15px;fill:var(--ink)}
+svg .route{fill:none;stroke:var(--muted);stroke-width:1.5}
+.actors,.mobile-seq{display:none}
+.routing,.steps{margin-top:18px;border-bottom:1px solid var(--rule)}
+.routing>div,.steps li{display:grid;grid-template-columns: minmax(185px, .7fr) 2fr;gap:20px;padding:13px 0;border-top:1px solid var(--rule)}
+.routing dt,.steps strong{font-weight:620}dd{margin:0}.sequence{margin:30px 0}.note{font-size:.96rem;max-width:78ch;margin:12px 0}
+.steps{padding:0;counter-reset:stage}.steps li{grid-template-columns:36px minmax(160px,.7fr) 2fr;counter-increment:stage}.steps li::before{content:counter(stage,decimal-leading-zero);font:600 1rem/1.6 ui-monospace,monospace;color:var(--accent)}
+@media(max-width:740px){main{padding:20px 18px 48px}section{margin-top:32px}.desktop{display:none}.actors,.mobile-seq{display:block}.actors{padding-left:22px}.actors li{margin:.65em 0}.mobile-seq{padding-left:2.1em}.mobile-seq li{padding:7px 0 8px 3px;border-top:1px solid var(--rule)}.mobile-seq small{display:block;color:var(--muted);font-size:.875rem}.routing>div{grid-template-columns:1fr;gap:4px}.steps li{grid-template-columns:28px 1fr;gap:4px 8px}.steps p{grid-column:2}.sequence{margin:22px 0}.sequence figure{margin-top:14px}}
+@media print{body{background:white}main{width:100%;padding:0}nav{display:none}.desktop{display:block}.actors,.mobile-seq{display:none}.sequence,figure,.routing>div,.steps li{break-inside:avoid}h2,h3{break-after:avoid}}
+</style></head>
+<body><main><header><div class="kicker">UNBUILT / Arkitekturforslag · December 2026</div>
+<h1>Fra rumscan til aflevering</h1>
+<p class="lead">Telefonen gemmer fotos og placering, mens registranten går gennem rummet. Senere kan en model foreslå, hvad et billede viser, og en fagperson afgøre, om to fotos viser samme del.</p>
+<nav aria-label="Indhold"><a href="#komponenter">Komponenter</a><a href="#kald">Kaldenes rækkefølge</a><a href="#byg">Byggerækkefølge</a></nav></header>
+<section id="komponenter"><div class="section-no">01 / Arkitektur</div><h2>Projektet bor på telefonen</h2>
+<p>SwiftUI sender brugerens handlinger til en koordinator. Koordinatoren styrer optagelse, analyse, gennemgang og eksport. Pilene viser, hvilken komponent der kalder den næste.</p>
+<figure><svg class="desktop" viewBox="0 0 960 432" role="img" aria-labelledby="kort-title kort-desc"><title id="kort-title">Appens komponenter</title><desc id="kort-desc">Koordinatoren kalder rumoptagelse, analysekø og eksport og bruger projektlageret til at læse og rette registreringer.</desc><defs><marker id="kort-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#536b70" stroke="#536b70"/></marker><marker id="kort-open" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#536b70"/></marker><marker id="kort-accent" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#406e76" stroke="#406e76"/></marker><marker id="kort-link" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#2d565e" stroke="#2d565e"/></marker></defs>
+<path class="route" d="M136 76V138" stroke-dasharray="none" marker-end="url(#kort-arrow)"/>
+<path class="route" d="M236 180H276Q284 180 284 172V80Q284 72 292 72H358" stroke-dasharray="none" marker-end="url(#kort-arrow)"/>
+<path class="route" d="M236 212H358" stroke-dasharray="none" marker-end="url(#kort-arrow)"/>
+<path class="route" d="M236 244H276Q284 244 284 252V344Q284 352 292 352H358" stroke-dasharray="none" marker-end="url(#kort-arrow)"/>
+<path class="route" d="M620 72H718" stroke-dasharray="none" marker-end="url(#kort-arrow)"/>
+<path class="route" d="M620 212H718" stroke-dasharray="none" marker-end="url(#kort-arrow)"/>
+<path class="route" d="M620 352H718" stroke-dasharray="none" marker-end="url(#kort-arrow)"/>
+<path class="route" d="M136 282V400Q136 408 144 408H804Q812 408 812 400V384" stroke-dasharray="none" marker-end="url(#kort-arrow)"/>
+<rect x="36" y="12" width="200" height="64" rx="6" fill="#fff" stroke="#536b70"/><text class="name" x="136.0" y="40.0" text-anchor="middle">SwiftUI</text><text class="sub" x="136.0" y="62.0" text-anchor="middle">Start, ret, del</text>
+<rect x="36" y="140" width="200" height="140" rx="6" fill="#fff" stroke="#536b70"/><text class="name" x="136.0" y="206.0" text-anchor="middle">Feltkoordinator</text><text class="sub" x="136.0" y="228.0" text-anchor="middle">Styrer rumforløbet</text>
+<rect x="360" y="28" width="260" height="88" rx="6" fill="#fff" stroke="#536b70"/><text class="name" x="490.0" y="58.0" text-anchor="middle">Rumoptagelse</text><text class="sub" x="490.0" y="80.0" text-anchor="middle">RoomPlan og ARKit</text><text class="sub" x="490.0" y="100.0" text-anchor="middle">Én fælles AR-session</text>
+<rect x="360" y="168" width="260" height="88" rx="6" fill="#fff" stroke="#536b70"/><text class="name" x="490.0" y="198.0" text-anchor="middle">Lokal analysekø</text><text class="sub" x="490.0" y="220.0" text-anchor="middle">Kalder én valgt adapter</text><text class="sub" x="490.0" y="240.0" text-anchor="middle">og matcher fund i 3D</text>
+<rect x="360" y="308" width="260" height="88" rx="6" fill="#fff" stroke="#536b70"/><text class="name" x="490.0" y="338.0" text-anchor="middle">Eksport</text><text class="sub" x="490.0" y="360.0" text-anchor="middle">Læser én version</text><text class="sub" x="490.0" y="380.0" text-anchor="middle">af kataloget</text>
+<rect x="720" y="28" width="220" height="356" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="name" x="830.0" y="182.0" text-anchor="middle">Projektlager</text><text class="sub" x="830.0" y="204.0" text-anchor="middle">Originalfotos og geometri</text><text class="sub" x="830.0" y="224.0" text-anchor="middle">Observationer og objekt-ID’er</text><text class="sub" x="830.0" y="244.0" text-anchor="middle">Rettelser og jobstatus</text>
+</svg><ul class="actors"><li><b>SwiftUI → feltkoordinator.</b> Start et rum, gennemgå registreringerne eller vælg eksport.</li><li><b>Koordinator → rumoptagelse → projektlager.</b> RoomPlan og ARKit deler en AR-session, der leverer billeder og geometri.</li><li><b>Koordinator → analysekø → valgt adapter.</b> Køen forbinder fund med objekter i 3D og skriver observationer i projektlageret.</li><li><b>Koordinator → projektlager.</b> Hent kataloget, gem rettelser og fortryd en sammenlægning.</li><li><b>Koordinator → eksport → projektlager.</b> Eksporten læser en konsistent version af kataloget og de tilhørende fotos.</li></ul></figure>
+<h3>Hvilken adapter kalder køen?</h3>
+<dl class="routing">
+<div><dt>Find en del</dt><dd>SAM 3 søger efter en del på et gemt nøglefoto, eventuelt på brugerens forespørgsel. En YOLOE-pakke med fast ordliste er et alternativ. RoomPlan-fund og manuelt tilføjede dele kan gå direkte til kataloget.</dd></div>
+<div><dt>Undersøg et udsnit</dt><dd>DMS foreslår synligt materiale i et afgrænset udsnit. Vision kan afgrænse en udpeget del eller læse tekst på et nærfoto, når opgaven kræver det.</dd></div>
+<div><dt>Beskriv en del</dt><dd>En skabelon samler de kendte felter. Prøv eventuelt Apples lokale systemmodel, Qwen3.5-2B eller Gemma 4 E2B som eneste beskriver efter scanning. Gem udkastet med fotohenvisning.</dd></div>
+<div><dt>Find lignende fotos</dt><dd>EmbeddingGemma 2 kan rangere fotos blandt kandidaterne. Ved katalogsøgning gælder kontrollerede mål og enheder først. Ved genfund i et rum indgår væg og 3D-placering i vurderingen af identitet.</dd></div>
+</dl></section>
+<section id="kald"><div class="section-no">02 / Kørsel på iPhone</div><h2>Kaldene under ét besøg</h2><p>Læs nedad i hver sekvens. En fuld pil er et kald. En stiplet pil med fyldt spids er et svar, og en åben spids markerer en hændelse, der kan behandles senere.</p>
+<article class="sequence"><h3>A. Start rummet og gem beviserne</h3><figure><svg class="desktop" viewBox="0 0 960 412" role="img" aria-labelledby="optag-title optag-desc"><title id="optag-title">A. Start rummet og gem beviserne</title><desc id="optag-desc">Koordinatoren åbner rummet og starter en delt AR-session. Først når originalfoto og sted er gemt, kan køen hente arbejdet.</desc><defs><marker id="optag-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#536b70" stroke="#536b70"/></marker><marker id="optag-open" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#536b70"/></marker><marker id="optag-accent" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#406e76" stroke="#406e76"/></marker><marker id="optag-link" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#2d565e" stroke="#2d565e"/></marker></defs>
+<line x1="100.0" y1="46" x2="100.0" y2="402" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<line x1="353.33333333333337" y1="46" x2="353.33333333333337" y2="402" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<line x1="606.6666666666667" y1="46" x2="606.6666666666667" y2="402" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<line x1="860.0" y1="46" x2="860.0" y2="402" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<rect x="16.0" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="100.0" y="31" text-anchor="middle">Feltkoordinator</text>
+<rect x="269.33333333333337" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="353.33333333333337" y="31" text-anchor="middle">Rumoptagelse</text>
+<rect x="522.6666666666667" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="606.6666666666667" y="31" text-anchor="middle">Projektlager</text>
+<rect x="776.0" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="860.0" y="31" text-anchor="middle">Analysekø</text>
+<path class="route" d="M100.0 98H606.6666666666667" stroke-dasharray="none" marker-end="url(#optag-arrow)"/>
+<rect x="193.43333333333337" y="66" width="319.8" height="22" fill="#f5f8f6"/><text class="msg" x="353.33333333333337" y="82" text-anchor="middle">1. Opret eller genåbn projekt og rum</text>
+<path class="route" d="M100.0 156H353.33333333333337" stroke-dasharray="none" marker-end="url(#optag-arrow)"/>
+<rect x="109.51666666666668" y="124" width="234.3" height="22" fill="#f5f8f6"/><text class="msg" x="226.66666666666669" y="140" text-anchor="middle">2. Start fælles AR-session</text>
+<path class="route" d="M353.33333333333337 214H606.6666666666667" stroke-dasharray="none" marker-end="url(#optag-arrow)"/>
+<rect x="311.55000000000007" y="182" width="336.90000000000003" height="22" fill="#f5f8f6"/><text class="msg" x="480.00000000000006" y="198" text-anchor="middle">3. Gem nøglefoto, position og geometri</text>
+<path class="route" d="M606.6666666666667 272H353.33333333333337" stroke-dasharray="5 4" marker-end="url(#optag-arrow)"/>
+<rect x="358.57500000000005" y="240" width="242.85000000000002" height="22" fill="#f5f8f6"/><text class="msg" x="480.00000000000006" y="256" text-anchor="middle">4. Foto og position er gemt</text>
+<path class="route" d="M353.33333333333337 330H100.0" stroke-dasharray="5 4" marker-end="url(#optag-open)"/>
+<rect x="118.06666666666668" y="298" width="217.20000000000002" height="22" fill="#f5f8f6"/><text class="msg" x="226.66666666666669" y="314" text-anchor="middle">5. Nøglefoto klar med ID</text>
+<path class="route" d="M100.0 388H860.0" stroke-dasharray="5 4" marker-end="url(#optag-open)"/>
+<rect x="320.1" y="356" width="319.8" height="22" fill="#f5f8f6"/><text class="msg" x="480.0" y="372" text-anchor="middle">6. Planlæg analyse af det gemte foto</text>
+</svg><ol class="mobile-seq" start="1">
+<li><small>Kald · Feltkoordinator → Projektlager</small>Opret eller genåbn projekt og rum</li>
+<li><small>Kald · Feltkoordinator → Rumoptagelse</small>Start fælles AR-session</li>
+<li><small>Kald · Rumoptagelse → Projektlager</small>Gem nøglefoto, position og geometri</li>
+<li><small>Svar · Projektlager → Rumoptagelse</small>Foto og position er gemt</li>
+<li><small>Hændelse · Rumoptagelse → Feltkoordinator</small>Nøglefoto klar med ID</li>
+<li><small>Hændelse · Feltkoordinator → Analysekø</small>Planlæg analyse af det gemte foto</li>
+</ol></figure><p class="note"><b>Før besøget</b> kontrollerer appen lokale modelpakker og Apples systemressourcer. Eventuelle downloads verificeres og prøveindlæses før aktivering. Under besøget fortsætter optagelsen, mens køen arbejder, hvis telefonen har kapacitet.</p></article>
+<article class="sequence"><h3>B. Omsæt billeder til observationer</h3><figure><svg class="desktop" viewBox="0 0 960 470" role="img" aria-labelledby="analyser-title analyser-desc"><title id="analyser-title">B. Omsæt billeder til observationer</title><desc id="analyser-desc">Analysekøen vælger en enkelt adapter og knytter et fund til en katalogdel ved hjælp af rumgeometri og eksisterende observationer.</desc><defs><marker id="analyser-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#536b70" stroke="#536b70"/></marker><marker id="analyser-open" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#536b70"/></marker><marker id="analyser-accent" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#406e76" stroke="#406e76"/></marker><marker id="analyser-link" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#2d565e" stroke="#2d565e"/></marker></defs>
+<line x1="100.0" y1="46" x2="100.0" y2="460" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<line x1="353.33333333333337" y1="46" x2="353.33333333333337" y2="460" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<line x1="606.6666666666667" y1="46" x2="606.6666666666667" y2="460" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<line x1="860.0" y1="46" x2="860.0" y2="460" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<rect x="16.0" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="100.0" y="31" text-anchor="middle">Analysekø</text>
+<rect x="269.33333333333337" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="353.33333333333337" y="31" text-anchor="middle">Modeladapter</text>
+<rect x="522.6666666666667" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="606.6666666666667" y="31" text-anchor="middle">3D-match</text>
+<rect x="776.0" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="860.0" y="31" text-anchor="middle">Projektlager</text>
+<path class="route" d="M100.0 98H860.0" stroke-dasharray="none" marker-end="url(#analyser-arrow)"/>
+<rect x="311.54999999999995" y="66" width="336.90000000000003" height="22" fill="#f5f8f6"/><text class="msg" x="480.0" y="82" text-anchor="middle">7. Hent næste job, foto og rumgeometri</text>
+<path class="route" d="M100.0 156H353.33333333333337" stroke-dasharray="none" marker-end="url(#analyser-arrow)"/>
+<rect x="71.04166666666669" y="124" width="311.25" height="22" fill="#f5f8f6"/><text class="msg" x="226.66666666666669" y="140" text-anchor="middle">8. Analysér valgt foto eller udsnit</text>
+<path class="route" d="M353.33333333333337 214H100.0" stroke-dasharray="5 4" marker-end="url(#analyser-arrow)"/>
+<rect x="113.79166666666667" y="182" width="225.75000000000003" height="22" fill="#f5f8f6"/><text class="msg" x="226.66666666666669" y="198" text-anchor="middle">9. Returnér fund og kilde</text>
+<path class="route" d="M100.0 272H606.6666666666667" stroke-dasharray="none" marker-end="url(#analyser-arrow)"/>
+<rect x="167.78333333333336" y="240" width="371.1" height="22" fill="#f5f8f6"/><text class="msg" x="353.33333333333337" y="256" text-anchor="middle">10. Foreslå objekt ud fra rum og placering</text>
+<path class="route" d="M606.6666666666667 330H860.0" stroke-dasharray="none" marker-end="url(#analyser-arrow)"/>
+<rect x="607.6333333333333" y="298" width="251.40000000000003" height="22" fill="#f5f8f6"/><text class="msg" x="733.3333333333334" y="314" text-anchor="middle">11. Hent objekter i nærheden</text>
+<path class="route" d="M606.6666666666667 388H100.0" stroke-dasharray="5 4" marker-end="url(#analyser-arrow)"/>
+<rect x="223.35833333333335" y="356" width="259.95000000000005" height="22" fill="#f5f8f6"/><text class="msg" x="353.33333333333337" y="372" text-anchor="middle">12. Match, ny del eller tvivl</text>
+<path class="route" d="M100.0 446H860.0" stroke-dasharray="none" marker-end="url(#analyser-arrow)"/>
+<rect x="234.59999999999997" y="414" width="490.80000000000007" height="22" fill="#f5f8f6"/><text class="msg" x="480.0" y="430" text-anchor="middle">13. Gem observation, tilknytning og afsluttet job samlet</text>
+</svg><ol class="mobile-seq" start="7">
+<li><small>Kald · Analysekø → Projektlager</small>Hent næste job, foto og rumgeometri</li>
+<li><small>Kald · Analysekø → Modeladapter</small>Analysér valgt foto eller udsnit</li>
+<li><small>Svar · Modeladapter → Analysekø</small>Returnér fund og kilde</li>
+<li><small>Kald · Analysekø → 3D-match</small>Foreslå objekt ud fra rum og placering</li>
+<li><small>Kald · 3D-match → Projektlager</small>Hent objekter i nærheden</li>
+<li><small>Svar · 3D-match → Analysekø</small>Match, ny del eller tvivl</li>
+<li><small>Kald · Analysekø → Projektlager</small>Gem observation, tilknytning og afsluttet job samlet</li>
+</ol></figure><p class="note"><b>Ved afbrydelse</b> finder køen gemte fotos uden job og genoptager uafsluttede job. En fast nøgle for foto, opgave, udsnit, forespørgsel og modelrevision forhindrer dobbelte resultater ved gentagelse. En ny modelversion føjer et forslag til samme observation. Hver synsvinkel bevarer sin egen observation. To ens radiatorer på hver sin væg får hvert sit objekt-ID.</p></article>
+<article class="sequence"><h3>C. Afklar tvivl og aflever</h3><figure><svg class="desktop" viewBox="0 0 960 644" role="img" aria-labelledby="aflever-title aflever-desc"><title id="aflever-title">C. Afklar tvivl og aflever</title><desc id="aflever-desc">Registranten tager stilling til usikre fund og vælger, om det lokale ZIP-arkiv skal deles.</desc><defs><marker id="aflever-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#536b70" stroke="#536b70"/></marker><marker id="aflever-open" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#536b70"/></marker><marker id="aflever-accent" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#406e76" stroke="#406e76"/></marker><marker id="aflever-link" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="#2d565e" stroke="#2d565e"/></marker></defs>
+<line x1="100.0" y1="46" x2="100.0" y2="634" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<line x1="353.33333333333337" y1="46" x2="353.33333333333337" y2="634" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<line x1="606.6666666666667" y1="46" x2="606.6666666666667" y2="634" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<line x1="860.0" y1="46" x2="860.0" y2="634" stroke="#b8c7c7" stroke-dasharray="4 5"/>
+<rect x="16.0" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="100.0" y="31" text-anchor="middle">SwiftUI</text>
+<rect x="269.33333333333337" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="353.33333333333337" y="31" text-anchor="middle">Feltkoordinator</text>
+<rect x="522.6666666666667" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="606.6666666666667" y="31" text-anchor="middle">Eksport</text>
+<rect x="776.0" y="4" width="168" height="42" rx="6" fill="#e7f0f0" stroke="#536b70"/><text class="msg" x="860.0" y="31" text-anchor="middle">Projektlager</text>
+<path class="route" d="M100.0 98H353.33333333333337" stroke-dasharray="none" marker-end="url(#aflever-arrow)"/>
+<rect x="143.7166666666667" y="66" width="165.9" height="22" fill="#f5f8f6"/><text class="msg" x="226.66666666666669" y="82" text-anchor="middle">14. Åbn gennemgang</text>
+<path class="route" d="M353.33333333333337 156H860.0" stroke-dasharray="none" marker-end="url(#aflever-arrow)"/>
+<rect x="459.5916666666667" y="124" width="294.15000000000003" height="22" fill="#f5f8f6"/><text class="msg" x="606.6666666666667" y="140" text-anchor="middle">15. Hent objekter, tvivl og fotos</text>
+<path class="route" d="M353.33333333333337 214H100.0" stroke-dasharray="5 4" marker-end="url(#aflever-arrow)"/>
+<rect x="100.96666666666667" y="182" width="251.40000000000003" height="22" fill="#f5f8f6"/><text class="msg" x="226.66666666666669" y="198" text-anchor="middle">16. Vis de to fund ved tvivl</text>
+<path class="route" d="M100.0 272H353.33333333333337" stroke-dasharray="none" marker-end="url(#aflever-arrow)"/>
+<rect x="66.76666666666668" y="240" width="319.8" height="22" fill="#f5f8f6"/><text class="msg" x="226.66666666666669" y="256" text-anchor="middle">17. Vælg samme, anden eller ved ikke</text>
+<path class="route" d="M353.33333333333337 330H860.0" stroke-dasharray="none" marker-end="url(#aflever-arrow)"/>
+<rect x="451.04166666666674" y="298" width="311.25" height="22" fill="#f5f8f6"/><text class="msg" x="606.6666666666667" y="314" text-anchor="middle">18. Gem brugerens valg med historik</text>
+<path class="route" d="M100.0 388H353.33333333333337" stroke-dasharray="none" marker-end="url(#aflever-arrow)"/>
+<rect x="152.26666666666668" y="356" width="148.8" height="22" fill="#f5f8f6"/><text class="msg" x="226.66666666666669" y="372" text-anchor="middle">19. Vælg eksport</text>
+<path class="route" d="M353.33333333333337 446H606.6666666666667" stroke-dasharray="none" marker-end="url(#aflever-arrow)"/>
+<rect x="401.32500000000005" y="414" width="157.35000000000002" height="22" fill="#f5f8f6"/><text class="msg" x="480.00000000000006" y="430" text-anchor="middle">20. Byg lokal ZIP</text>
+<path class="route" d="M606.6666666666667 504H860.0" stroke-dasharray="none" marker-end="url(#aflever-arrow)"/>
+<rect x="607.6333333333333" y="472" width="251.40000000000003" height="22" fill="#f5f8f6"/><text class="msg" x="733.3333333333334" y="488" text-anchor="middle">21. Læs én version med fotos</text>
+<path class="route" d="M606.6666666666667 562H353.33333333333337" stroke-dasharray="5 4" marker-end="url(#aflever-arrow)"/>
+<rect x="367.12500000000006" y="530" width="225.75000000000003" height="22" fill="#f5f8f6"/><text class="msg" x="480.00000000000006" y="546" text-anchor="middle">22. ZIP klar på telefonen</text>
+<path class="route" d="M353.33333333333337 620H100.0" stroke-dasharray="5 4" marker-end="url(#aflever-arrow)"/>
+<rect x="66.76666666666668" y="588" width="319.8" height="22" fill="#f5f8f6"/><text class="msg" x="226.66666666666669" y="604" text-anchor="middle">23. Vis filen og mulighed for deling</text>
+</svg><ol class="mobile-seq" start="14">
+<li><small>Kald · SwiftUI → Feltkoordinator</small>Åbn gennemgang</li>
+<li><small>Kald · Feltkoordinator → Projektlager</small>Hent objekter, tvivl og fotos</li>
+<li><small>Svar · Feltkoordinator → SwiftUI</small>Vis de to fund ved tvivl</li>
+<li><small>Kald · SwiftUI → Feltkoordinator</small>Vælg samme, anden eller ved ikke</li>
+<li><small>Kald · Feltkoordinator → Projektlager</small>Gem brugerens valg med historik</li>
+<li><small>Kald · SwiftUI → Feltkoordinator</small>Vælg eksport</li>
+<li><small>Kald · Feltkoordinator → Eksport</small>Byg lokal ZIP</li>
+<li><small>Kald · Eksport → Projektlager</small>Læs én version med fotos</li>
+<li><small>Svar · Eksport → Feltkoordinator</small>ZIP klar på telefonen</li>
+<li><small>Svar · Feltkoordinator → SwiftUI</small>Vis filen og mulighed for deling</li>
+</ol></figure><p class="note"><b>Fortryd</b> gendanner forbindelserne mellem objekter og originalfotos. Kun registranten kan bekræfte felter, og genanalyse bevarer rettelser. ZIP indeholder en læsbar rumoversigt, CSV/JSON og originalfotos med stabile ID’er. Åbne felter kan følge med, også uden modelpakke. Brugeren vælger selv en modtager i telefonens delingsark.</p></article>
+</section><section id="byg"><div class="section-no">03 / Implementering</div><h2>Byg én brugbar rumrunde først</h2>
+<ol class="steps">
+<li><strong>Aflever ét rum manuelt</strong><p>Byg SwiftUI, koordinator, lokalt lager og ZIP sammen. Opret to dele, tilføj fotos og ret et felt. Genåbn i flytilstand, og lad en kollega finde begge dele fra eksporten.</p></li>
+<li><strong>Tilføj rumgeometri</strong><p>Forbind den fælles AR-session. Gem nøglefotos med placering og vægtilknytning. Afbryd turen og genoptag den på iPhone 16 Pro. Kontrollér sammenlægning og Fortryd med to ens radiatorer.</p></li>
+<li><strong>Prøv én detektor</strong><p>Tilføj den vedvarende analysekø og ét modelvalg. Mål genfinding, fejlagtige sammenlægninger, rettetid, varme og hukommelse på telefonen. Sammenlign med den manuelle rumrunde.</p></li>
+<li><strong>Udvid efter feltprøven</strong><p>Vælg ét behov til hvert forsøg, eksempelvis læsning af en mærkeplade, synligt materiale, beskrivelse eller fotosøgning. Behold et spor, hvis det sænker samlet arbejdstid for registrant og modtager ved samme dækningsgrad.</p></li>
+</ol></section></main></body></html>
