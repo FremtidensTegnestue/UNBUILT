@@ -82,6 +82,8 @@ struct Room: Identifiable, Codable {
     var mergedIndex: Int?
     var identity: RoomIdentity?
     var geometry: [RoomGeometryReference]?
+    var deletedSurfaces: [RoomSurfaceID]?
+    var retiredPartNumbers: [String: Int]?
     var previousTypes: [String: FormerType] = [:]
     var openQuestions: [String] {
         var result = plateQuestions.map { "Kan mærkepladen aflæses? · " + $0.id }
@@ -152,7 +154,9 @@ enum Fixtures {
     private static let key = "unbuilt.fieldbook.v1"
     private static let packKey = "unbuilt.imagePack"
     private(set) var motor: LocalMotor?
-    private var revision: Int64 = 0
+    private(set) var revision: Int64 = 0
+    private let captureLock = NSLock()
+    private var removedEvidence: [UUID: RemovedEvidence] = [:]
     private(set) var projects: [Project] = []
     private(set) var imagePackReady = false
     var storageError: String?
@@ -210,6 +214,10 @@ enum Fixtures {
               let roomIndex = projects[projectIndex].rooms.firstIndex(where: { $0.id == rid }) else { return false }
         var updated = projects
         change(&updated[projectIndex].rooms[roomIndex])
+        if let removed = removedEvidence[rid], updated[projectIndex].rooms[roomIndex].allSources.contains(where: removed.references) {
+            storageError = "Dokumentationen er blevet slettet. Åbn registreringen igen."
+            return false
+        }
         do {
             try updated[projectIndex].rooms[roomIndex].reconcile(using: motor)
             guard accepting(updated[projectIndex].rooms[roomIndex]) else { return false }
@@ -224,15 +232,20 @@ enum Fixtures {
         return save(projects + [project], imagePackReady: imagePackReady) ? project.id : nil
     }
     func startRoom(_ pid: UUID) -> UUID? {
-        let room = Room(name: "Rum \((project(pid)?.rooms.count ?? 0) + 1)")
+        let names = Set(project(pid)?.rooms.map(\.name) ?? [])
+        var number = names.count + 1
+        while names.contains("Rum \(number)") { number += 1 }
+        let room = Room(name: "Rum \(number)")
         return updateProject(pid) { $0.rooms.append(room) } ? room.id : nil
     }
     func setImagePackReady(_ ready: Bool) {
         _ = save(projects, imagePackReady: ready)
     }
     func nextPartID(prefix: String) -> String {
-        let parts = projects.flatMap(\.rooms).flatMap(\.allSources)
-        let maxID = parts.filter { $0.id.hasPrefix(prefix + "-") }.compactMap { Int($0.id.dropFirst(prefix.count + 1)) }.max() ?? 0
+        let rooms = projects.flatMap(\.rooms)
+        let active = rooms.flatMap(\.allSources).map(\.id).filter { $0.hasPrefix(prefix + "-") }
+        let maxID = max(active.compactMap { Int($0.dropFirst(prefix.count + 1)) }.max() ?? 0,
+                        rooms.compactMap { $0.retiredPartNumbers?[prefix] }.max() ?? 0)
         return String(format: "%@-%03d", prefix, maxID + 1)
     }
     func addExamples(_ pid: UUID, _ rid: UUID) {
@@ -244,6 +257,35 @@ enum Fixtures {
             $0.pair = $0.parts.map(\.id)
         }
     }
+    @MainActor
+    func delete(_ item: FieldBookItem) throws {
+        guard let motor else { throw MotorError("Feltbogen kunne ikke åbnes.") }
+        var updated = projects
+        // A closeup that commits before the deletion decision is independent evidence for its source.
+        let deletion = try captureLock.withLock {
+            let deletion = try item.remove(from: &updated, using: motor)
+            revision = try motor.saveCatalogue(updated, imagePackReady: imagePackReady, expectedRevision: revision, deleting: deletion)
+            return deletion
+        }
+        projects = updated
+        for roomID in deletion.roomIDs {
+            removedEvidence.removeValue(forKey: roomID)
+            photoJobs.removeValue(forKey: roomID)
+        }
+        let affected = Set(deletion.roomIDs + deletion.rooms.map(\.roomID))
+        photoResults = photoResults.filter { !affected.contains($0.value.job.photo.roomID) }
+        // Views can still hold an editor, crop or OCR callback from before the transaction.
+        for scope in deletion.rooms {
+            let previous = photoJobs.removeValue(forKey: scope.roomID) ?? []
+            removedEvidence[scope.roomID, default: RemovedEvidence()].record(item, scope: scope, jobs: previous)
+            // The transaction has committed. A cache read failure must not invite a second deletion.
+            do {
+                photoJobs[scope.roomID] = try motor.jobs(roomID: scope.roomID)
+                for result in try motor.observations(roomID: scope.roomID) { photoResults[result.id] = result }
+            } catch { storageError = error.localizedDescription }
+        }
+    }
+
     private func save(_ updated: [Project], imagePackReady: Bool) -> Bool {
         guard let motor else { return false }
         do {
@@ -269,21 +311,39 @@ extension FieldBook {
     @MainActor
     func ingest(_ bytes: Data, photoID: UUID, projectID: UUID, roomID: UUID, partID: String? = nil,
                 fileExtension: String? = nil, metadata: PhotoCaptureMetadata) async throws {
-        guard let motor, let room = room(projectID, roomID),
-              partID.map({ id in room.allSources.contains { $0.id == id } }) ?? true else {
-            throw MotorError("Rummet eller bygningsdelen findes ikke længere.")
+        guard let motor else { throw MotorError("Feltbogen kunne ikke åbnes.") }
+        func checkOwner() throws {
+            guard removedEvidence[roomID]?.photos.contains(photoID) != true, let room = room(projectID, roomID),
+                  partID.map({ id in room.allSources.contains { $0.id == id } }) ?? true else {
+                throw FieldBookItem.missing
+            }
         }
         let task = partID == nil ? PhotoAnalysis.detectionTask : PhotoAnalysis.ocrTask
-        try await Task.detached(priority: .userInitiated) {
-            let type = try OriginalImage.type(bytes)
-            let ext = fileExtension.flatMap { UTType(filenameExtension: $0) == type ? $0 : nil }
-            let source = try MotorPayload(schema: "field-photo/1", value: metadata)
-            try motor.captureOriginal(bytes, photoID: photoID, roomID: roomID, partID: partID,
-                                      fileExtension: ext ?? type.preferredFilenameExtension ?? "img",
-                                      contentType: type.identifier, metadata: source, tasks: [task])
-        }.value
+        let source = try MotorPayload(schema: "field-photo/1", value: metadata)
+        let type = try OriginalImage.type(bytes)
+        let ext = fileExtension.flatMap { UTType(filenameExtension: $0) == type ? $0 : nil }
+        while true {
+            try checkOwner()
+            let expected = revision
+            do {
+                _ = try await Task.detached(priority: .userInitiated) { [captureLock] in
+                    try captureLock.withLock {
+                        try motor.captureOriginal(bytes, photoID: photoID, roomID: roomID, partID: partID,
+                                                  fileExtension: ext ?? type.preferredFilenameExtension ?? "img",
+                                                  contentType: type.identifier, metadata: source, tasks: [task],
+                                                  expectedRevision: expected)
+                    }
+                }.value
+                break
+            } catch let error as MotorError where error.isRevisionConflict && revision != expected {
+                // A catalogue edit won the race. Check the original owner again before retrying.
+                continue
+            }
+        }
+        try checkOwner()
         try refreshPhotos()
         try await resumePhotos()
+        try checkOwner()
     }
 
     @MainActor
@@ -330,7 +390,6 @@ extension FieldBook {
         var next = Int(nextPartID(prefix: "F").dropFirst(2)) ?? 1
         for observation in observations where observation.result.schema == PhotoAnalysis.detectionsSchema {
             let photo = observation.job.photo
-            let metadata = try? photo.metadata?.decode(PhotoCaptureMetadata.self)
             let detections = try observation.result.decode([Detection].self)
             for item in detections {
                 // Older catalogues identify a box by photo and index. Adopt its original job once.
@@ -343,10 +402,7 @@ extension FieldBook {
                 if let index {
                     sources[index].detection = ref
                 } else {
-                    sources.append(Part(id: String(format: "F-%03d", next), name: item.name,
-                                       wall: metadata?.wall ?? ref.detection.spatial?.wallLabel ?? "",
-                                       position: metadata?.position ?? "", kind: item.name, typeSource: "Billedforslag · YOLOE",
-                                       condition: "Ikke vurderet", photo: photo.assetPath, detection: ref))
+                    sources.append(.suggestion(id: String(format: "F-%03d", next), reference: ref, photo: photo))
                     next += 1
                 }
             }

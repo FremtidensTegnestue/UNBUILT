@@ -210,14 +210,18 @@ extension FieldBook {
 
     @MainActor
     func examine(_ choice: SurfacePhoto, crop: SurfaceCrop) async throws -> SurfaceEvidence {
-        guard let motor else { throw MotorError("Feltbogen kunne ikke åbnes.") }
+        guard let motor, let room = projects.lazy.flatMap(\.rooms).first(where: { $0.id == choice.photo.roomID }),
+              let source = room.allSources.first(where: { $0.id == choice.sourceID }),
+              surfacePhotos(room: room, sources: [source]).contains(where: { $0.id == choice.id && $0.isExample == choice.isExample })
+        else { throw FieldBookItem.missing }
         let input = try MotorPayload(schema: SurfaceRequest.schema, value: SurfaceRequest(sourceID: choice.sourceID, crop: crop))
         var task = SurfaceModel.task
         task.input = input
         let job: PhotoJob
         if choice.isExample {
             let jobs = try motor.captureOriginal(Data(contentsOf: choice.url), photoID: choice.photo.id,
-                                                 roomID: choice.photo.roomID, fileExtension: "jpg", contentType: "public.jpeg", tasks: [task])
+                                                 roomID: choice.photo.roomID, fileExtension: "jpg", contentType: "public.jpeg", tasks: [task],
+                                                 expectedRevision: revision)
             guard let first = jobs.first else { throw MotorError("Overfladejobbet mangler.") }
             job = first
         } else {

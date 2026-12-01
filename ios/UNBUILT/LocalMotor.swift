@@ -68,10 +68,16 @@ struct RoomEvidenceDeletion: Encodable {
     var photoIDs: [UUID] = []
     var sourceIDs: [String] = []
     var detections: [DetectionDeletion] = []
+    var crops: [CropDeletion] = []
 
     enum CodingKeys: String, CodingKey {
-        case roomID = "roomId", photoIDs = "photoIds", sourceIDs = "sourceIds", detections
+        case roomID = "roomId", photoIDs = "photoIds", sourceIDs = "sourceIds", detections, crops
     }
+}
+
+struct CropDeletion: Encodable {
+    let photoId: UUID
+    let sourceId: String
 }
 
 struct DetectionDeletion: Encodable {
@@ -106,6 +112,7 @@ struct MotorError: LocalizedError {
     let message: String
     init(_ message: String) { self.message = message }
     var errorDescription: String? { message }
+    var isRevisionConflict: Bool { message == "Catalogue changed since loading" }
 }
 
 // The Rust handle serializes its connection and original-file handoff under one mutex.

@@ -35,6 +35,7 @@
 		978FAC04183FAF1B9F8BB3EA /* music-room.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 513832CA58ADE88134536BE1 /* music-room.jpg */; };
 		97DB25BB1C2C6B8CF7FAB837 /* radiator-door-thumb.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 909BFF5C86EB9E9118132B6C /* radiator-door-thumb.jpg */; };
 		A31F3E57A7D8FC8756C802C8 /* Fotografering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8175AD91400E1E274B690678 /* Fotografering.swift */; };
+		A58EF05D11CC01F3219D8D43 /* FieldBookDeletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC9E1084766B75689776DC1E /* FieldBookDeletionTests.swift */; };
 		A5DF46C41F71DA0152AF4D2C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4CAB928217F4DA90C349B484 /* Assets.xcassets */; };
 		AD6FCB97148AEA77844E1E87 /* SurfaceAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC3282B16EEF6CF5045DBB5 /* SurfaceAnalysisTests.swift */; };
 		AF35955D484B70BAF2284BCF /* PhotoAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8428502AB27BFD1FCF8EA938 /* PhotoAnalysisTests.swift */; };
@@ -50,6 +51,7 @@
 		E87BFF14B5C88B01A205FBF5 /* Soegning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DCBFBFEACB13A0BEC3B9F7D /* Soegning.swift */; };
 		ECFB7A80402CF983CA5A0F39 /* PhotoImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFE6F20202BFBDE640D7286 /* PhotoImportTests.swift */; };
 		F04278F62F809F450C59079E /* PhotoAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED4A8FC17D4079B98D19A43E /* PhotoAnalysis.swift */; };
+		F95BFC69483F90CF2021DC7A /* FieldBookDeletion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69DF9EFF1C933BD83AA3C791 /* FieldBookDeletion.swift */; };
 		F975F2B18E09EBAD7D55DAD8 /* ArchiveNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ABBEF3651865620562BC9EF /* ArchiveNavigation.swift */; };
 /* End PBXBuildFile section */
 
@@ -93,6 +95,7 @@
 		5C832ACD4B4A894E32ACDCFF /* LivePartPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivePartPreview.swift; sourceTree = "<group>"; };
 		63AA5DDC2D347602DDAB42E5 /* SpatialCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpatialCaptureTests.swift; sourceTree = "<group>"; };
 		68BCCD74660BF5417E766745 /* SpatialEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpatialEvidence.swift; sourceTree = "<group>"; };
+		69DF9EFF1C933BD83AA3C791 /* FieldBookDeletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldBookDeletion.swift; sourceTree = "<group>"; };
 		7C127500961813E1831C130E /* radiator-door.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-door.jpg"; sourceTree = "<group>"; };
 		8175AD91400E1E274B690678 /* Fotografering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fotografering.swift; sourceTree = "<group>"; };
 		8428502AB27BFD1FCF8EA938 /* PhotoAnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAnalysisTests.swift; sourceTree = "<group>"; };
@@ -111,6 +114,7 @@
 		D58FC8730E196D6260D473B8 /* Startside.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Startside.swift; sourceTree = "<group>"; };
 		D90D85974BE4C26CCB990E61 /* LocalMotor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMotor.swift; sourceTree = "<group>"; };
 		DAF59BC74C47A8FA027B4702 /* Rum.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rum.swift; sourceTree = "<group>"; };
+		EC9E1084766B75689776DC1E /* FieldBookDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldBookDeletionTests.swift; sourceTree = "<group>"; };
 		ED4A8FC17D4079B98D19A43E /* PhotoAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAnalysis.swift; sourceTree = "<group>"; };
 		EFC3282B16EEF6CF5045DBB5 /* SurfaceAnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceAnalysisTests.swift; sourceTree = "<group>"; };
 		F172DD5F6405EA5D02BC0E53 /* DMS46-ACKNOWLEDGMENTS.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "DMS46-ACKNOWLEDGMENTS.txt"; sourceTree = "<group>"; };
@@ -130,6 +134,7 @@
 				95C268F6657168C53D3148DC /* ExportPackage.swift */,
 				A43BAEFC0154B448276E1503 /* Feltbog.swift */,
 				1B23C7CFE94D0ABAA705D375 /* FeltbogUI.swift */,
+				69DF9EFF1C933BD83AA3C791 /* FieldBookDeletion.swift */,
 				8175AD91400E1E274B690678 /* Fotografering.swift */,
 				5C832ACD4B4A894E32ACDCFF /* LivePartPreview.swift */,
 				D90D85974BE4C26CCB990E61 /* LocalMotor.swift */,
@@ -210,6 +215,7 @@
 			isa = PBXGroup;
 			children = (
 				8DD51C14FED7792D3C57534E /* ExportTests.swift */,
+				EC9E1084766B75689776DC1E /* FieldBookDeletionTests.swift */,
 				A9E8F398D03BC6FC99339E9C /* LivePartPreviewTests.swift */,
 				AD4DCE0996F36CA3FECA1F51 /* LocalMotorTests.swift */,
 				0231B15D5DB828877D88CE6C /* PartIdentityTests.swift */,
@@ -401,6 +407,7 @@
 				0F977E05F6458AA3A61044DF /* ExportPackage.swift in Sources */,
 				1265462359E2E5688B0673FF /* Feltbog.swift in Sources */,
 				BD03F811A322FFC1C1C1CBCA /* FeltbogUI.swift in Sources */,
+				F95BFC69483F90CF2021DC7A /* FieldBookDeletion.swift in Sources */,
 				A31F3E57A7D8FC8756C802C8 /* Fotografering.swift in Sources */,
 				DC8E1CBCD07684D7DDED9210 /* LivePartPreview.swift in Sources */,
 				345983811D10F8E87ECA13CF /* LocalMotor.swift in Sources */,
@@ -423,6 +430,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				678A5F629EB542FC9441D84B /* ExportTests.swift in Sources */,
+				A58EF05D11CC01F3219D8D43 /* FieldBookDeletionTests.swift in Sources */,
 				05A19EFC47AE96AD5C8C7C40 /* LivePartPreviewTests.swift in Sources */,
 				444692DA98A39480392D7ABF /* LocalMotorTests.swift in Sources */,
 				465806FC69AE61FE06F08B1A /* PartIdentityTests.swift in Sources */,

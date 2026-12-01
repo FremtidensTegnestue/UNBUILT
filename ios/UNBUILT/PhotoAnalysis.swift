@@ -146,7 +146,14 @@ actor PhotoAnalysis {
                     }
                     try motor.complete(job, result: result)
                 } catch {
-                    try motor.fail(job, error: error.localizedDescription)
+                    do {
+                        try motor.fail(job, error: error.localizedDescription)
+                    } catch {
+                        // Deleting an original or a source crop also removes its running claim.
+                        if try motor.jobs(roomID: job.photo.roomID).contains(where: { $0.id == job.id }) {
+                            throw error
+                        }
+                    }
                 }
             }
         }

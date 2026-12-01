@@ -203,19 +203,20 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         guard let geometry = lastGeometry else { throw MotorError("Scanningen mangler et koordinatsystem.") }
         let folder = "spatial/\(roomID.uuidString)/\(epochID.uuidString)"
         let semantics = arSession?.configuration?.frameSemantics.rawValue
-        let evidence = try await Self.encode(frame, folder: folder, geometry: geometry, photoID: photoID, motor: motor,
-                                             semantics: semantics)
-        try await book.ingest(evidence.0, photoID: photoID, projectID: projectID, roomID: roomID,
-                              fileExtension: "jpg", metadata: evidence.1)
+        let evidence = try await Self.encode(frame, folder: folder, geometry: geometry, photoID: photoID, semantics: semantics)
+        guard book.room(projectID, roomID) != nil else { throw FieldBookItem.missing }
+        for (path, data) in evidence.sidecars { try motor.writeSpatialData(data, at: path) }
+        try await book.ingest(evidence.bytes, photoID: photoID, projectID: projectID, roomID: roomID,
+                              fileExtension: "jpg", metadata: evidence.metadata)
         savedPhotos += 1
         return photoID
     }
 
     private static let imageContext = CIContext(options: [.cacheIntermediates: false])
 
-    private static func encode(_ frame: ARFrame, folder: String, geometry: RoomGeometry, photoID: UUID, motor: LocalMotor,
+    private static func encode(_ frame: ARFrame, folder: String, geometry: RoomGeometry, photoID: UUID,
                                semantics: UInt?)
-        async throws -> (Data, PhotoCaptureMetadata) {
+        async throws -> (bytes: Data, metadata: PhotoCaptureMetadata, sidecars: [String: Data]) {
         let context = imageContext
         return try await Task.detached(priority: .userInitiated) {
             // The iPhone UI is portrait locked; the rear AR camera supplies landscape sensor pixels.
@@ -227,7 +228,7 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
             let camera = frame.camera
             let k = camera.intrinsics
             let snapshotPath = folder + "/" + photoID.uuidString + ".room.json"
-            try motor.writeSpatial(geometry, at: snapshotPath)
+            var sidecars = [snapshotPath: try JSONEncoder().encode(geometry)]
             var evidence = FrameEvidence(epochID: geometry.epochID, frameTimestamp: frame.timestamp, cameraTransform: camera.transform.columnMajor,
                                          intrinsics: (0..<3).flatMap { [k[$0].x, k[$0].y, k[$0].z] },
                                          sensorWidth: Int(camera.imageResolution.width), sensorHeight: Int(camera.imageResolution.height),
@@ -241,14 +242,14 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
                     continue
                 }
                 let path = folder + "/" + photoID.uuidString + ".depth.json"
-                try motor.writeSpatial(depth, at: path)
+                sidecars[path] = try JSONEncoder().encode(depth)
                 evidence.depthPath = path
                 evidence.depthStatus = method
                 break
             }
             let time = Date(timeIntervalSinceNow: frame.timestamp - ProcessInfo.processInfo.systemUptime)
             return (bytes, PhotoCaptureMetadata(source: "Rumscanning", capturedAt: time,
-                                                spatial: try MotorPayload(schema: FrameEvidence.schema, value: evidence)))
+                                                spatial: try MotorPayload(schema: FrameEvidence.schema, value: evidence)), sidecars)
         }.value
     }
 

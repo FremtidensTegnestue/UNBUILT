@@ -1,0 +1,206 @@
+import Foundation
+
+enum FieldBookItem: Hashable {
+    case project(UUID)
+    case room(UUID, UUID)
+    case photo(UUID, UUID, UUID)
+    case registration(UUID, UUID, String)
+    case observation(UUID, UUID, String)
+    case examplePhoto(UUID, UUID, String, String)
+
+    private var scope: (project: UUID, room: UUID?) {
+        switch self {
+        case let .project(p): (p, nil)
+        case let .room(p, r), let .photo(p, r, _), let .registration(p, r, _),
+             let .observation(p, r, _), let .examplePhoto(p, r, _, _): (p, r)
+        }
+    }
+
+    static var missing: MotorError { MotorError("Elementet findes ikke længere.") }
+
+    func remove(from projects: inout [Project], using motor: LocalMotor) throws -> CatalogueDeletion {
+        guard let pi = projects.firstIndex(where: { $0.id == scope.project }) else { throw Self.missing }
+        guard let rid = scope.room else {
+            return CatalogueDeletion(roomIDs: projects.remove(at: pi).rooms.map(\.id))
+        }
+        guard let ri = projects[pi].rooms.firstIndex(where: { $0.id == rid }) else { throw Self.missing }
+        if case .room = self {
+            projects[pi].rooms.remove(at: ri)
+            return CatalogueDeletion(roomIDs: [rid])
+        }
+
+        let jobs = try motor.jobs(roomID: rid)
+        let observations = try motor.observations(roomID: rid)
+        let evidence = try projects[pi].rooms[ri].remove(self, jobs: jobs, observations: observations)
+        try projects[pi].rooms[ri].reconcile(using: motor)
+        return CatalogueDeletion(rooms: [evidence])
+    }
+}
+
+struct RoomSurfaceID: Codable, Hashable {
+    let epochID: UUID
+    let surfaceID: UUID
+}
+
+/// Only references retired during this session can be returned by a stale picker or editor.
+struct RemovedEvidence {
+    private(set) var photos = Set<UUID>()
+    private var paths = Set<String>()
+    private var surfaceJobs = Set<Int64>()
+    private var examples: [String: Set<String>] = [:]
+
+    mutating func record(_ item: FieldBookItem, scope: RoomEvidenceDeletion, jobs: [PhotoJob]) {
+        photos.formUnion(scope.photoIDs)
+        if case let .examplePhoto(_, _, sourceID, name) = item {
+            examples[sourceID, default: []].insert(name)
+        }
+        let sources = Set(scope.sourceIDs)
+        for job in jobs {
+            if photos.contains(job.photo.id) || job.photo.partID.map(sources.contains) == true {
+                photos.insert(job.photo.id)
+                paths.insert(job.photo.assetPath)
+                if job.task == SurfaceModel.task.task { surfaceJobs.insert(job.id) }
+            } else if let sourceID = job.surfaceSourceID,
+                      sources.contains(sourceID) || scope.crops.contains(where: { $0.photoId == job.photo.id && $0.sourceId == sourceID }) {
+                surfaceJobs.insert(job.id)
+            }
+        }
+    }
+
+    func references(_ part: Part) -> Bool {
+        if let photo = part.photo, paths.contains(photo) || examples[part.id]?.contains(photo) == true { return true }
+        return (part.platePhoto && examples[part.id]?.contains("plate") == true)
+            || part.detection.map { photos.contains($0.photoID) } == true
+            || part.plateConfirmationPhotoID.map(photos.contains) == true
+            || part.surface?.jobID.map(surfaceJobs.contains) == true
+    }
+}
+
+private extension Room {
+    mutating func remove(_ item: FieldBookItem, jobs: [PhotoJob],
+                         observations: [PhotoObservation]) throws -> RoomEvidenceDeletion {
+        var scope = RoomEvidenceDeletion(roomID: id)
+        var sources = allSources
+        switch item {
+        case let .registration(_, _, canonicalID):
+            guard parts.contains(where: { $0.id == canonicalID }) else { throw FieldBookItem.missing }
+            scope.sourceIDs = self.sources(for: canonicalID).map(\.id)
+        case let .observation(_, _, sourceID):
+            guard sources.contains(where: { $0.id == sourceID }) else { throw FieldBookItem.missing }
+            scope.sourceIDs = [sourceID]
+        case let .photo(_, _, photoID):
+            guard let photo = jobs.first(where: { $0.photo.id == photoID })?.photo else { throw FieldBookItem.missing }
+            scope.photoIDs = [photoID]
+            for i in sources.indices {
+                let source = sources[i]
+                guard let ref = source.detection, ref.photoID == photoID else { continue }
+                let suggestion = Part.suggestion(id: source.id, reference: ref, photo: photo)
+                let hasOtherPhoto = jobs.contains { job in
+                    job.photo.id != photoID && (job.photo.partID == source.id || job.surfaceSourceID == source.id)
+                }
+                if source == suggestion && !hasOtherPhoto {
+                    scope.sourceIDs.append(source.id)
+                } else {
+                    sources[i].detachSuggestion(suggestion)
+                    // Undo of an independent edit must not bring back the deleted model provenance.
+                    if previousTypes[source.id]?.source == suggestion.typeSource {
+                        previousTypes[source.id] = FormerType(kind: "Ukendt", source: "Ikke angivet")
+                    }
+                }
+            }
+        case let .examplePhoto(_, _, sourceID, name):
+            guard let i = sources.firstIndex(where: { $0.id == sourceID }) else { throw FieldBookItem.missing }
+            if name == "plate" && sources[i].platePhoto {
+                sources[i].platePhoto = false
+            } else {
+                guard sources[i].photo == name, !name.hasPrefix("originals/") else { throw FieldBookItem.missing }
+                sources[i].photo = nil
+                sources[i].photoColor = nil
+            }
+            scope.crops = [CropDeletion(photoId: SurfacePhoto.fixtureID(room: id, name: name), sourceId: sourceID)]
+        case .room, .project:
+            throw FieldBookItem.missing
+        }
+
+        let removed = Set(scope.sourceIDs)
+        let removedPhotos = Set(scope.photoIDs + jobs.compactMap { job in
+            job.photo.partID.map(removed.contains) == true ? job.photo.id : nil
+        })
+        let removedPaths = Set(jobs.filter { removedPhotos.contains($0.photo.id) }.map(\.photo.assetPath))
+        let removedJobs = Set(jobs.filter { job in
+            removedPhotos.contains(job.photo.id) || job.surfaceSourceID.map(removed.contains) == true ||
+                scope.crops.contains { $0.photoId == job.photo.id && $0.sourceId == job.surfaceSourceID }
+        }.map(\.id))
+
+        var retired = retiredPartNumbers ?? [:]
+        for source in sources where removed.contains(source.id) {
+            if let separator = source.id.lastIndex(of: "-"), let number = Int(source.id.suffix(from: source.id.index(after: separator))) {
+                let prefix = String(source.id[..<separator])
+                retired[prefix] = max(number, retired[prefix] ?? 0)
+            }
+            if let ref = source.detection, !removedPhotos.contains(ref.photoID),
+               let box = DetectionDeletion(ref, observations: observations) {
+                scope.detections.append(box)
+            }
+            if let geometry = source.geometry, let surfaceID = geometry.surfaceID {
+                let key = RoomSurfaceID(epochID: geometry.epochID, surfaceID: surfaceID)
+                if !(deletedSurfaces ?? []).contains(key) { deletedSurfaces = (deletedSurfaces ?? []) + [key] }
+            }
+        }
+        if !retired.isEmpty { retiredPartNumbers = retired }
+        sources.removeAll { removed.contains($0.id) }
+        for i in sources.indices {
+            if sources[i].photo.map(removedPaths.contains) == true {
+                sources[i].photo = nil
+                sources[i].photoColor = nil
+            }
+            if sources[i].plateConfirmationPhotoID.map(removedPhotos.contains) == true {
+                sources[i].plateConfirmationPhotoID = nil
+                sources[i].plateAnswer = nil
+            }
+            if sources[i].surface?.jobID.map(removedJobs.contains) == true {
+                sources[i].surface = nil
+            }
+        }
+        if !removed.isDisjoint(with: pair) {
+            pair = []
+            duplicateAnswer = nil
+        }
+        identity?.decisions.removeAll { removed.contains($0.pair.first) || removed.contains($0.pair.second) }
+        identity?.excludedIDs.removeAll(where: removed.contains)
+        if let groups = identity?.groups {
+            identity?.groups = groups.map { $0.filter { !removed.contains($0) } }.filter { !$0.isEmpty }
+        }
+        previousTypes = previousTypes.filter { !removed.contains($0.key) }
+        replaceSources(sources)
+        return scope
+    }
+}
+
+extension PhotoJob {
+    var surfaceSourceID: String? {
+        guard task == SurfaceModel.task.task, input?.schema == SurfaceRequest.schema else { return nil }
+        return try? input?.decode(SurfaceRequest.self).sourceID
+    }
+}
+
+extension Part {
+    static func suggestion(id: String, reference: DetectionReference, photo: MotorPhoto) -> Part {
+        let metadata = try? photo.metadata?.decode(PhotoCaptureMetadata.self)
+        let item = reference.detection
+        return Part(id: id, name: item.name, wall: metadata?.wall ?? item.spatial?.wallLabel ?? "",
+                    position: metadata?.position ?? "", kind: item.name, typeSource: "Billedforslag · YOLOE",
+                    condition: "Ikke vurderet", photo: photo.assetPath, detection: reference)
+    }
+
+    fileprivate mutating func detachSuggestion(_ suggestion: Part) {
+        detection = nil
+        if name == suggestion.name { name = "Bygningsdel " + id }
+        if wall == suggestion.wall { wall = "" }
+        if position == suggestion.position { position = "" }
+        if typeSource == suggestion.typeSource && kind == suggestion.kind {
+            kind = "Ukendt"
+            typeSource = "Ikke angivet"
+        }
+    }
+}

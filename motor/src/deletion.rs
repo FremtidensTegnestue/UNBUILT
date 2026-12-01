@@ -30,6 +30,15 @@ struct RoomDeletion {
     source_ids: BTreeSet<String>,
     #[serde(default)]
     detections: Vec<Detection>,
+    #[serde(default)]
+    crops: Vec<Crop>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Crop {
+    photo_id: String,
+    source_id: String,
 }
 
 #[derive(Deserialize)]
@@ -102,7 +111,9 @@ impl RoomDeletion {
         for (_, (photo, staged)) in photos {
             if self.selects(&photo, whole_room) {
                 erase_photo(tx, &photo, staged.is_some(), whole_room)?;
-            } else if !self.source_ids.is_empty() {
+            } else if !self.source_ids.is_empty()
+                || self.crops.iter().any(|c| c.photo_id == photo.photo_id)
+            {
                 self.prune_surface_jobs(tx, photo, staged, edited_room)?;
             }
         }
@@ -137,7 +148,7 @@ impl RoomDeletion {
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         for (id, input) in jobs {
-            if self.selects_crop(&serde_json::from_str(&input)?)? {
+            if self.selects_crop(&photo.photo_id, &serde_json::from_str(&input)?)? {
                 tx.execute("DELETE FROM observations WHERE job=?1", [id])?;
                 tx.execute("DELETE FROM jobs WHERE id=?1", [id])?;
                 removed = true;
@@ -148,7 +159,9 @@ impl RoomDeletion {
         if let Some(tasks) = staged {
             let count = tasks.len();
             for task in tasks {
-                if task.task == "segment.visible-surface" && self.selects_crop(&task.input)? {
+                if task.task == "segment.visible-surface"
+                    && self.selects_crop(&photo.photo_id, &task.input)?
+                {
                     removed = true;
                 } else {
                     pending.push(task);
@@ -178,15 +191,19 @@ impl RoomDeletion {
         Ok(())
     }
 
-    fn selects_crop(&self, input: &Value) -> Result<bool> {
+    fn selects_crop(&self, photo_id: &str, input: &Value) -> Result<bool> {
         if input["schema"] != "surface-crop/1" {
             return Ok(false);
         }
         let crop: Value =
             serde_json::from_str(input["json"].as_str().ok_or("Missing surface crop")?)?;
-        Ok(crop["sourceID"]
-            .as_str()
-            .is_some_and(|id| self.source_ids.contains(id)))
+        Ok(crop["sourceID"].as_str().is_some_and(|id| {
+            self.source_ids.contains(id)
+                || self
+                    .crops
+                    .iter()
+                    .any(|c| c.photo_id == photo_id && c.source_id == id)
+        }))
     }
 
     fn remove_boxes(

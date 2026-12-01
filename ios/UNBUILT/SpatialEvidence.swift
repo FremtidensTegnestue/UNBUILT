@@ -305,9 +305,13 @@ extension LocalMotor {
     }
 
     func writeSpatial<T: Encodable>(_ value: T, at path: String) throws {
+        try writeSpatialData(JSONEncoder().encode(value), at: path)
+    }
+
+    func writeSpatialData(_ data: Data, at path: String) throws {
         let url = try spatialURL(for: path)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(value).write(to: url, options: .atomic)
+        try data.write(to: url, options: .atomic)
     }
 
     func projector(for photo: MotorPhoto) throws -> SpatialProjector? {
@@ -356,8 +360,10 @@ extension FieldBook {
     private func projectGeometry(_ geometry: RoomGeometry, reference: RoomGeometryReference, room: Room, projectID: UUID) throws {
         var parts = room.allSources
         var next = Int(nextPartID(prefix: "G").dropFirst(2)) ?? 1
+        let deleted = Set(room.deletedSurfaces ?? [])
         for surface in geometry.surfaces where surface.category == "door" || surface.category == "window" {
-            guard surface.confidence != "low", let center = surface.center else { continue }
+            guard surface.confidence != "low", let center = surface.center,
+                  !deleted.contains(RoomSurfaceID(epochID: geometry.epochID, surfaceID: surface.id)) else { continue }
             let location = SpatialLocation(epochID: geometry.epochID, worldMeters: center, method: "roomplan-center",
                                           wallID: surface.parentID, surfaceID: surface.id)
             let width = (Double(surface.dimensionsMeters.x) * 1000).rounded() / 10
