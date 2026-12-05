@@ -24,6 +24,17 @@ final class FeltbesoegTests: XCTestCase {
 
     private func menu(_ item: String) { tap("more"); tap(item) }
 
+    private func partMenu(_ item: String, for name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let title = app.staticTexts[name].firstMatch
+        let more = app.buttons["more"].firstMatch
+        XCTAssertTrue(title.wait(for: \.isHittable, toEqual: true, timeout: 4),
+                      "Delkortet er ikke klar: " + name, file: file, line: line)
+        XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 4),
+                      "Flere handlinger er ikke klar", file: file, line: line)
+        more.tap()
+        tap(item, file: file, line: line)
+    }
+
     private func startRoomForRegistration() {
         tap("Start rum")
         #if !targetEnvironment(simulator)
@@ -31,8 +42,16 @@ final class FeltbesoegTests: XCTestCase {
             .containing(.staticText, identifier: "Fotografér rum og mærkeplader til den lokale feltbog.")
         let allowCamera = cameraPermission.buttons.matching(NSPredicate(format: "label IN %@", ["Tillad", "Allow", "OK"])).firstMatch
         if allowCamera.waitForExistence(timeout: 2) { allowCamera.tap() }
-        let finish = app.buttons.matching(NSPredicate(format: "label IN %@", ["Afslut scanning", "Tilbage til rummet"])).firstMatch
-        if finish.waitForExistence(timeout: 2) { finish.tap() }
+        let finish = app.buttons["Afslut scanning"].firstMatch
+        let back = app.buttons["Tilbage til rummet"].firstMatch
+        let room = app.buttons["Tilføj del"].firstMatch
+        if finish.waitForExistence(timeout: 3) { finish.tap() }
+        let resolved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            room.isHittable || back.isHittable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [resolved], timeout: 24), .completed)
+        if !room.isHittable, back.isHittable { back.tap() }
+        XCTAssertTrue(room.wait(for: \.isHittable, toEqual: true, timeout: 5))
         #endif
     }
 
@@ -41,6 +60,24 @@ final class FeltbesoegTests: XCTestCase {
         tap("Skovvang Skole")
         tap("Genoptag rum")
         tap("Gennemgå rum")
+    }
+
+    private func shareZIPAndClose(named name: String, screenshot: String? = nil,
+                                  file: StaticString = #filePath, line: UInt = #line) {
+        tap("Klargør ZIP", file: file, line: line)
+        tap("Del fil", file: file, line: line)
+        let activityList = app.otherElements["ActivityListView"]
+        // The native sheet can move its Close button as the file preview loads.
+        let preview = app.otherElements["LP.CaptionBar.TopCaption"].firstMatch
+        XCTAssertTrue(preview.wait(for: \.label, toEqual: name, timeout: 8),
+                      "Mangler ZIP-forhåndsvisning for " + name, file: file, line: line)
+        let close = activityList.buttons.matching(NSPredicate(format: "identifier == 'header.closeButton' OR label ==[c] 'Luk' OR label ==[c] 'Close'")).firstMatch
+        XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 5),
+                      "Luk-knappen i iOS' delingsark kan ikke trykkes", file: file, line: line)
+        if let screenshot { capture(screenshot) }
+        close.tap()
+        XCTAssertTrue(activityList.wait(for: \.exists, toEqual: false, timeout: 5),
+                      "iOS' delingsark blev ikke lukket", file: file, line: line)
     }
 
     func testSamletDelViserBeggeObservationerOgKanOpdeles() {
@@ -61,6 +98,43 @@ final class FeltbesoegTests: XCTestCase {
         XCTAssertTrue(app.buttons["part-R-015"].exists)
         tap("undo-duplicate")
         XCTAssertFalse(app.buttons["part-R-015"].exists)
+    }
+
+    func testDokumentationMarkeresForEnDelOgGenfindesEfterGenstart() {
+        openReview()
+        let progress = app.staticTexts["room-documentation-progress"]
+        XCTAssertEqual(progress.label, "0 af 2 fundne dele dokumenteret")
+        XCTAssertTrue(app.buttons["part-R-014"].label.contains("Mangler nærfoto"))
+        tap("part-R-015")
+        let status = app.staticTexts["part-documentation-status"]
+        XCTAssertEqual(status.label, "Klar til at markere")
+        XCTAssertTrue(app.staticTexts["Eksempelfoto"].exists)
+        tap("Markér dokumenteret")
+        XCTAssertTrue(status.wait(for: \.label, toEqual: "Dokumenteret", timeout: 4))
+        tap("back")
+        XCTAssertEqual(progress.label, "1 af 2 fundne dele dokumenteret")
+        XCTAssertTrue(app.buttons["part-R-014"].label.contains("Mangler nærfoto"))
+        capture("Rumgennemgang · 1 af 2 dokumenteret")
+
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launch()
+        tap("Åbn projekter")
+        tap("Skovvang Skole")
+        app.buttons.containing(.staticText, identifier: "Musiklokale").firstMatch.tap()
+        XCTAssertTrue(progress.wait(for: \.label, toEqual: "1 af 2 fundne dele dokumenteret", timeout: 4))
+        tap("part-R-015")
+        tap("Fjern markering")
+        XCTAssertEqual(status.label, "Klar til at markere")
+        tap("back")
+        XCTAssertEqual(progress.label, "0 af 2 fundne dele dokumenteret")
+
+        tap("part-R-014")
+        XCTAssertEqual(status.label, "Mangler nærfoto")
+        tap("Tag nærfoto")
+        XCTAssertTrue(app.staticTexts["Mærkeplade · R-014"].exists)
+        tap("Kan ikke aflæses")
+        XCTAssertTrue(status.wait(for: \.label, toEqual: "Klar til at markere", timeout: 4))
     }
 
     func testStartsideOgRetur() {
@@ -124,17 +198,23 @@ final class FeltbesoegTests: XCTestCase {
         tap("undo-type")
         tap("Del rumoversigt")
         capture("10-afleveringsark")
-        tap("Klargør ZIP")
-        tap("Del fil")
-        let activityList = app.otherElements["ActivityListView"]
-        XCTAssertTrue(activityList.waitForExistence(timeout: 4))
-        capture("11-ios-delingsark")
-        let close = activityList.buttons.matching(NSPredicate(format: "identifier == 'header.closeButton' OR label ==[c] 'Luk' OR label ==[c] 'Close'")).firstMatch
-        if close.exists { close.tap() } else { activityList.swipeDown() }
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: activityList)
-        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 5), .completed)
-        XCTAssertTrue(app.buttons["Del rumoversigt"].isHittable)
-        XCTAssertFalse(app.buttons["Del fil"].isHittable)
+        shareZIPAndClose(named: "Musiklokale", screenshot: "11-ios-delingsark")
+        let roomAction = app.buttons["Del rumoversigt"].firstMatch
+        XCTAssertTrue(roomAction.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(app.buttons["Del fil"].exists)
+        roomAction.tap()
+        XCTAssertTrue(app.buttons["Klargør ZIP"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
+    func testDelProjektoversigtLukkerTilProjektet() {
+        tap("Åbn projekter")
+        tap("Skovvang Skole")
+        menu("Del projektoversigt")
+        shareZIPAndClose(named: "Skovvang Skole")
+        XCTAssertTrue(app.buttons["Start rum"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(app.buttons["Del fil"].exists)
+        menu("Del projektoversigt")
+        XCTAssertTrue(app.buttons["Klargør ZIP"].wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 
     func testAfgrænsetFællesTypeOgDubletsvar() {
@@ -178,17 +258,26 @@ final class FeltbesoegTests: XCTestCase {
         startRoomForRegistration()
         tap("Rum 1")
         let name = app.textFields["Rumnavn"]
-        name.tap()
+        let renamed = "Rum 1 nord"
+        XCTAssertTrue(name.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(name.value as? String, "Rum 1")
         name.typeText(" nord")
+        XCTAssertEqual(name.value as? String, renamed)
         tap("Gem")
-        XCTAssertTrue(app.buttons["Rum 1 nord"].exists)
+        XCTAssertTrue(name.wait(for: \.exists, toEqual: false, timeout: 5))
+        XCTAssertTrue(app.buttons[renamed].wait(for: \.isHittable, toEqual: true, timeout: 5))
         tap("Registrér eksempel")
         tap("Gennemgå rum")
+        let progress = app.staticTexts["room-documentation-progress"]
+        XCTAssertTrue(progress.wait(for: \.label, toEqual: "0 af 2 fundne dele dokumenteret", timeout: 5))
         XCTAssertTrue(app.buttons["part-R-016"].exists)
         XCTAssertTrue(app.buttons["part-R-017"].exists)
         tap("back")
+        let room = app.buttons.containing(.staticText, identifier: renamed).firstMatch
+        XCTAssertTrue(room.waitForExistence(timeout: 5))
+        XCTAssertTrue(room.label.contains("Til gennemgang"))
         menu("Del projektoversigt")
-        XCTAssertTrue(app.buttons["Rum 1 nord"].exists)
+        XCTAssertTrue(app.buttons[renamed].exists)
         XCTAssertTrue(app.buttons["2 dele"].exists)
     }
 
@@ -351,6 +440,21 @@ final class FeltbesoegTests: XCTestCase {
         XCTAssertFalse(result.exists)
     }
 
+    func testEksempeldelsMaerkepladeKanAabnesFraRumregistrering() {
+        tap("Åbn projekter")
+        tap("Stationshuset")
+        startRoomForRegistration()
+        tap("Registrér eksempel")
+        tap("Vis dele i rummet")
+        tap("Radiator under vinduet · R-017")
+        partMenu("Tag nærfoto", for: "Radiator under vinduet")
+        XCTAssertTrue(app.staticTexts["Mærkeplade · R-017"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Vælg foto"].isHittable)
+        tap("back")
+        tap("back")
+        XCTAssertTrue(app.buttons["Gennemgå rum"].isHittable)
+    }
+
     func testEgenDelsMaerkepladeKanUdsaettesOgBesvaresVedUdgangen() {
         tap("Åbn projekter")
         tap("Stationshuset")
@@ -361,7 +465,7 @@ final class FeltbesoegTests: XCTestCase {
         tap("Gem")
         tap("Vis dele i rummet")
         tap("Pumpe ved døren · M-001")
-        menu("Tag nærfoto")
+        partMenu("Tag nærfoto", for: "Pumpe ved døren")
         tap("Tjek ved udgangen")
         tap("back")
         tap("Gennemgå rum")

@@ -1,5 +1,7 @@
 import ImageIO
 import AVFoundation
+import CoreImage
+import UIKit
 import XCTest
 @testable import UNBUILT
 import simd
@@ -93,6 +95,69 @@ final class SpatialCaptureTests: XCTestCase {
         XCTAssertNil(projector.location(for: detection("radiator", box: CGRect(x: 0.6, y: 0.1, width: 0.15, height: 0.15))))
     }
 
+    func testLandscapeViewCropAndSavedPixelsUseTheSameOffCenterDepth() throws {
+        let viewport = CGSize(width: 120, height: 60)
+        let geometry = try XCTUnwrap(CameraViewGeometry(interfaceOrientation: .landscapeLeft, viewport: viewport))
+        XCTAssertEqual(geometry.rotation.angle, 180)
+        XCTAssertEqual(geometry.rotation.rawValue, CGImagePropertyOrientation.down.rawValue)
+        let stamp = LivePartFrame(timestamp: 12, camera: matrix_identity_float4x4, viewport: viewport,
+                                  displayTransform: CGAffineTransform(a: -1, b: 0, c: 0, d: -1.6, tx: 1, ty: 1.3),
+                                  rotation: geometry.rotation)
+        let stillImageRect = geometry.aspectFilledImageRect(sensorSize: CGSize(width: 100, height: 80))
+        let arImageRect = CGRect(x: 0, y: 0, width: 1, height: 1).applying(stamp.uprightToView)
+        XCTAssertEqual(arImageRect.minX, stillImageRect.minX, accuracy: 0.0001)
+        XCTAssertEqual(arImageRect.minY, stillImageRect.minY, accuracy: 0.0001)
+        XCTAssertEqual(arImageRect.width, stillImageRect.width, accuracy: 0.0001)
+        XCTAssertEqual(arImageRect.height, stillImageRect.height, accuracy: 0.0001)
+        XCTAssertEqual(stamp.visibleImageRect.minY, 0.1875, accuracy: 0.0001)
+        XCTAssertEqual(stamp.visibleImageRect.maxY, 0.8125, accuracy: 0.0001)
+        let box = CGRect(x: 0.22, y: 0.20, width: 0.16, height: 0.10)
+        XCTAssertTrue(stamp.visibleImageRect.contains(box))
+        let landmark = CGPoint(x: box.midX, y: box.midY).applying(stamp.uprightToView)
+        XCTAssertEqual(landmark.x, 36, accuracy: 0.0001)
+        XCTAssertEqual(landmark.y, 6, accuracy: 0.0001)
+
+        var buffer: CVPixelBuffer?
+        XCTAssertEqual(CVPixelBufferCreate(nil, 100, 80, kCVPixelFormatType_32BGRA,
+                                            [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &buffer), kCVReturnSuccess)
+        let pixels = try XCTUnwrap(buffer)
+        let context = CIContext()
+        let accent = CIImage(color: .red).cropped(to: CGRect(x: 62, y: 16, width: 16, height: 8))
+        let sensor = accent.composited(over: CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: 100, height: 80)))
+        context.render(sensor, to: pixels)
+        let upright = stamp.rotation.uprightImage(pixels)
+        XCTAssertEqual(upright.extent.size, CGSize(width: 100, height: 80))
+        let jpeg = try XCTUnwrap(context.jpegRepresentation(of: upright, colorSpace: CGColorSpaceCreateDeviceRGB(), options: [:]))
+        let savedImage = try XCTUnwrap(CGImageSourceCreateWithData(jpeg as CFData, nil))
+        let saved = try XCTUnwrap(CGImageSourceCreateImageAtIndex(savedImage, 0, nil))
+        let color = try XCTUnwrap(saved.cropping(to: CGRect(x: 30, y: 20, width: 1, height: 1)))
+        var rgba = [UInt8](repeating: 0, count: 4)
+        try rgba.withUnsafeMutableBytes { bytes in
+            let rgb = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                                              bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            rgb.draw(color, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        XCTAssertGreaterThan(Int(rgba[0]), 200)
+        XCTAssertLessThan(Int(rgba[1]), 70)
+        XCTAssertEqual(try DetectorFrame(camera: pixels, rotation: stamp.rotation).content,
+                       CGRect(x: 0, y: 64, width: 640, height: 512))
+
+        var mm = [UInt16](repeating: 0, count: 100 * 80)
+        for y in 53...68 { for x in 60...80 { mm[y * 100 + x] = UInt16(2000).littleEndian } }
+        let depth = KeyframeDepth(schema: "lidar-depth-mm/1", width: 100, height: 80,
+                                  millimetersLE: mm.withUnsafeBytes { Data($0) })
+        let frame = FrameEvidence(epochID: epoch, frameTimestamp: stamp.timestamp, cameraTransform: transform(1, 2, 3),
+                                  intrinsics: [50, 0, 0, 0, 50, 0, 50, 40, 1], sensorWidth: 100, sensorHeight: 80,
+                                  sensorToUpright: stamp.rotation.rawValue, geometryPath: "",
+                                  visibleImageRect: stamp.visibleImageRect)
+        let projector = SpatialProjector(frame: frame, depth: depth, surfaces: [])
+        let position = try XCTUnwrap(projector.location(for: detection("radiator", box: box)))
+        XCTAssertEqual(position.worldMeters.x, 1.8, accuracy: 0.001)
+        XCTAssertEqual(position.worldMeters.y, 1.2, accuracy: 0.001)
+        XCTAssertEqual(position.worldMeters.z, 1, accuracy: 0.001)
+    }
+
     func testAbsentDepthCanUseOnlyUnambiguousMatchingStructuralSurface() throws {
         let wall = UUID(), door = UUID()
         let surfaces = [surface("wall", wall), surface("door", door, wall, width: 0.9)]
@@ -113,6 +178,91 @@ final class SpatialCaptureTests: XCTestCase {
         let ambiguous = SpatialProjector(frame: makeFrame(), depth: nil, surfaces: surfaces + [surface("door", UUID(), wall, width: 0.9)])
         XCTAssertNil(ambiguous.location(for: observedDoor))
         XCTAssertNil(projector.location(for: detection("door", box: CGRect(x: 0.45, y: 0.45, width: 0.06, height: 0.06))))
+    }
+
+    @MainActor
+    func testRoomCameraDepthFollowsTheDurableCapture() async throws {
+        let files = FileManager.default
+        let directory = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? files.removeItem(at: directory) }
+        func open() -> FieldBook { FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil) }
+        let original = try Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "music-room", withExtension: "jpg")))
+        let depth = KeyframeDepth(schema: "lidar-depth-mm/1", width: 1, height: 1,
+                                  millimetersLE: Data([208, 7]), method: "scene-depth")
+        let sidecar = try JSONEncoder().encode(depth)
+        func metadata(roomID: UUID, id: UUID, geometryPath: String? = nil) throws -> (PhotoCaptureMetadata, String) {
+            var frame = FrameEvidence(epochID: epoch, frameTimestamp: 12, cameraTransform: transform(),
+                                      intrinsics: [50, 0, 0, 0, 50, 0, 50, 40, 1],
+                                      sensorWidth: 100, sensorHeight: 80, sensorToUpright: 6, geometryPath: geometryPath)
+            let path = frame.depthPath(roomID: roomID, photoID: id)
+            frame.depthPath = path
+            frame.depthStatus = "scene-depth"
+            let source = geometryPath == nil ? PhotoCaptureMetadata.cameraSource : PhotoCaptureMetadata.roomScanSource
+            return (PhotoCaptureMetadata(source: source,
+                                         spatial: try MotorPayload(schema: FrameEvidence.schema, value: frame)), path)
+        }
+
+        let projectID: UUID, roomID: UUID, depthPath: String
+        let id = UUID()
+        do {
+            let book = open()
+            let pid = try XCTUnwrap(book.projects.last?.id), rid = try XCTUnwrap(book.startRoom(pid))
+            projectID = pid
+            roomID = rid
+            let motor = try XCTUnwrap(book.motor)
+            let (capture, path) = try metadata(roomID: rid, id: id)
+            depthPath = path
+            // Block file publication after the motor has committed the original to its capture journal.
+            let blocked = directory.appendingPathComponent("originals/.\(id.uuidString).partial")
+            try files.createDirectory(at: blocked, withIntermediateDirectories: true)
+            do {
+                try await book.ingest(original, photoID: id, projectID: pid, roomID: rid,
+                                      fileExtension: "jpg", metadata: capture, depthSidecar: sidecar)
+                XCTFail("Den blokerede original kunne ikke publiceres.")
+            } catch {
+                XCTAssertTrue(try motor.captureExists(photoID: id))
+                XCTAssertTrue(try motor.jobs(roomID: rid).isEmpty)
+                XCTAssertFalse(files.fileExists(atPath: try motor.spatialURL(for: path).path))
+                XCTAssertFalse(files.fileExists(atPath: directory.appendingPathComponent("originals/\(id.uuidString).jpg").path))
+            }
+            do {
+                try await book.ingest(original, photoID: id, projectID: pid, roomID: rid,
+                                      fileExtension: "jpg", metadata: capture, depthSidecar: sidecar + Data([32]))
+                XCTFail("En anden dybdefil kunne ikke overtage den afbrudte optagelse.")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("different capture is awaiting registration"))
+            }
+            try files.removeItem(at: blocked)
+        }
+        let reopened = open()
+        XCTAssertNil(reopened.storageError)
+        try await reopened.resumePhotos()
+        let motor = try XCTUnwrap(reopened.motor)
+        let jobs = try motor.jobs(roomID: roomID)
+        XCTAssertEqual(jobs.count, 1)
+        let recovered = try XCTUnwrap(jobs.first)
+        XCTAssertEqual(recovered.photo.id, id)
+        XCTAssertEqual(recovered.state, .done, recovered.error ?? "")
+        XCTAssertEqual(try Data(contentsOf: motor.assetURL(for: recovered.photo.assetPath)), original)
+        XCTAssertEqual(try Data(contentsOf: motor.spatialURL(for: depthPath)), sidecar)
+
+        // A stale catalogue revision rejects the shutter before any original is staged.
+        _ = try motor.saveCatalogue(reopened.projects, imagePackReady: reopened.imagePackReady, expectedRevision: reopened.revision)
+        let staleID = UUID()
+        let geometryPath = "spatial/\(roomID.uuidString)/\(epoch.uuidString)/\(staleID.uuidString).room.json"
+        let (stale, stalePath) = try metadata(roomID: roomID, id: staleID, geometryPath: geometryPath)
+        let geometry = RoomGeometry(schema: "roomplan-surfaces/1", epochID: epoch, roomID: roomID,
+                                    updatedAt: Date(), surfaces: [])
+        do {
+            try await reopened.ingest(original, photoID: staleID, projectID: projectID, roomID: roomID,
+                                      metadata: stale, depthSidecar: sidecar, geometrySidecar: JSONEncoder().encode(geometry))
+            XCTFail("Et forældet katalog kunne ikke tage imod fotoet.")
+        } catch {
+            XCTAssertTrue((error as? MotorError)?.isRevisionConflict == true)
+            XCTAssertFalse(try motor.captureExists(photoID: staleID))
+            XCTAssertFalse(files.fileExists(atPath: try motor.spatialURL(for: stalePath).path))
+            XCTAssertFalse(files.fileExists(atPath: try motor.spatialURL(for: geometryPath).path))
+        }
     }
 
     @MainActor
@@ -192,6 +342,32 @@ final class SpatialCaptureTests: XCTestCase {
         let saved = try JSONDecoder().decode(RoomGeometry.self, from: Data(contentsOf: url))
         XCTAssertEqual(saved.surfaces.last?.dimensionsMeters.x, 0.92)
     }
+
+    @MainActor
+    func testFailedGeometryProjectionKeepsTheLastLiveSnapshot() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let motor = try LocalMotor(directory: dir)
+        let book = FieldBook(openMotor: { motor }, legacyDefaults: nil)
+        let projectID = try XCTUnwrap(book.projects.last?.id)
+        let roomID = try XCTUnwrap(book.startRoom(projectID))
+        let door = UUID()
+        let live = RoomGeometry(schema: "roomplan-surfaces/1", epochID: epoch, roomID: roomID,
+                                updatedAt: Date(), surfaces: [surface("door", door, width: 0.9)])
+        try book.saveRoomGeometry(live, projectID: projectID)
+        let reference = try XCTUnwrap(book.room(projectID, roomID)?.geometry?.first)
+        _ = try motor.saveCatalogue(book.projects, imagePackReady: book.imagePackReady, expectedRevision: book.revision)
+        let final = RoomGeometry(schema: live.schema, epochID: epoch, roomID: roomID,
+                                 updatedAt: Date(), surfaces: [surface("door", door, width: 0.95)])
+
+        XCTAssertThrowsError(try book.saveRoomGeometry(final, projectID: projectID, revertingTo: live))
+        let stored = try JSONDecoder().decode(RoomGeometry.self, from: Data(contentsOf: motor.spatialURL(for: reference.assetPath)))
+        XCTAssertEqual(stored.epochID, epoch)
+        XCTAssertEqual(stored.updatedAt, live.updatedAt)
+        XCTAssertEqual(stored.surfaces.first?.id, door)
+        XCTAssertEqual(stored.surfaces.first?.dimensionsMeters.x, 0.9)
+        XCTAssertEqual(book.room(projectID, roomID)?.parts.first?.width, 90)
+    }
 }
 
 final class SpatialCaptureDeviceTests: XCTestCase {
@@ -209,7 +385,7 @@ final class SpatialCaptureDeviceTests: XCTestCase {
             return try FileManager.default.contentsOfDirectory(at: originalsURL, includingPropertiesForKeys: nil)
         }
         let projectID: UUID, roomID: UUID, epochID: UUID, id: UUID
-        let liveReport: String, shutterTime: TimeInterval
+        let liveReport: String, shutterTime: TimeInterval, shutterGeometry: CameraViewGeometry
         weak var firstMotor: LocalMotor?
         do {
             let book = FieldBook(openMotor: { try LocalMotor(directory: dir) }, legacyDefaults: nil)
@@ -241,7 +417,7 @@ final class SpatialCaptureDeviceTests: XCTestCase {
             while Date() < deadline {
                 if scanner.ended { throw MotorError(scanner.status) }
                 if let frame = scanner.arSession?.currentFrame, case .normal = frame.camera.trackingState,
-                   scanner.normalTracking, scanner.liveParts.displayed != nil, (frame.sceneDepth?.confidenceMap != nil || frame.smoothedSceneDepth?.confidenceMap != nil || scanner.surfaceCount > 0) { break }
+                   scanner.normalTracking, scanner.liveParts.displayed != nil, scanner.surfaceCount > 0 { break }
                 try await Task.sleep(for: .milliseconds(200))
             }
             XCTAssertNotNil(scanner.arSession?.currentFrame, "Ret telefonen mod en oplyst væg og bevæg den langsomt. " + scanner.status)
@@ -257,10 +433,23 @@ final class SpatialCaptureDeviceTests: XCTestCase {
             XCTAssertTrue(try originals().isEmpty)
             scanner.liveParts.setVisible(false)
             XCTAssertNil(scanner.liveParts.displayed)
+            XCTAssertGreaterThan(scanner.surfaceCount, 0, "Få mindst én flade med i opmålingen.")
             let frame = try XCTUnwrap(scanner.arSession?.currentFrame)
             shutterTime = frame.timestamp
-            id = try await scanner.capture(frame)
+            shutterGeometry = try XCTUnwrap(CameraViewGeometry(view: preview))
+            let shutter = try scanner.capture(frame)
+            XCTAssertTrue(scanner.isSaving)
+            scanner.finish()
+            scanner.finish()
+            XCTAssertEqual(scanner.phase, .waitingForPhoto)
+            XCTAssertTrue(scanner.arSession === preview.captureSession.arSession)
+            id = try await shutter.value
             XCTAssertEqual(scanner.savedPhotos, 1)
+            let finishDeadline = Date().addingTimeInterval(22)
+            while !scanner.ended && Date() < finishDeadline { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(scanner.phase, .completed, scanner.status)
+            XCTAssertNil(scanner.captureView)
+            XCTAssertNil(scanner.arSession)
         }
         // RoomPlan can still have delegate callbacks queued when its view closes.
         let releaseDeadline = Date().addingTimeInterval(3)
@@ -287,7 +476,7 @@ final class SpatialCaptureDeviceTests: XCTestCase {
         XCTAssertEqual(frame.intrinsics.count, 9)
         XCTAssertGreaterThan(frame.intrinsics[0], 0)
         XCTAssertGreaterThan(frame.frameTimestamp, 0)
-        XCTAssertEqual(frame.sensorToUpright, CGImagePropertyOrientation.right.rawValue)
+        XCTAssertEqual(frame.sensorToUpright, shutterGeometry.rotation.rawValue)
         let depthReport: String
         if let depth = projector.depth {
             XCTAssertEqual(depth.millimetersLE.count, depth.width * depth.height * 2)
@@ -301,12 +490,21 @@ final class SpatialCaptureDeviceTests: XCTestCase {
         let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any]
         XCTAssertEqual(properties?[kCGImagePropertyOrientation as String] as? Int ?? 1, 1)
-        XCTAssertEqual(image.width, frame.sensorHeight)
-        XCTAssertEqual(image.height, frame.sensorWidth)
+        XCTAssertEqual(image.width, shutterGeometry.interfaceOrientation.isPortrait ? frame.sensorHeight : frame.sensorWidth)
+        XCTAssertEqual(image.height, shutterGeometry.interfaceOrientation.isPortrait ? frame.sensorWidth : frame.sensorHeight)
         let reference = try XCTUnwrap(reopened.room(projectID, roomID)?.geometry?.first)
         XCTAssertEqual(reference.epochID, frame.epochID)
-        XCTAssertTrue(frame.geometryPath.hasSuffix(id.uuidString + ".room.json"))
-        XCTAssertNotEqual(reference.assetPath, frame.geometryPath)
+        XCTAssertEqual(reopened.room(projectID, roomID)?.geometry?.count, 1)
+        let shutterPath = try XCTUnwrap(frame.geometryPath)
+        XCTAssertTrue(shutterPath.hasSuffix(id.uuidString + ".room.json"))
+        XCTAssertNotEqual(reference.assetPath, shutterPath)
+        let decoder = JSONDecoder()
+        let live = try decoder.decode(RoomGeometry.self, from: Data(contentsOf: motor.spatialURL(for: shutterPath)))
+        let final = try decoder.decode(RoomGeometry.self, from: Data(contentsOf: motor.spatialURL(for: reference.assetPath)))
+        XCTAssertEqual(final.epochID, live.epochID)
+        XCTAssertEqual(final.roomID, live.roomID)
+        XCTAssertGreaterThan(final.updatedAt, live.updatedAt)
+        XCTAssertFalse(final.surfaces.isEmpty)
         let report = XCTAttachment(string: "\(liveReport) ARKit \(frame.sensorWidth)×\(frame.sensorHeight), dybde \(depthReport), gemt original \(image.width)×\(image.height), YOLO-resultater \(detections.count), RoomPlan-flader \(projector.surfaces.count).")
         report.name = "Fysisk kamera til lokalt katalog"
         report.lifetime = .keepAlways

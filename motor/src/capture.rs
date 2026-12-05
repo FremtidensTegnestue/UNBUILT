@@ -1,5 +1,5 @@
-//! The first commit owns both the original bytes and their registration intent.
-//! Publishing a file and deleting that intent are replayable after process loss.
+//! The first commit owns the original, its private spatial evidence and their registration intent.
+//! Publishing those files and deleting that intent are replayable after process loss.
 use crate::store::{self, Photo, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -24,6 +24,72 @@ pub struct Task {
 pub struct Capture {
     pub(super) photo: Photo,
     pub(super) tasks: Vec<Task>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sidecars: Option<Sidecars>,
+}
+
+// The sidecars are native UTF-8 JSON files. Keep their exact text in the incoming
+// registration alongside the original BLOB. A legacy registration has no sidecars here.
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+struct Sidecars {
+    geometry: Option<String>,
+    depth: Option<String>,
+}
+
+impl Capture {
+    pub(super) fn sidecar_files(&self) -> Result<Vec<(String, &[u8])>> {
+        let Some(sidecars) = &self.sidecars else {
+            return Ok(Vec::new());
+        };
+        let photo = &self.photo;
+        if photo.part_id.is_some() || photo.metadata["schema"] != "field-photo/1" {
+            return Err("Missing photo metadata for spatial evidence".into());
+        }
+        let metadata: Value = serde_json::from_str(
+            photo.metadata["json"]
+                .as_str()
+                .ok_or("Missing photo metadata")?,
+        )?;
+        let spatial = &metadata["spatial"];
+        if spatial["schema"] != "arkit-keyframe/1" {
+            return Err("Missing keyframe metadata for spatial evidence".into());
+        }
+        let frame: Value = serde_json::from_str(
+            spatial["json"]
+                .as_str()
+                .ok_or("Missing keyframe metadata")?,
+        )?;
+        let epoch = frame["epochID"].as_str().ok_or("Missing keyframe epoch")?;
+        if ![photo.room_id.as_str(), epoch, &photo.photo_id]
+            .into_iter()
+            .all(store::safe_component)
+        {
+            return Err("Invalid keyframe ID".into());
+        }
+        let directory = format!("spatial/{}/{epoch}", photo.room_id);
+        let geometry = format!("{directory}/{}.room.json", photo.photo_id);
+        let depth = format!("{directory}/{}.depth.json", photo.photo_id);
+        let shared = format!("{directory}/room.json");
+        let mut files = Vec::new();
+        for (reference, path, text, shared) in [
+            (
+                &frame["geometryPath"],
+                geometry,
+                &sidecars.geometry,
+                Some(shared.as_str()),
+            ),
+            (&frame["depthPath"], depth, &sidecars.depth, None),
+        ] {
+            match text {
+                Some(text) if reference == path.as_str() && !text.trim().is_empty() => {
+                    files.push((path, text.as_bytes()));
+                }
+                None if reference.is_null() || shared.is_some_and(|path| reference == path) => {}
+                _ => return Err("Spatial evidence does not match the captured frame".into()),
+            }
+        }
+        Ok(files)
+    }
 }
 
 pub(super) fn root(db: &Connection) -> Result<&Path> {
@@ -62,7 +128,7 @@ fn filename(db: &Connection, capture: &Capture) -> Result<PathBuf> {
 fn already_published(path: &Path, bytes: &[u8]) -> Result<bool> {
     match fs::read(path) {
         Ok(existing) if existing == bytes => Ok(true),
-        Ok(_) => Err("Photo ID already has different original bytes".into()),
+        Ok(_) => Err("Photo ID already has different evidence bytes".into()),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
         Err(e) => Err(e.into()),
     }
@@ -83,9 +149,15 @@ pub(super) fn stage(db: &mut Connection, capture: &Capture, bytes: &[u8]) -> Res
     crate::deletion::retry_files(db)?;
     crate::deletion::ensure_available(db, &capture.photo)?;
     let path = filename(db, capture)?;
+    let sidecars = capture.sidecar_files()?;
     let registered = store::verify_registration(db, &capture.photo)?;
     if !already_published(&path, bytes)? && registered {
         return Err("Registered original is missing".into());
+    }
+    for (path, bytes) in sidecars {
+        if !already_published(&root(db)?.join(path), bytes)? && registered {
+            return Err("Registered spatial evidence is missing".into());
+        }
     }
     let tx = db.transaction()?;
     let existing: Option<(String, Vec<u8>)> = tx
@@ -113,22 +185,71 @@ pub(super) fn stage(db: &mut Connection, capture: &Capture, bytes: &[u8]) -> Res
     Ok(())
 }
 
-pub(super) fn publish(db: &Connection, capture: &Capture, bytes: &[u8]) -> Result<()> {
-    let path = filename(db, capture)?;
+pub(super) fn original_partial(photo_id: &str) -> String {
+    format!("originals/.{photo_id}.partial")
+}
+
+pub(super) fn sidecar_partial(path: &str) -> String {
+    let (parent, name) = path.rsplit_once('/').expect("validated sidecar path");
+    format!("{parent}/.{name}.partial")
+}
+
+fn remove_partial(path: &Path) -> Result<()> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+fn publish_file(root: &Path, path: &Path, partial: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path.parent().ok_or("Missing original directory")?;
     fs::create_dir_all(parent)?;
-    if !already_published(&path, bytes)? {
+    if !already_published(path, bytes)? {
         // The deterministic temporary name belongs to the durable incoming row.
-        // Its authoritative bytes remain in SQLite throughout publication.
-        let partial = parent.join(format!(".{}.partial", capture.photo.photo_id));
-        let mut file = fs::File::create(&partial)?;
+        // Rebuild an interrupted write from SQLite and publish without replacing evidence.
+        remove_partial(partial)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(partial)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
-        fs::rename(partial, &path)?;
+        match fs::hard_link(partial, path) {
+            Ok(()) => (),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists && already_published(path, bytes)? => (),
+            Err(e) => return Err(e.into()),
+        }
     }
-    fs::File::open(parent)?.sync_all()?;
-    fs::File::open(root(db)?)?.sync_all()?;
+    remove_partial(partial)?;
+    for directory in parent.ancestors() {
+        fs::File::open(directory)?.sync_all()?;
+        if directory == root {
+            break;
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn publish(db: &Connection, capture: &Capture, bytes: &[u8]) -> Result<()> {
+    let root = root(db)?;
+    let original = filename(db, capture)?;
+    let sidecars = capture.sidecar_files()?;
+    publish_file(
+        root,
+        &original,
+        &root.join(original_partial(&capture.photo.photo_id)),
+        bytes,
+    )?;
+    for (path, bytes) in sidecars {
+        publish_file(
+            root,
+            &root.join(&path),
+            &root.join(sidecar_partial(&path)),
+            bytes,
+        )?;
+    }
     Ok(())
 }
 

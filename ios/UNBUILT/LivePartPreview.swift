@@ -1,15 +1,94 @@
+import CoreImage
 import simd
 import SwiftUI
 import UIKit
 
+/// Clockwise rotation from the rear sensor to the image shown in the viewfinder.
+/// The raw values are also stored in FrameEvidence as EXIF orientations.
+enum CameraImageRotation: UInt32 {
+    case landscapeRight = 1
+    case landscapeLeft = 3
+    case portrait = 6
+    case portraitUpsideDown = 8
+
+    init?(interfaceOrientation: UIInterfaceOrientation) {
+        switch interfaceOrientation {
+        case .landscapeRight: self = .landscapeRight
+        case .landscapeLeft: self = .landscapeLeft
+        case .portrait: self = .portrait
+        case .portraitUpsideDown: self = .portraitUpsideDown
+        default: return nil
+        }
+    }
+
+    var angle: CGFloat {
+        switch self {
+        case .landscapeRight: 0
+        case .portrait: 90
+        case .landscapeLeft: 180
+        case .portraitUpsideDown: 270
+        }
+    }
+
+    /// Both spaces are normalized with a top-left origin.
+    var uprightToSensor: CGAffineTransform {
+        switch self {
+        case .landscapeRight: .identity
+        case .portrait: CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 1)
+        case .landscapeLeft: CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 1, ty: 1)
+        case .portraitUpsideDown: CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 1, ty: 0)
+        }
+    }
+
+    func uprightImage(_ buffer: CVPixelBuffer) -> CIImage {
+        CIImage(cvPixelBuffer: buffer).oriented(forExifOrientation: Int32(rawValue))
+    }
+}
+
+struct CameraViewGeometry: Equatable {
+    let interfaceOrientation: UIInterfaceOrientation
+    let rotation: CameraImageRotation
+    let viewport: CGSize
+
+    @MainActor init?(view: UIView) {
+        guard let scene = view.window?.windowScene else { return nil }
+        self.init(interfaceOrientation: scene.effectiveGeometry.interfaceOrientation, viewport: view.bounds.size)
+    }
+
+    init?(interfaceOrientation: UIInterfaceOrientation, viewport: CGSize) {
+        guard viewport.width > 0, viewport.height > 0,
+              let rotation = CameraImageRotation(interfaceOrientation: interfaceOrientation) else { return nil }
+        self.interfaceOrientation = interfaceOrientation
+        self.rotation = rotation
+        self.viewport = viewport
+    }
+
+    func aspectFilledImageRect(sensorSize: CGSize) -> CGRect {
+        let size = interfaceOrientation.isPortrait ? CGSize(width: sensorSize.height, height: sensorSize.width) : sensorSize
+        let scale = max(viewport.width / size.width, viewport.height / size.height)
+        let width = size.width * scale, height = size.height * scale
+        return CGRect(x: (viewport.width - width) / 2, y: (viewport.height - height) / 2, width: width, height: height)
+    }
+}
+
 struct LivePartSegment {
-    let detection: Detection
+    var detection: Detection
     /// Foreground runs in the upright image, normalized with origin at the top left.
     let mask: CGPath?
     var radiatorReading: RadiatorFrontReading?
+    var checklistItem: RoomScanChecklistItem?
 
     var caption: String {
-        radiatorReading.map { detection.name + " · " + $0.text } ?? detection.name
+        if let checklistItem {
+            let status = "\(checklistItem.name) · \(checklistItem.status.label)"
+            return radiatorReading.map { status + "\n" + $0.text } ?? status
+        }
+        return radiatorReading.map { detection.name + " · " + $0.text } ?? detection.name
+    }
+
+    var accessibilityCaption: String {
+        guard let checklistItem else { return caption }
+        return radiatorReading.map { checklistItem.accessibilityLabel + ", " + $0.text } ?? checklistItem.accessibilityLabel
     }
 }
 
@@ -21,6 +100,7 @@ struct LivePartFrame {
 
     private(set) var timestamp: TimeInterval
     let viewport: CGSize
+    let rotation: CameraImageRotation
     let uprightToView: CGAffineTransform
     private let scene: Scene
 
@@ -29,27 +109,30 @@ struct LivePartFrame {
             .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
     }
 
-    init(timestamp: TimeInterval, camera: simd_float4x4, viewport: CGSize, displayTransform: CGAffineTransform,
-         pixels: CVPixelBuffer? = nil) {
+    init(timestamp: TimeInterval, camera: simd_float4x4?, viewport: CGSize, displayTransform: CGAffineTransform,
+         rotation: CameraImageRotation = .portrait, pixels: CVPixelBuffer? = nil) {
         self.timestamp = timestamp
         self.viewport = viewport
-        scene = .tracked(camera, pixels.flatMap(PhotoCameraFrames.luminance))
-        // Undo the .right rotation before using ARKit's sensor-to-view transform.
-        uprightToView = CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 1)
+        self.rotation = rotation
+        let luminance = pixels.flatMap(PhotoCameraFrames.luminance)
+        scene = camera.map { .tracked($0, luminance) } ?? .luminance(luminance ?? [])
+        uprightToView = rotation.uprightToSensor
             .concatenating(displayTransform)
             .concatenating(CGAffineTransform(scaleX: viewport.width, y: viewport.height))
     }
 
-    init(timestamp: TimeInterval, luminance: [UInt8], viewport: CGSize, portraitImageRect: CGRect) {
+    init(timestamp: TimeInterval, luminance: [UInt8], viewport: CGSize, imageRect: CGRect,
+         rotation: CameraImageRotation = .portrait) {
         self.timestamp = timestamp
         self.viewport = viewport
+        self.rotation = rotation
         scene = .luminance(luminance)
-        uprightToView = CGAffineTransform(a: portraitImageRect.width, b: 0, c: 0, d: portraitImageRect.height,
-                                          tx: portraitImageRect.minX, ty: portraitImageRect.minY)
+        uprightToView = CGAffineTransform(a: imageRect.width, b: 0, c: 0, d: imageRect.height,
+                                          tx: imageRect.minX, ty: imageRect.minY)
     }
 
     func stillMatches(_ current: Self, now: TimeInterval) -> Bool {
-        guard current.timestamp >= timestamp, current.viewport == viewport,
+        guard current.timestamp >= timestamp, current.viewport == viewport, current.rotation == rotation,
               current.uprightToView == uprightToView else { return false }
         switch (scene, current.scene) {
         case let (.tracked(camera, first), .tracked(latest, last)):
@@ -94,6 +177,7 @@ final class LivePartPreview: ObservableObject {
     @Published private(set) var overflow: LiveFindings?
     @Published private(set) var isVisible: Bool
     let overlay = LivePartOverlay()
+    let checklist: RoomScanChecklist?
     private let defaults: UserDefaults
     private let now: () -> TimeInterval
     private static let preference = "showLiveBuildingPartSuggestions"
@@ -108,9 +192,11 @@ final class LivePartPreview: ObservableObject {
     private var nextSpecialist = Double.infinity
     private var additional: [Detection] = []
 
-    init(defaults: UserDefaults = .standard, now: @escaping () -> TimeInterval = CACurrentMediaTime) {
+    init(defaults: UserDefaults = .standard, now: @escaping () -> TimeInterval = CACurrentMediaTime,
+         checklist: RoomScanChecklist? = nil) {
         self.defaults = defaults
         self.now = now
+        self.checklist = checklist
         isVisible = defaults.object(forKey: Self.preference) as? Bool ?? true
     }
 
@@ -136,10 +222,27 @@ final class LivePartPreview: ObservableObject {
     private func clearDisplay() {
         displayed = nil
         overlay.clear()
+        checklist?.clearCurrent()
         if overflow != nil { overflow = nil }
     }
 
-    private func show(_ current: LivePartFrame) {
+    func refreshDocumentation() {
+        guard checklist?.refreshCatalogue() == true, let displayed else { return }
+        render(displayed, resolve: true, allowNewTracks: false)
+    }
+
+    func setMissingOnly(_ value: Bool) {
+        checklist?.missingOnly = value
+        if let displayed { render(displayed, resolve: false, allowNewTracks: false) }
+    }
+
+    func setDocumented(_ item: RoomScanChecklistItem) -> Bool {
+        guard checklist?.setDocumented(item) == true else { return false }
+        refreshDocumentation()
+        return true
+    }
+
+    private func show(_ current: LivePartFrame, resolve: Bool = false, allowNewTracks: Bool = false) {
         primaryFrame = primaryFrame?.revalidated(by: current, now: now())
         if primaryFrame == nil { primary = [] }
         guard primaryFrame != nil || !additional.isEmpty else {
@@ -147,15 +250,33 @@ final class LivePartPreview: ObservableObject {
             return
         }
         displayed = current
-        let parts = PhotoAnalysis.combine(primary, additional: additional)
+        render(current, resolve: resolve, allowNewTracks: allowNewTracks)
+    }
+
+    private func render(_ current: LivePartFrame, resolve: Bool, allowNewTracks: Bool) {
+        var parts = PhotoAnalysis.combine(primary, additional: additional)
+        if let checklist {
+            checklist.update(parts.map(\.detection), in: current.visibleImageRect, resolve: resolve, allowNewTracks: allowNewTracks)
+            for index in parts.indices {
+                parts[index].checklistItem = checklist.item(for: parts[index].detection)
+            }
+            if checklist.missingOnly { parts.removeAll { $0.checklistItem?.status == .documented } }
+        }
         let findings = overlay.show(parts, frame: current)
         if overflow != findings { overflow = findings }
     }
 
     func refresh(_ frame: LivePartFrame, pixels: CVPixelBuffer, calibration: (() -> SpatialProjector)? = nil,
                  currentFrame: @escaping () -> LivePartFrame?) {
-        refresh(frame, analyze: { try await PhotoAnalysis.shared.liveSegments(pixels, calibration: calibration) },
-                supplement: { try await PhotoPartsInference.shared.liveDetections(pixels) }, currentFrame: currentFrame)
+        refresh(frame, analyze: { try await PhotoAnalysis.shared.liveSegments(pixels, rotation: frame.rotation, calibration: calibration) },
+                supplement: {
+                    let detections = try await PhotoPartsInference.shared.liveDetections(pixels, rotation: frame.rotation)
+                    guard let calibration, !detections.isEmpty else { return detections }
+                    try Task.checkCancellation()
+                    let projector = calibration()
+                    let limit = PhotoAnalysis.previewSpatialLimit
+                    return detections.prefix(limit).map(projector.calibrated) + Array(detections.dropFirst(limit))
+                }, currentFrame: currentFrame)
     }
 
     func refresh(_ frame: LivePartFrame, analyze: @escaping @MainActor () async throws -> [LivePartSegment],
@@ -190,7 +311,8 @@ final class LivePartPreview: ObservableObject {
                       let source = pending?.revalidated(by: current, now: now()) else { return }
                 primary = parts
                 primaryFrame = source
-                show(current)
+                checklist?.refreshCatalogue()
+                show(current, resolve: true, allowNewTracks: true)
             }
         }
 
@@ -209,7 +331,8 @@ final class LivePartPreview: ObservableObject {
                 return
             }
             additional = detections
-            show(current)
+            checklist?.refreshCatalogue()
+            show(current, resolve: true, allowNewTracks: true)
         }
     }
 }
@@ -330,8 +453,10 @@ final class LivePartOverlay: UIView {
             marks.append(Mark(part: part, label: label))
         }
         // One focus target lets VoiceOver inspect the current suggestions on demand.
-        let readings = marks.filter { $0.part.radiatorReading != nil }.map(\.part.caption)
-        let names = Detection.countedNames(marks.filter { $0.part.radiatorReading == nil }.map(\.part.detection))
+        let detailed = marks.filter { $0.part.checklistItem != nil || $0.part.radiatorReading != nil }
+        let readings = detailed.map(\.part.accessibilityCaption)
+        let names = Detection.countedNames(marks.filter { $0.part.checklistItem == nil && $0.part.radiatorReading == nil }
+            .map(\.part.detection))
         let summary = (readings + names).joined(separator: ", ")
         isAccessibilityElement = !marks.isEmpty
         if accessibilityValue != summary { accessibilityValue = summary }

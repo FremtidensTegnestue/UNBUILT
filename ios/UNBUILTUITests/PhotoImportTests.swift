@@ -159,7 +159,8 @@ final class PhotoImportTests: XCTestCase {
         tap("part-F-001")
         menu("Slet del")
         confirm("Slet del")
-        XCTAssertTrue(app.staticTexts["\(count - 1) dele"].waitForExistence(timeout: 5))
+        let progress = app.staticTexts["room-documentation-progress"]
+        XCTAssertTrue(progress.wait(for: \.label, toEqual: "0 af \(count - 1) fundne dele dokumenteret", timeout: 5))
         XCTAssertFalse(app.buttons["part-F-001"].exists)
         app.buttons.containing(.staticText, identifier: "Rumfotos").firstMatch.tap()
         app.buttons.containing(.staticText, identifier: "\(count - 1) fund").firstMatch.tap()
@@ -318,6 +319,37 @@ final class PhotoImportTests: XCTestCase {
         tap("more")
         tap("Fortsæt scanning")
         XCTAssertTrue(app.staticTexts["2 mulige dele"].exists)
+    }
+
+    @MainActor func testExistingPartCanAttachWallPhotoAndRequestControlWidth() throws {
+        launchDeletionTest()
+        tap("Stationshuset")
+        tap("Start rum")
+        tap("Tilføj del")
+        app.textFields["Navn"].tap()
+        app.textFields["Navn"].typeText("Ventil ved døren")
+        tap("Gem")
+        tap("Gennemgå rum")
+        tap("part-M-001")
+        let status = app.staticTexts["part-documentation-status"]
+        XCTAssertEqual(status.label, "Mangler foto")
+        tap("Åbn rumregistrering")
+
+        let bytes = UIGraphicsImageRenderer(size: CGSize(width: 350, height: 240)).pngData { context in
+            UIColor.lightGray.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 350, height: 240))
+        }
+        try addTestPhoto(bytes)
+        importLatest()
+        XCTAssertTrue(app.staticTexts["Ingen fund på seneste foto"].waitForExistence(timeout: 20))
+        tap("back")
+        tap("Tilknyt vægfoto")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Vægfoto")).firstMatch.tap()
+        tap("Vægfoto 1")
+        app.switches["Kræv kontrolmål"].tap()
+        tap("Gem")
+        XCTAssertEqual(status.label, "Mangler kontrolmål")
+        XCTAssertTrue(app.buttons["Angiv kontrolmål"].exists)
     }
 
     @MainActor func testTwoDetectionsFromOnePhotoCannotBeMergedManually() throws {

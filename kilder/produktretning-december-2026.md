@@ -22,6 +22,22 @@ Hold skærmen fri under bevægelse. Et uklart materiale behøver sjældent afbry
 
 **Find den rigtige del efter besøget.** En modtager søger »hvide døre over 80 cm«. Vis den fortolkede grænse og enhed. Filtrér på typen dør og kontrolleret bredde over 80 cm, rangér derefter kandidaterne efter farvefelt eller lokalt fotomatch. Angiv, når hvid kun er et billedforslag. Vis døre med ukendt bredde separat. Prøven med 79, 80 og 81 cm skal give kun 81 cm blandt de sikre målmatch. En 79 cm dør med perfekt fotomatch må ikke slippe igennem.
 
+## Automatiske mål ved Tag foto
+
+Registranten vælger udsnittet og trykker **Tag foto**. Appen gemmer kun originalen fra det tryk. Næste prioritet er LiDAR til ét foto i den almindelige søger uden en fuld rumscanning. Når dybden og udsnittet rækker, viser søgeren fx **Radiator · ca. 81 cm bred**. Delkortet og eksporten knytter estimeret bredde og højde til den synlige radiatorfront, målemetoden og originalfotoet. [Apples LiDAR-eksempel til foto og søger](https://developer.apple.com/documentation/avfoundation/capturing-depth-using-the-lidar-camera)
+
+Under en RoomPlan-scanning beregner appen allerede frontmål automatisk i søgeren og ved analyse af det gemte foto, når masken og dybdedataene understøtter alle fire kanter. Centimetermål kræver kalibreret dybde eller en fysisk reference med kendt mål. Hvis udsnittet eller dybden er utilstrækkelig, kan registranten stadig tage fotoet og lade målet stå åbent. Mangler en kant, kan søgeren roligt vise **Få hele radiatoren med**. Bevar fx **81 cm med LiDAR** som estimat og **82 cm med målebånd** som kontrolmål, hver med sin kilde. Tag et kontrolmål, når målet er afgørende. [Scan med LiDAR](../ios/README.md#scan-med-lidar) · [Beregning af radiatorens frontmål](../ios/UNBUILT/RadiatorFront.swift)
+
+Giv genfund ét del-ID ved sikkert rumligt sammenfald i samme scanning. Hold forskellige dele adskilt og vis **Mulig dublet** ved tvivl. RoomPlan foreslår allerede bredder på døre og vinduer. Højde kan også foreslås, og for døre skal hvert mål angive **dørblad**, **karm** eller **fri åbning**. Vis Vision-tekst fra et læsbart nærfoto af mærkepladen og forslag til synligt materiale som felter, registranten kan gennemgå og rette. [Genfund](../ios/README.md#genfund-og-kildeobservationer) · [Mærkeplade og overflade](../ios/README.md#prøv-med-dine-egne-fotos)
+
+## Dokumentation som tjekliste i søgeren
+
+Lad modellerne foreslå konkrete døre, greb, vinduer, rør og radiatorer, mens registranten går rundt med kameraet. Vis diskret **Mangler foto** ved delen eller navngiv det næste projektkrav, fx **Mangler kontrolmål** eller **Mangler nærfoto**. Registranten vælger selv udsnittet og trykker **Tag foto**. Når den tilknyttede registrering opfylder projektets krav, kan registranten markere delen som **✓ Dokumenteret**. Ét foto kan dække både dør og greb, hvis registranten godkender det for begge.
+
+Lad status følge den fysiske del, når registranten vender tilbage til den i samme sporede scanning. Spørg i **Gennemgå rum** ved usikkert rumligt match, før to fund får fælles status. Tilbyd **Vis kun mangler**, og behold muligheden for at skjule markeringerne. Vis en lille tæller som **2 af 5 fundne dele dokumenteret**, der tæller unikke fund i det valgte omfang.
+
+Prøv med to ens radiatorer. Tag et foto, markér den første som dokumenteret, vend kameraet væk, og find den igen. Den første skal have samme del-ID og stadig stå som dokumenteret. Den anden skal stadig stå åben. En mulig dublet skal beholde sin egen status, indtil registranten har afklaret, hvilken del den hører til. Den gemte status skal også kunne ses i rumoversigten.
+
 ## Hvad andre lader registranten gøre
 
 **Skop** starter med et foto, foreslår en kategori og guider derefter registranten gennem antal, tilstand og mål. Flere fotos kan knyttes til én post med bygning, etage og zone. Registreringerne kan synkroniseres til Manage, når forbindelsen vender tilbage. Skop annoncerer også offline billedgenkendelse. Lån placeringen og de guidede felter. Prøv at udsætte gentagne spørgsmål om allerede fotograferede dele til gennemgangen ved døren. [Skops feltforløb](https://www.skop.app/app-inventaire/) · [Skop om offline billedgenkendelse](https://www.skop.app/bet-amo-reemploi)

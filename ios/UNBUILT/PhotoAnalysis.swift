@@ -7,11 +7,13 @@ import Vision
 import UIKit
 
 struct PhotoCaptureMetadata: Codable, Equatable {
+    static let cameraSource = "Kamera"
+    static let roomScanSource = "Rumscanning"
     let source: String
     var capturedAt = Date()
     var wall: String?
     var position: String?
-    /// Versioned pose, intrinsics and room geometry supplied by the capture session.
+    /// Versioned pose and intrinsics, with optional depth and RoomPlan geometry.
     var spatial: MotorPayload?
 }
 
@@ -221,15 +223,19 @@ actor PhotoAnalysis {
     }
 
     static let previewMaskLimit = 12
-    func liveSegments(_ buffer: CVPixelBuffer, calibration: (() -> SpatialProjector)? = nil) throws -> [LivePartSegment] {
-        let frame = try DetectorFrame(camera: buffer)
+    static let previewSpatialLimit = 24
+
+    func liveSegments(_ buffer: CVPixelBuffer, rotation: CameraImageRotation = .portrait,
+                      calibration: (() -> SpatialProjector)? = nil) throws -> [LivePartSegment] {
+        let frame = try DetectorFrame(camera: buffer, rotation: rotation)
         try Task.checkCancellation()
         var segments = try analyze(frame, preview: true, measureRadiators: calibration != nil)
-        let radiatorIndices = segments.indices.prefix(Self.previewMaskLimit).filter { segments[$0].detection.label == "radiator" }
-        if let calibration, !radiatorIndices.isEmpty {
+        if let calibration, !segments.isEmpty {
             try Task.checkCancellation()
             let projector = calibration()
-            for index in radiatorIndices {
+            for index in segments.indices.prefix(Self.previewSpatialLimit) {
+                segments[index].detection = projector.calibrated(segments[index].detection)
+                guard index < Self.previewMaskLimit, segments[index].detection.label == "radiator" else { continue }
                 segments[index].radiatorReading = projector.radiatorFront(segments[index])
             }
         }

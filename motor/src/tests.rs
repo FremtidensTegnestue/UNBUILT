@@ -350,10 +350,13 @@ struct DeletionFixture(std::path::PathBuf);
 
 impl DeletionFixture {
     fn new() -> Result<Self> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
         let root = std::env::temp_dir().join(format!(
-            "unbuilt-delete-{}-{}",
+            "unbuilt-delete-{}-{}-{}",
             std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
+            SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
         ));
         std::fs::create_dir(&root)?;
         Ok(Self(root))
@@ -381,6 +384,26 @@ fn capture_request(room: &str, photo: &str, part: Option<&str>, tasks: Value) ->
                     "contentType":"public.jpeg"},"tasks":tasks})
 }
 
+const CAPTURE_DEPTH: &str = r#"{"evidence":"depth from this frame"}"#;
+const CAPTURE_GEOMETRY: &str = r#"{"evidence":"geometry from this frame"}"#;
+
+fn keyframe_request(room: &str, id: &str, scan: bool, tasks: Value) -> Value {
+    let mut request = capture_request(room, id, None, tasks);
+    let frame = json!({
+        "epochID":"epoch",
+        "geometryPath":scan.then(|| format!("spatial/{room}/epoch/{id}.room.json")),
+        "depthPath":format!("spatial/{room}/epoch/{id}.depth.json"),
+        "depthStatus":"scene-depth",
+    });
+    request["photo"]["metadata"] = json!({"schema":"field-photo/1", "json":json!({
+        "source":if scan {"Rumscanning"} else {"Kamera"},
+        "spatial":{"schema":"arkit-keyframe/1", "json":frame.to_string()}
+    }).to_string()});
+    request["sidecars"] =
+        json!({"geometry":scan.then_some(CAPTURE_GEOMETRY), "depth":CAPTURE_DEPTH});
+    request
+}
+
 fn save_capture(db: &mut Connection, request: &Value) -> Result<Vec<Value>> {
     super::capture::save(db, &serde_json::from_value(request.clone())?, b"original")
 }
@@ -405,6 +428,186 @@ fn complete_next(db: &mut Connection, task: &str, result: &Value) -> Result<Valu
         db,
         json!({"op":"complete","id":claim["id"],"attempt":claim["attempt"],"result":result}),
     )
+}
+
+#[test]
+fn camera_depth_only_archive_keeps_and_deletes_its_original_evidence() -> Result<()> {
+    let fixture = DeletionFixture::new()?;
+    let mut db = fixture.open()?;
+    let projects = json!([{"id":"P","rooms":[{"id":"room"}]}]);
+    save_edit(&mut db, 0, &projects, Value::Null)?;
+    let depth_path = "spatial/room/epoch/photo.depth.json";
+    let photo = keyframe_request(
+        "room",
+        "photo",
+        false,
+        json!([{"task":"vision","revision":"1"}]),
+    );
+    let exists = json!({"op":"captureExists", "photoId":"photo"});
+    assert_eq!(call(&mut db, exists.clone())?, false);
+    crate::capture::stage(
+        &mut db,
+        &serde_json::from_value(photo.clone())?,
+        b"original",
+    )?;
+    assert_eq!(call(&mut db, exists.clone())?, true);
+    assert_eq!(
+        call(&mut db, json!({"op":"jobs","roomId":"room"}))?,
+        json!([])
+    );
+    assert!(!fixture.0.join("originals/photo.jpg").exists());
+    assert!(!fixture.0.join(depth_path).exists());
+    assert_eq!(
+        call(
+            &mut db,
+            json!({"op":"beginExport","projectId":"P","roomId":"room",
+                             "staging":fixture.0.join("before-recovery")})
+        )?["rooms"][0]["files"],
+        json!([])
+    );
+    let mut conflict = photo.clone();
+    conflict["sidecars"]["depth"] = json!("different depth");
+    assert!(save_capture(&mut db, &conflict).is_err());
+    assert!(!fixture.0.join(depth_path).exists());
+    drop(db);
+
+    let mut db = fixture.open()?;
+    let jobs = call(&mut db, json!({"op":"jobs","roomId":"room"}))?;
+    assert_eq!(jobs.as_array().unwrap().len(), 1);
+    assert_eq!(Value::Array(save_capture(&mut db, &photo)?), jobs);
+    assert!(save_capture(&mut db, &conflict).is_err());
+    assert_eq!(call(&mut db, exists.clone())?, true);
+
+    let staging = fixture.0.join("stage.partial");
+    let destination = fixture.0.join("delivery.zip");
+    let begin = json!({"op":"beginExport","projectId":"P","roomId":"room","staging":staging});
+    let snapshot = call(&mut db, begin.clone())?;
+    assert_eq!(
+        snapshot["rooms"][0]["files"],
+        json!(["originals/photo.jpg", depth_path])
+    );
+    call(
+        &mut db,
+        json!({"op":"finishExport","staging":staging,"destination":destination,"fixtures":[],
+        "reports":{"html":"html","csv":"csv","json":"json","navigation":[]}}),
+    )?;
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(&destination)?)?;
+    let mut saved_depth = String::new();
+    use std::io::Read;
+    archive
+        .by_name(depth_path)?
+        .read_to_string(&mut saved_depth)?;
+    assert_eq!(saved_depth, CAPTURE_DEPTH);
+    assert!(archive.by_name("spatial/room/epoch/room.json").is_err());
+    assert!(archive
+        .by_name("spatial/room/epoch/photo.room.json")
+        .is_err());
+    drop(archive);
+
+    save_edit(
+        &mut db,
+        1,
+        &projects,
+        json!({"rooms":[{"roomId":"room","photoIds":["photo"]}]}),
+    )?;
+    assert_eq!(call(&mut db, exists)?, false);
+    assert!(!fixture.0.join(depth_path).exists());
+    assert!(!fixture.0.join("originals/photo.jpg").exists());
+    assert_eq!(call(&mut db, begin)?["rooms"][0]["files"], json!([]));
+    Ok(())
+}
+
+#[test]
+fn roomplan_capture_recovers_after_partial_publication_and_deletes_only_its_files() -> Result<()> {
+    use std::fs;
+    let fixture = DeletionFixture::new()?;
+    let mut db = fixture.open()?;
+    let projects = json!([{"id":"P","rooms":[{"id":"room"}]}]);
+    save_edit(&mut db, 0, &projects, Value::Null)?;
+    let tasks = json!([{"task":"vision","revision":"1"}]);
+    let request = keyframe_request("room", "photo", true, tasks.clone());
+    let root = &fixture.0;
+    let original = "originals/photo.jpg";
+    let geometry = "spatial/room/epoch/photo.room.json";
+    let depth = "spatial/room/epoch/photo.depth.json";
+    let partial = "spatial/room/epoch/.photo.depth.json.partial";
+    let shared = "spatial/room/epoch/room.json";
+    fixture.write(shared, b"independent geometry")?;
+
+    let mut incomplete = request.clone();
+    incomplete["sidecars"]["geometry"] = Value::Null;
+    assert!(save_capture(&mut db, &incomplete).is_err());
+    assert_eq!(
+        call(&mut db, json!({"op":"captureExists","photoId":"photo"}))?,
+        false
+    );
+    for path in [original, geometry, depth] {
+        assert!(!root.join(path).exists(), "{path}");
+    }
+
+    // Interrupt at the last publication. Neither detection nor an explicit enqueue
+    // may register the capture while its required depth file is still missing.
+    fs::create_dir(root.join(partial))?;
+    assert!(save_capture(&mut db, &request).is_err());
+    assert_eq!(fs::read(root.join(original))?, b"original");
+    assert_eq!(fs::read_to_string(root.join(geometry))?, CAPTURE_GEOMETRY);
+    assert!(!root.join(depth).exists());
+    assert!(call(
+        &mut db,
+        json!({"op":"enqueue","photo":request["photo"],
+                                 "task":"vision","revision":"1"})
+    )
+    .is_err());
+    assert_eq!(
+        call(&mut db, json!({"op":"jobs","roomId":"room"}))?,
+        json!([])
+    );
+    fs::remove_dir(root.join(partial))?;
+    fixture.write(partial, b"interrupted write")?;
+    drop(db);
+
+    let mut db = fixture.open()?;
+    assert_eq!(fs::read_to_string(root.join(depth))?, CAPTURE_DEPTH);
+    assert!(!root.join(partial).exists());
+    assert_eq!(
+        call(&mut db, json!({"op":"jobs","roomId":"room"}))?
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let staged = keyframe_request("room", "staged", true, tasks);
+    let staged_capture = serde_json::from_value(staged)?;
+    super::capture::stage(&mut db, &staged_capture, b"staged")?;
+    let staged_files = [
+        "originals/.staged.partial",
+        "spatial/room/epoch/staged.room.json",
+        "spatial/room/epoch/.staged.depth.json.partial",
+    ];
+    for path in staged_files {
+        fixture.write(path, b"interrupted publication")?;
+    }
+    let adjacent_partial = "spatial/room/other-epoch/.staged.depth.json.partial";
+    fixture.write(adjacent_partial, b"different epoch")?;
+    save_edit(
+        &mut db,
+        1,
+        &projects,
+        json!({"rooms":[{"roomId":"room","photoIds":["staged"]}]}),
+    )?;
+    for path in staged_files {
+        assert!(!root.join(path).exists(), "{path}");
+    }
+    assert_eq!(
+        call(&mut db, json!({"op":"captureExists","photoId":"staged"}))?,
+        false
+    );
+    assert_eq!(fs::read(root.join(adjacent_partial))?, b"different epoch");
+    assert_eq!(fs::read(root.join(shared))?, b"independent geometry");
+    assert_eq!(fs::read_to_string(root.join(depth))?, CAPTURE_DEPTH);
+    assert_eq!(fs::read_to_string(root.join(geometry))?, CAPTURE_GEOMETRY);
+    assert_eq!(fs::read(root.join(original))?, b"original");
+    Ok(())
 }
 
 #[test]
@@ -595,12 +798,16 @@ fn deleting_project_rooms_removes_pending_captures_and_late_claims_cannot_repopu
     let running = call(&mut db, json!({"op":"claim","task":"work"}))?;
     assert_eq!(running["state"], "running");
     for (room, photo) in [("b", "staged"), ("elsewhere", "unrelated")] {
-        let capture = serde_json::from_value(capture_request(room, photo, None, task.clone()))?;
+        let capture = serde_json::from_value(keyframe_request(room, photo, true, task.clone()))?;
         super::capture::stage(&mut db, &capture, b"staged")?;
         super::capture::publish(&db, &capture, b"staged")?;
         fixture.write(&format!("spatial/{room}/epoch/room.json"), b"geometry")?;
     }
     fixture.write("originals/.staged.partial", b"interrupted")?;
+    fixture.write(
+        "spatial/b/epoch/.staged.depth.json.partial",
+        b"interrupted depth",
+    )?;
     fixture.write("spatial/a/e/unknown-frame.depth.json", b"orphaned keyframe")?;
     fixture.write("fixture.jpg", b"bundled")?;
     assert_eq!(
@@ -640,6 +847,14 @@ fn deleting_project_rooms_removes_pending_captures_and_late_claims_cannot_repopu
     assert_eq!(
         std::fs::read(fixture.0.join("originals/unrelated.jpg"))?,
         b"staged"
+    );
+    assert_eq!(
+        std::fs::read_to_string(
+            fixture
+                .0
+                .join("spatial/elsewhere/epoch/unrelated.depth.json")
+        )?,
+        CAPTURE_DEPTH
     );
     // A user can reuse a display name, original ID or even the same room ID without reviving an old claim.
     save_edit(&mut db, 2, &projects, Value::Null)?;
@@ -733,9 +948,11 @@ fn staged_and_published_surface_only_photos_follow_remaining_owners_on_reopen() 
         } else {
             json!([crop("F-001")])
         };
-        let request = serde_json::from_value(capture_request("r", photo, None, tasks))?;
+        let request = serde_json::from_value(keyframe_request("r", photo, true, tasks))?;
         super::capture::stage(&mut db, &request, b"staged")?;
-        super::capture::publish(&db, &request, b"staged")?;
+        if photo == "staged-only" {
+            super::capture::publish(&db, &request, b"staged")?;
+        }
     }
     save_capture(
         &mut db,
@@ -760,6 +977,10 @@ fn staged_and_published_surface_only_photos_follow_remaining_owners_on_reopen() 
         .collect::<rusqlite::Result<Vec<String>>>()?;
     assert_eq!(retained, ["shared", "two-crops"]);
     assert!(!fixture.0.join("originals/staged-only.jpg").exists());
+    assert!(!fixture
+        .0
+        .join("spatial/r/epoch/staged-only.depth.json")
+        .exists());
     assert!(!fixture.0.join("originals/surface-only.jpg").exists());
     assert_eq!(
         std::fs::read(fixture.0.join("originals/shared.jpg"))?,
@@ -769,6 +990,20 @@ fn staged_and_published_surface_only_photos_follow_remaining_owners_on_reopen() 
         std::fs::read(fixture.0.join("originals/two-crops.jpg"))?,
         b"staged"
     );
+    for photo in ["shared", "two-crops"] {
+        assert_eq!(
+            std::fs::read_to_string(fixture.0.join(format!("spatial/r/epoch/{photo}.room.json")))?,
+            CAPTURE_GEOMETRY
+        );
+        assert_eq!(
+            std::fs::read_to_string(
+                fixture
+                    .0
+                    .join(format!("spatial/r/epoch/{photo}.depth.json"))
+            )?,
+            CAPTURE_DEPTH
+        );
+    }
     let jobs = call(&mut db, json!({"op":"jobs","roomId":"r"}))?;
     assert_eq!(jobs.as_array().unwrap().len(), 1);
     assert_eq!(jobs[0]["photo"]["photoId"], "two-crops");
@@ -797,7 +1032,8 @@ fn guarded_capture_rejects_an_outdated_destination_before_publishing_bytes() -> 
         save_edit(&mut db, 1, &json!([]), json!({"roomIds":["r"]}))?;
     }
     let path = CString::new(fixture.0.join("catalogue.sqlite").to_str().unwrap())?;
-    let mut request = capture_request("r", "late", None, json!([{"task":"vision","revision":"1"}]));
+    let mut request =
+        keyframe_request("r", "late", true, json!([{"task":"vision","revision":"1"}]));
     request["expectedRevision"] = json!(1);
     let request = CString::new(request.to_string())?;
     // Exercise the same JSON contract and mutex as the native bridge.
@@ -819,5 +1055,6 @@ fn guarded_capture_rejects_an_outdated_destination_before_publishing_bytes() -> 
         0
     );
     assert!(!fixture.0.join("originals/late.jpg").exists());
+    assert!(!fixture.0.join("spatial/r/epoch").exists());
     Ok(())
 }

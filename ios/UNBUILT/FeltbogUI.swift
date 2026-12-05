@@ -292,6 +292,7 @@ struct PartRow: View {
     let part: Part
     var roomName: String? = nil
     var photoSource: Part? = nil
+    var documentationStatus: PartDocumentationStatus? = nil
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var size
     @ScaledMetric(relativeTo: .headline) private var nameSize: CGFloat = 18.5
@@ -308,6 +309,10 @@ struct PartRow: View {
                     Text(part.name).font(.system(size: nameSize, weight: .semibold))
                     Text([roomName, part.shortLocation].compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: roomName == nil ? locationSize : locationSize * 0.92)).foregroundStyle(Palette.secondary)
+                    if let documentationStatus {
+                        Text(documentationStatus.label).font(.subheadline.weight(.semibold))
+                            .accessibilityLabel(documentationStatus.accessibilityLabel)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Chevron()
             }

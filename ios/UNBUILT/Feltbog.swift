@@ -16,6 +16,7 @@ struct VisibleColor {
 struct Part: Codable, Identifiable, Hashable {
     static let unspecifiedWidthMethod = "Målemetode ikke angivet"
     static let lidarWidthMethod = "Estimat · LiDAR"
+    static let unreadablePlateAnswer = "Kan ikke aflæses"
     var id: String
     var name: String
     var wall: String
@@ -39,6 +40,7 @@ struct Part: Codable, Identifiable, Hashable {
     var geometryCategory: String?
     var surface: SurfaceDecision?
     var photoConfirmation: ConfirmedPhotoPart?
+    var requiresControlWidth: Bool?
 
     var asksForPlate: Bool { needsPlate && plateAnswer == nil }
     var shortLocation: String { [wall, id].filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -87,6 +89,7 @@ struct Room: Identifiable, Codable {
     var deletedSurfaces: [RoomSurfaceID]?
     var retiredPartNumbers: [String: Int]?
     var photoPartReviews: [PhotoPartReview]?
+    var documentationMarks: [DocumentationMark]?
     var previousTypes: [String: FormerType] = [:]
     var openQuestions: [String] {
         var result = plateQuestions.map { "Kan mærkepladen aflæses? · " + $0.id }
@@ -310,10 +313,11 @@ enum Route: Hashable {
 }
 
 extension FieldBook {
-    /// RoomPlan and the photo picker share this entry point. Keep the ID, metadata and bytes for a retried capture.
+    /// RoomPlan, the camera and the photo picker share this entry point.
     @MainActor
     func ingest(_ bytes: Data, photoID: UUID, projectID: UUID, roomID: UUID, partID: String? = nil,
-                fileExtension: String? = nil, metadata: PhotoCaptureMetadata) async throws {
+                fileExtension: String? = nil, metadata: PhotoCaptureMetadata, depthSidecar: Data? = nil,
+                geometrySidecar: Data? = nil) async throws {
         guard let motor else { throw MotorError("Feltbogen kunne ikke åbnes.") }
         func checkOwner() throws {
             guard removedEvidence[roomID]?.photos.contains(photoID) != true, let room = room(projectID, roomID),
@@ -325,6 +329,12 @@ extension FieldBook {
         let source = try MotorPayload(schema: "field-photo/1", value: metadata)
         let type = try OriginalImage.type(bytes)
         let ext = fileExtension.flatMap { UTType(filenameExtension: $0) == type ? $0 : nil }
+        if depthSidecar != nil || geometrySidecar != nil {
+            let expectedSource = geometrySidecar == nil ? PhotoCaptureMetadata.cameraSource : PhotoCaptureMetadata.roomScanSource
+            guard partID == nil, metadata.source == expectedSource else {
+                throw MotorError("Kalibreringen tilhører et andet foto.")
+            }
+        }
         while true {
             try checkOwner()
             let expected = revision
@@ -334,7 +344,8 @@ extension FieldBook {
                         try motor.captureOriginal(bytes, photoID: photoID, roomID: roomID, partID: partID,
                                                   fileExtension: ext ?? type.preferredFilenameExtension ?? "img",
                                                   contentType: type.identifier, metadata: source, tasks: [task],
-                                                  expectedRevision: expected)
+                                                  expectedRevision: expected, depthSidecar: depthSidecar,
+                                                  geometrySidecar: geometrySidecar)
                     }
                 }.value
                 break

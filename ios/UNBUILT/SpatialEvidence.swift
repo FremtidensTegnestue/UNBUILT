@@ -12,12 +12,16 @@ struct FrameEvidence: Codable {
     let sensorHeight: Int
     /// EXIF transform applied to sensor pixels when writing the upright JPEG.
     let sensorToUpright: UInt32
-    let geometryPath: String
+    let geometryPath: String?
     var depthPath: String?
     var depthStatus: String?
     var frameSemantics: UInt?
-    /// Portion of the upright image visible in the scanner at capture time.
+    /// Portion of the upright image visible in the viewfinder at capture time.
     var visibleImageRect: CGRect?
+
+    func depthPath(roomID: UUID, photoID: UUID) -> String {
+        "spatial/\(roomID.uuidString)/\(epochID.uuidString)/\(photoID.uuidString).depth.json"
+    }
 }
 
 /// A calibrated line of sight. A wall intersection describes its backdrop, never the object's measured position.
@@ -131,13 +135,7 @@ struct SpatialProjector {
 
     /// Inverse of the physical rotation applied to the saved image. Coordinates use a top-left origin.
     static func sensorPoint(_ point: CGPoint, orientation: UInt32) -> CGPoint? {
-        switch orientation {
-        case 1: point
-        case 3: CGPoint(x: 1 - point.x, y: 1 - point.y)
-        case 6: CGPoint(x: point.y, y: 1 - point.x)
-        case 8: CGPoint(x: 1 - point.y, y: point.x)
-        default: nil
-        }
+        CameraImageRotation(rawValue: orientation).map { point.applying($0.uprightToSensor) }
     }
 
     func ray(_ point: CGPoint) -> SIMD3<Float>? {
@@ -198,13 +196,9 @@ struct SpatialProjector {
 
     /// Reproject a candidate opening and require overlap with the actual upright detection.
     private func silhouetteAgrees(_ surface: ScanSurface, cameraFromWorld: simd_float4x4, box: CGRect) -> Bool {
-        guard let matrix = surface.matrix else { return false }
+        guard let matrix = surface.matrix, let rotation = CameraImageRotation(rawValue: frame.sensorToUpright) else { return false }
         let k = frame.intrinsics
-        let inverseOrientation: UInt32 = switch frame.sensorToUpright {
-        case 6: 8
-        case 8: 6
-        default: frame.sensorToUpright
-        }
+        let sensorToUpright = rotation.uprightToSensor.inverted()
         var corners: [CGPoint] = []
         for signX: Float in [-0.5, 0.5] {
             for signY: Float in [-0.5, 0.5] {
@@ -213,9 +207,7 @@ struct SpatialProjector {
                 guard -camera.z > 0.1 else { return false }
                 let u = (k[0] * camera.x / -camera.z + k[6]) / Float(frame.sensorWidth)
                 let v = (k[7] - k[4] * camera.y / -camera.z) / Float(frame.sensorHeight)
-                guard let upright = Self.sensorPoint(CGPoint(x: CGFloat(u), y: CGFloat(v)), orientation: inverseOrientation)
-                else { return false }
-                corners.append(upright)
+                corners.append(CGPoint(x: CGFloat(u), y: CGFloat(v)).applying(sensorToUpright))
             }
         }
         let xs = corners.map(\.x), ys = corners.map(\.y)
@@ -322,27 +314,38 @@ extension LocalMotor {
               let spatial = metadata.spatial, spatial.schema == FrameEvidence.schema else { return nil }
         let frame = try spatial.decode(FrameEvidence.self)
         let decoder = JSONDecoder()
-        let geometry = try decoder.decode(RoomGeometry.self, from: Data(contentsOf: spatialURL(for: frame.geometryPath)))
-        guard geometry.epochID == frame.epochID, geometry.roomID == photo.roomID,
-              geometry.schema == "roomplan-surfaces/1" else { throw MotorError("Rumgeometrien tilhører en anden scanning.") }
-        let expected = "spatial/\(photo.roomID.uuidString)/\(frame.epochID.uuidString)/\(photo.id.uuidString).depth.json"
+        var surfaces: [ScanSurface] = []
+        if let path = frame.geometryPath {
+            let geometry = try decoder.decode(RoomGeometry.self, from: Data(contentsOf: spatialURL(for: path)))
+            guard geometry.epochID == frame.epochID, geometry.roomID == photo.roomID,
+                  geometry.schema == "roomplan-surfaces/1" else { throw MotorError("Rumgeometrien tilhører en anden scanning.") }
+            surfaces = geometry.surfaces
+        } else if metadata.source != PhotoCaptureMetadata.cameraSource {
+            throw MotorError("Scanningen mangler et koordinatsystem.")
+        }
+        let expected = frame.depthPath(roomID: photo.roomID, photoID: photo.id)
         let depth: KeyframeDepth? = try frame.depthPath.flatMap { path in
             guard path.caseInsensitiveCompare(expected) == .orderedSame else { return nil }
             return try decoder.decode(KeyframeDepth.self, from: Data(contentsOf: spatialURL(for: path)))
         }
-        return SpatialProjector(frame: frame, depth: depth, surfaces: geometry.surfaces)
+        return SpatialProjector(frame: frame, depth: depth, surfaces: surfaces)
     }
 }
 
 extension FieldBook {
     /// Preserve registrant edits when a subsequent RoomPlan snapshot refines the same surface.
     @MainActor
-    func saveRoomGeometry(_ geometry: RoomGeometry, projectID: UUID) throws {
+    func saveRoomGeometry(_ geometry: RoomGeometry, projectID: UUID, revertingTo previous: RoomGeometry? = nil) throws {
         guard let motor, let room = room(projectID, geometry.roomID) else { throw MotorError("Rummet kunne ikke åbnes.") }
         let reference = RoomGeometryReference(epochID: geometry.epochID,
             assetPath: "spatial/\(room.id.uuidString)/\(geometry.epochID.uuidString)/room.json")
         try motor.writeSpatial(geometry, at: reference.assetPath)
-        try projectGeometry(geometry, reference: reference, room: room, projectID: projectID)
+        do {
+            try projectGeometry(geometry, reference: reference, room: room, projectID: projectID)
+        } catch {
+            if let previous { try motor.writeSpatial(previous, at: reference.assetPath) }
+            throw error
+        }
     }
 
     /// Reconcile an atomic geometry replacement followed by an interrupted catalogue transaction.

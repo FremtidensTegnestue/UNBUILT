@@ -10,10 +10,10 @@ struct DetectorFrame {
 
     private static let cameraContext = CIContext(options: [.cacheIntermediates: false])
 
-    /// Both viewfinders deliver landscape rear-camera buffers. Rotate and downsample once per prediction.
-    init(camera buffer: CVPixelBuffer) throws {
+    /// Both viewfinders deliver unrotated rear sensor buffers. Rotate and downsample once per prediction.
+    init(camera buffer: CVPixelBuffer, rotation: CameraImageRotation) throws {
         try Task.checkCancellation()
-        let upright = CIImage(cvPixelBuffer: buffer).oriented(.right)
+        let upright = rotation.uprightImage(buffer)
         let scale = 640 / max(upright.extent.width, upright.extent.height)
         let small = upright.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         let bounds = CGRect(x: 0, y: 0, width: small.extent.width.rounded(), height: small.extent.height.rounded())
@@ -76,8 +76,8 @@ final class PhotoPartsInference: @unchecked Sendable {
         try lock.withLock { try load().detections(frame) }
     }
 
-    func liveDetections(_ buffer: CVPixelBuffer) async throws -> [Detection] {
-        let frame = try DetectorFrame(camera: buffer)
+    func liveDetections(_ buffer: CVPixelBuffer, rotation: CameraImageRotation) async throws -> [Detection] {
+        let frame = try DetectorFrame(camera: buffer, rotation: rotation)
         return try lock.withLock {
             try Task.checkCancellation()
             let detector = try load()

@@ -99,11 +99,11 @@ struct ScanView: View {
                     Text("Kameraet er begrænset på denne iPhone. Du kan fortsætte med gemte fotos eller tilføje en del selv.").font(.footnote)
                 }
                 PhotoAcquisition(offersCamera: cameraAuthorization != .denied && cameraAuthorization != .restricted,
-                                 roomSuggestions: true, takeCameraRequest: {
+                                 roomID: room.id, takeCameraRequest: {
                     navigation.takeRoomCameraRequest(projectID: pid, roomID: room.id)
-                }) { bytes, ext, source in
-                    try await book.ingest(bytes, photoID: UUID(), projectID: pid, roomID: room.id, fileExtension: ext,
-                                          metadata: PhotoCaptureMetadata(source: source))
+                }) { photo, ext in
+                    try await book.ingest(photo.bytes, photoID: photo.id, projectID: pid, roomID: room.id,
+                                          fileExtension: ext, metadata: photo.metadata, depthSidecar: photo.depthSidecar)
                 }
                 if let last = photos.last {
                     Button { sheet = .photos } label: {
@@ -160,6 +160,10 @@ struct ScanView: View {
 }
 
 extension PhotoJob {
+    static func wallPhotos(in jobs: [PhotoJob]) -> [MotorPhoto] {
+        originals(in: jobs).filter { $0.task == PhotoAnalysis.detectionTask.task }.map(\.photo)
+    }
+
     /// Keep acquisition order, with the most recent capture analysis representing each original.
     static func originals(in jobs: [PhotoJob]) -> [PhotoJob] {
         var order: [UUID] = []
@@ -173,7 +177,7 @@ extension PhotoJob {
         return order.compactMap { selected[$0] }
     }
 
-    private var isCaptureAnalysis: Bool {
+    var isCaptureAnalysis: Bool {
         task == PhotoAnalysis.detectionTask.task || task == PhotoAnalysis.ocrTask.task
     }
 
@@ -203,6 +207,7 @@ struct ReviewView: View {
     @State private var deletion: DeletionRequest?
     @State private var sharing = false
     var body: some View {
+        let documentation = book.documentation(for: room)
         Page {
             BackBar {
                 MoreMenu {
@@ -217,7 +222,9 @@ struct ReviewView: View {
                 }
             }
         } content: {
-            Button { sheet = .name } label: { PageTitle(title: room.name, subtitle: room.countText) }
+            Button { sheet = .name } label: { PageTitle(title: room.name) }
+            Text(documentation.progressLabel).font(.body.monospacedDigit()).foregroundStyle(Palette.secondary)
+                .padding(.leading, 3).accessibilityIdentifier("room-documentation-progress")
             Divider().padding(.top, 13)
             LineRow(title: "Fortsæt registrering i rummet", action: resumeRegistration)
             if room.parts.count > 1 {
@@ -230,7 +237,8 @@ struct ReviewView: View {
                 }
             }
             ForEach(room.parts) { part in
-                PartRow(part: part, photoSource: room.sources(for: part.id).first { $0.photo != nil }) { navigation.push(.part(pid, room.id, part.id)) }
+                PartRow(part: part, photoSource: room.sources(for: part.id).first { $0.photo != nil },
+                        documentationStatus: documentation.statuses[part.id]) { navigation.push(.part(pid, room.id, part.id)) }
             }
             if room.parts.isEmpty {
                 Text("Ingen dele registreret").foregroundStyle(Palette.secondary).padding(.vertical, 20)

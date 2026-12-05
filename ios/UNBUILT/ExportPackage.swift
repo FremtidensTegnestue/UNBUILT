@@ -51,6 +51,11 @@ enum ExportPackage {
         let differingFields: [String]
         let uncheckedFields: [String]
         let identityAssessment: String?
+        let documentationStatus: PartDocumentationStatus
+
+        var documentationLabel: String {
+            documentationStatus == .readyToMark ? "Afventer markering" : documentationStatus.accessibilityLabel
+        }
     }
     struct ExportRoom: Codable {
         let name: String
@@ -65,6 +70,11 @@ enum ExportPackage {
         let excludedPhotos: [Photo]
         let originals: [MotorPhoto]
         let spatialFiles: [String]
+
+        var documentationProgress: String {
+            let marked = parts.filter { $0.documentationStatus == .documented }.count
+            return "\(marked) af \(parts.count) registrerede dele dokumenteret"
+        }
     }
     struct Manifest: Codable {
         let schema: String
@@ -103,9 +113,10 @@ enum ExportPackage {
     static func reports(_ manifest: Manifest, snapshot: ExportSnapshot, roomID: UUID?) throws -> ExportReports {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        return ExportReports(html: html(manifest), csv: csv(manifest),
+        let navigation = try ArchiveNavigation.files(manifest, snapshot: snapshot, roomID: roomID)
+        return ExportReports(html: html(manifest), csv: csv(manifest, rooms: snapshot.project.rooms),
                              json: String(decoding: try encoder.encode(manifest), as: UTF8.self),
-                             navigation: try ArchiveNavigation.files(manifest, snapshot: snapshot, roomID: roomID))
+                             navigation: navigation)
     }
 
     static func manifest(from snapshot: ExportSnapshot, registeredBy: String,
@@ -134,6 +145,7 @@ enum ExportPackage {
 
     private static func export(_ room: Room, evidence: ExportSnapshot.Evidence,
                                fixtures: inout [String: ExportFixture]) throws -> ExportRoom {
+        let documentation = room.documentation(in: PhotoJob.documentationPhotos(in: evidence.jobs))
         let originals = Dictionary(uniqueKeysWithValues: evidence.photos.map { ($0.assetPath, $0) })
         let originalsByID = Dictionary(uniqueKeysWithValues: evidence.photos.map { ($0.id, $0) })
         let closeups = Dictionary(grouping: evidence.photos, by: \.partID)
@@ -171,6 +183,9 @@ enum ExportPackage {
         }
         let decisions = room.identity?.decisions ?? []
         let records = try room.parts.map { part in
+            guard let status = documentation.statuses[part.id] else {
+                throw MotorError("Dokumentationsstatus mangler for " + part.id)
+            }
             let sources = room.sources(for: part.id)
             let photos = sources.flatMap { sourcePhotos[$0.id] ?? [] }
             let ocr: [OCR] = try evidence.observations.compactMap { observation in
@@ -188,7 +203,8 @@ enum ExportPackage {
             else { assessment = "Samme del ifølge registranten: " + confirmations.map { $0.pair.display }.joined(separator: ", ") }
             return Record(part: part, mergedObservation: sources.dropFirst().first, sources: sources, photos: photos, ocr: ocr,
                           surfaces: sources.map { SurfacePassport(source: $0, evidence: surfaces) },
-                          differingFields: room.differingFields(for: part.id), uncheckedFields: unchecked(sources), identityAssessment: assessment)
+                          differingFields: room.differingFields(for: part.id), uncheckedFields: unchecked(sources),
+                          identityAssessment: assessment, documentationStatus: status)
         }
         let pair = room.pair.count == 2 ? PartPair(room.pair[0], room.pair[1]) : nil
         let excluded = room.allSources.filter { room.canonicalID(for: $0.id) == nil }
@@ -224,18 +240,53 @@ enum ExportPackage {
         }
     }
 
-    private static func csv(_ manifest: Manifest) -> String {
-        var rows = [["Projekt", "Rum", "Del-ID", "Navn", "Væg", "Placering", "Type", "Typekilde", "Bredde (cm)",
+    private static func questionsByPart(in room: Room) -> [String: [String]] {
+        var questions: [String: [String]] = [:]
+        for source in room.plateQuestions {
+            if let id = room.canonicalID(for: source.id) {
+                questions[id, default: []].append("Kan mærkepladen aflæses? · " + source.id)
+            }
+        }
+        for review in room.identity?.reviews ?? [] {
+            let ids = Set([review.first, review.second].compactMap { room.canonicalID(for: $0) })
+            for id in ids {
+                questions[id, default: []].append("Samme del? · " + review.display)
+            }
+        }
+        return questions
+    }
+
+    private static let csvFormulaPrefixes = CharacterSet(charactersIn: "=+-@＝＋－＠\t\r\n")
+    private static let csvIgnoredPrefix = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
+        .subtracting(csvFormulaPrefixes)
+
+    private static func csvQuote(_ value: String) -> String {
+        "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+    }
+
+    private static func csvText(_ value: String) -> String {
+        // Spreadsheet readers can ignore leading whitespace and control characters.
+        if let first = value.unicodeScalars.first(where: { !csvIgnoredPrefix.contains($0) }),
+           csvFormulaPrefixes.contains(first) {
+            return csvQuote("Tekst · " + value)
+        }
+        return csvQuote(value)
+    }
+
+    private static func csv(_ manifest: Manifest, rooms: [Room]) -> String {
+        let columns = ["Projekt", "Rum", "Del-ID", "Navn", "Væg", "Placering", "Type", "Typekilde", "Bredde (cm)",
                      "Målemetode", "Tilstand", "Note", "Mærkeplade", "Originalfotos", "Samlet med", "Dubletvurdering",
                      "Åbne spørgsmål", "Kilde-ID’er", "Forskelle", "Uafklarede felter", "Tekstforslag · OCR", "Registreret af", "Sammenhold af observationer",
                      "Synlig overflade", "Status for overflade", "Overfladens fotokilde og udsnit", "Beskrivelse af synlig overflade",
-                     "Synlig farve og kilde", "LiDAR-estimat · bredde × højde (cm) og fotokilde", "Bekræftede billedforslag fra rumfoto"]]
-        for room in manifest.rooms {
+                     "Synlig farve og kilde", "LiDAR-estimat · bredde × højde (cm) og fotokilde", "Bekræftede billedforslag fra rumfoto",
+                     "Dokumentationsstatus"]
+        var rows = [columns.map(csvQuote).joined(separator: ",")]
+        for (room, rawRoom) in zip(manifest.rooms, rooms) {
+            let questions = questionsByPart(in: rawRoom)
             for record in room.parts {
                 let p = record.part
                 let ids = Set(record.sources.map(\.id))
                 let decisions = room.decisions.filter { ids.contains($0.pair.first) || ids.contains($0.pair.second) }
-                let questions = room.openQuestions.filter { q in ids.contains { q.contains($0) } }
                 let sourceIDs = record.sources.map(\.id)
                 let plateAnswers = record.sources.compactMap { source in
                     source.plateAnswer.map { source.id == p.id ? $0 : source.id + " · " + $0 }
@@ -253,23 +304,33 @@ enum ExportPackage {
                     guard let ref = source.photoConfirmation else { return nil }
                     return source.id + " · " + ref.description + " · " + ref.photoID.uuidString
                 }
-                rows.append([manifest.project, room.name, p.id, p.name, p.wall, p.position, p.kind, p.typeSource,
-                             p.width.map { String($0) } ?? "", p.width == nil ? "" : p.widthSource,
-                             p.condition, p.note, plateAnswers.joined(separator: " | "), Set(record.photos.map(\.path)).sorted().joined(separator: " | "),
-                             sourceIDs.dropFirst().joined(separator: " | "), decisions.map { $0.pair.display + " · " + answer($0.answer) }.joined(separator: " | "),
-                             questions.joined(separator: " | "), sourceIDs.joined(separator: " | "), differences.joined(separator: " | "),
-                             record.uncheckedFields.joined(separator: " | "), suggestions.joined(separator: " | "), manifest.registeredBy,
-                             record.identityAssessment ?? "",
-                             surfaces.map { $0.sourceID + " · " + ($0.value ?? "Ukendt") }.joined(separator: " | "),
-                             surfaces.map { $0.sourceID + " · " + $0.status }.joined(separator: " | "),
-                             surfaces.filter { !$0.suggestions.isEmpty }.map { $0.sourceID + " · " + $0.sourceDescription }.joined(separator: " | "),
-                             surfaces.map { $0.sourceID + " · " + $0.summary }.joined(separator: " | "),
-                             record.sources.map { $0.id + " · " + ($0.visibleColor?.description ?? "Ukendt") }.joined(separator: " | "),
-                             estimates.joined(separator: " | "), confirmations.joined(separator: " | ")])
+                let identification = [manifest.project, room.name, p.id, p.name, p.wall, p.position, p.kind, p.typeSource]
+                let width = csvQuote(p.width.map { String($0) } ?? "")
+                let details: [String] = [
+                    p.width == nil ? "" : p.widthSource, p.condition, p.note,
+                    plateAnswers.joined(separator: " | "), Set(record.photos.map(\.path)).sorted().joined(separator: " | "),
+                    sourceIDs.dropFirst().joined(separator: " | "), decisions.map { $0.pair.display + " · " + answer($0.answer) }.joined(separator: " | "),
+                    questions[p.id, default: []].joined(separator: " | "), sourceIDs.joined(separator: " | "), differences.joined(separator: " | "),
+                    record.uncheckedFields.joined(separator: " | "), suggestions.joined(separator: " | "), manifest.registeredBy,
+                    record.identityAssessment ?? ""
+                ]
+                let photoDetails: [String] = [
+                    surfaces.map { $0.sourceID + " · " + ($0.value ?? "Ukendt") }.joined(separator: " | "),
+                    surfaces.map { $0.sourceID + " · " + $0.status }.joined(separator: " | "),
+                    surfaces.filter { !$0.suggestions.isEmpty }.map { $0.sourceID + " · " + $0.sourceDescription }.joined(separator: " | "),
+                    surfaces.map { $0.sourceID + " · " + $0.summary }.joined(separator: " | "),
+                    record.sources.map { $0.id + " · " + ($0.visibleColor?.description ?? "Ukendt") }.joined(separator: " | "),
+                    estimates.joined(separator: " | "), confirmations.joined(separator: " | ")
+                ]
+                var row = identification.map(csvText)
+                row.append(width)
+                row.append(contentsOf: details.map(csvText))
+                row.append(contentsOf: photoDetails.map(csvText))
+                row.append(csvText(record.documentationLabel))
+                rows.append(row.joined(separator: ","))
             }
         }
-        return "\u{feff}" + rows.map { $0.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: ",") }
-            .joined(separator: "\r\n")
+        return "\u{feff}" + rows.joined(separator: "\r\n")
     }
 
     private static func sourceValue(_ field: String, _ p: Part) -> String {
@@ -322,12 +383,13 @@ enum ExportPackage {
         <nav>\(link("dele.csv", "Dele (CSV)")) · \(link("dele.json", "Dele (JSON)")) · \(link("evidens.json", "Kildedata og analysejob (JSON)"))</nav>
         """
         for room in manifest.rooms {
-            document += "<h2>\(escape(room.name))</h2><p>\(room.parts.count) \(room.parts.count == 1 ? "del" : "dele")</p>"
+            document += "<h2>\(escape(room.name))</h2><p>\(room.documentationProgress)</p>"
             document += list("Åbne spørgsmål", room.openQuestions)
             document += list("Dubletvurdering", room.decisions.map { $0.pair.display + " · " + answer($0.answer) })
             for record in room.parts {
                 let p = record.part
-                document += "<article><h3>\(escape(p.name)) · \(escape(p.id))</h3>" + sourceDetails(p)
+                document += "<article><h3>\(escape(p.name)) · \(escape(p.id))</h3>"
+                document += "<p><strong>\(escape(record.documentationLabel))</strong></p>" + sourceDetails(p)
                 if let assessment = record.identityAssessment { document += "<p>" + escape(assessment) + "</p>" }
                 document += list("Forskelle mellem kilder", record.differingFields.map { field in
                     field + ": " + record.sources.map { $0.id + " = " + sourceValue(field, $0) }.joined(separator: " / ")

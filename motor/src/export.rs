@@ -110,13 +110,18 @@ fn asset_paths(room: &Value, photos: &[store::Photo]) -> Result<BTreeSet<String>
         }
         let frame = payload(&metadata["spatial"])?;
         let epoch = field(&frame, "epochID")?;
-        spatial(
-            &mut paths,
-            id,
-            epoch,
-            field(&frame, "geometryPath")?,
-            &["room.json".into(), format!("{}.room.json", photo.photo_id)],
-        )?;
+        if !safe_component(id) || !safe_component(epoch) {
+            return Err("Rumdata henviser uden for den valgte scanning.".into());
+        }
+        if !frame["geometryPath"].is_null() || metadata["source"] != "Kamera" {
+            spatial(
+                &mut paths,
+                id,
+                epoch,
+                field(&frame, "geometryPath")?,
+                &["room.json".into(), format!("{}.room.json", photo.photo_id)],
+            )?;
+        }
         if let Some(depth) = frame["depthPath"].as_str() {
             spatial(
                 &mut paths,

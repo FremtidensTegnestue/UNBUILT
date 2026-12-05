@@ -172,15 +172,25 @@ final class LocalMotor: @unchecked Sendable {
                          projects: projects, deleting: deleting))
     }
 
-    /// Persists untouched original bytes, their file reference, and all requested jobs.
+    /// Persists untouched original bytes, the shutter's spatial files, and all requested jobs.
     /// Keep the same photoID and parameters when retrying an interrupted capture.
     @discardableResult
     func captureOriginal(_ bytes: Data, photoID: UUID, roomID: UUID, partID: String? = nil,
                          fileExtension: String, contentType: String, metadata: MotorPayload? = nil,
-                         tasks: [PhotoTask], expectedRevision: Int64? = nil) throws -> [PhotoJob] {
+                         tasks: [PhotoTask], expectedRevision: Int64? = nil, depthSidecar: Data? = nil,
+                         geometrySidecar: Data? = nil) throws -> [PhotoJob] {
         let photo = MotorPhoto(photoID: photoID, roomID: roomID, assetPath: "originals/\(photoID.uuidString).\(fileExtension)",
                               partID: partID, metadata: metadata, contentType: contentType)
-        let request = CaptureRequest(photo: photo, tasks: tasks, expectedRevision: expectedRevision)
+        func jsonText(_ data: Data?) throws -> String? {
+            guard let data else { return nil }
+            guard let text = String(data: data, encoding: .utf8) else {
+                throw MotorError("Fotoets rumdata er ikke gyldig UTF-8.")
+            }
+            return text
+        }
+        let sidecars = try (depthSidecar == nil && geometrySidecar == nil) ? nil :
+            CaptureSidecars(geometry: jsonText(geometrySidecar), depth: jsonText(depthSidecar))
+        let request = CaptureRequest(photo: photo, tasks: tasks, expectedRevision: expectedRevision, sidecars: sidecars)
         let encoded = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
         var error: UnsafeMutablePointer<CChar>?
         let output = bytes.withUnsafeBytes { buffer in
@@ -193,6 +203,12 @@ final class LocalMotor: @unchecked Sendable {
         let photo: MotorPhoto
         let tasks: [PhotoTask]
         let expectedRevision: Int64?
+        let sidecars: CaptureSidecars?
+    }
+
+    private struct CaptureSidecars: Encodable {
+        let geometry: String?
+        let depth: String?
     }
 
     @discardableResult
@@ -222,6 +238,9 @@ final class LocalMotor: @unchecked Sendable {
     func retry(_ id: Int64) throws -> PhotoJob { try send(Request(op: "retry", id: id)) }
 
     func jobs(roomID: UUID) throws -> [PhotoJob] { try send(Request(op: "jobs", roomId: roomID)) }
+
+    /// Includes originals in the durable capture journal that can still recover on reopen.
+    func captureExists(photoID: UUID) throws -> Bool { try send(Request(op: "captureExists", photoId: photoID)) }
 
     func observations(roomID: UUID) throws -> [PhotoObservation] {
         try send(Request(op: "observations", roomId: roomID))
@@ -269,6 +288,7 @@ final class LocalMotor: @unchecked Sendable {
         var error: String? = nil
         var result: MotorPayload? = nil
         var roomId: UUID? = nil
+        var photoId: UUID? = nil
         var sources: [IdentitySource]? = nil
         var decisions: [PartDecision]? = nil
         var suggestions: [PartPair]? = nil

@@ -41,11 +41,16 @@ struct IdentitySource: Encodable {
     let ray: DetectionRay?
 
     init(_ part: Part) {
-        let detection = part.detection?.detection
-        let location = part.geometry ?? detection?.spatial
-        id = part.id
-        label = detection?.label ?? part.geometryCategory
-        photoID = part.detection?.photoID
+        self.init(id: part.id, photoID: part.detection?.photoID, detection: part.detection?.detection,
+                  geometry: part.geometry, geometryCategory: part.geometryCategory)
+    }
+
+    init(id: String, photoID: UUID?, detection: Detection?,
+         geometry: SpatialLocation? = nil, geometryCategory: String? = nil) {
+        let location = geometry ?? detection?.spatial
+        self.id = id
+        label = detection?.label ?? geometryCategory
+        self.photoID = photoID
         surfaceID = location?.surfaceID
         point = location?.worldMeters
         epochID = location?.epochID ?? detection?.viewRay?.epochID

@@ -39,11 +39,19 @@ struct PartView: View {
     @State private var surface = false
     @State private var photo: PhotoSelection?
     @State private var deletion: DeletionRequest?
+    @State private var documentationError: String?
     private var sources: [Part] { room.sources(for: part.id) }
     private var isRepresentative: Bool { room.canonicalID(for: part.id) == part.id }
     private var cover: Part { part.photo == nil && isRepresentative ? sources.first { $0.photo != nil } ?? part : part }
+    private var coverIsExample: Bool { cover.photo.map { !$0.hasPrefix("originals/") } == true }
+    private var editableWallPhotos: [MotorPhoto] {
+        guard part.detection == nil, part.photoConfirmation == nil,
+              part.photo?.hasPrefix("originals/") != false else { return [] }
+        return PhotoJob.wallPhotos(in: book.photoJobs[room.id] ?? [])
+    }
 
     var body: some View {
+        let documentation = book.documentation(for: room)
         Page {
             BackBar {
                 MoreMenu {
@@ -68,14 +76,25 @@ struct PartView: View {
             }
         } content: {
             PageTitle(title: part.name, subtitle: room.name + " · " + part.shortLocation)
+            if let status = documentation.statuses[part.id] {
+                documentationControls(status, plateChecks: documentation.outstandingPlateChecks)
+            }
+            if let documentationError { Text(documentationError).font(.footnote).foregroundStyle(Palette.secondary) }
             Button {
                 openWallPhoto(cover)
             } label: {
                 Color.clear.aspectRatio(1.25, contentMode: .fit)
-                    .overlay { DocPhoto(name: cover.detailPhoto, box: cover.detection?.detection.box).aspectRatio(contentMode: .fill) }
+                    .overlay {
+                        DocPhoto(name: cover.detailPhoto, box: cover.detection?.detection.box)
+                            .aspectRatio(contentMode: .fill).allowsHitTesting(false)
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 9))
+                    .contentShape(Rectangle())
             }.disabled(cover.photo == nil).accessibilityLabel("Åbn vægfoto")
-                .padding(.top, 12).padding(.bottom, 16)
+                .padding(.top, 12).padding(.bottom, coverIsExample ? 4 : 16)
+            if coverIsExample {
+                Text("Eksempelfoto").font(.subheadline).foregroundStyle(Palette.secondary).padding(.bottom, 16)
+            }
             let visibleSources = isRepresentative ? sources : [part]
             let surfaces = book.surfaceEvidence(roomID: room.id, sources: visibleSources)
             VStack(alignment: .leading, spacing: 5) {
@@ -174,8 +193,8 @@ struct PartView: View {
         } footer: { ActionButton("Ret") { edit = true } }
         .sheet(isPresented: $surface) { SurfaceSheet(pid: pid, room: room, part: part) }
         .sheet(isPresented: $edit) {
-            PartEditor(room: room.name, part: part, creating: false) { updated in
-                book.updateRoom(pid, room.id) { stored in
+            PartEditor(room: room.name, part: part, creating: false, wallPhotos: editableWallPhotos) { updated in
+                let saved = book.updateRoom(pid, room.id) { stored in
                     if updated.kind != part.kind { stored.previousTypes.removeValue(forKey: updated.id) }
                     stored.changeSource(updated.id) { previous in
                         var revised = updated
@@ -183,15 +202,48 @@ struct PartView: View {
                         previous = revised
                     }
                 }
+                if !saved { throw MotorError(book.storageError ?? "Registreringen kunne ikke gemmes.") }
             }
         }
         .confirmingDeletion($deletion)
         .fullScreenCover(item: $photo) { selection in PhotoView(photo: selection) }
     }
 
+    private func documentationControls(_ status: PartDocumentationStatus, plateChecks: [Part]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(status.label).font(.headline).accessibilityLabel(status.accessibilityLabel)
+                .accessibilityIdentifier("part-documentation-status")
+            switch status {
+            case .missingPhoto:
+                if editableWallPhotos.isEmpty {
+                    ActionButton("Åbn rumregistrering", .outline) { navigation.push(.scan(pid, room.id)) }
+                } else {
+                    ActionButton("Tilknyt vægfoto", .outline) { edit = true }
+                }
+            case .missingControlWidth:
+                ActionButton("Angiv kontrolmål", .outline) { edit = true }
+            case .missingCloseup:
+                ActionButton("Tag nærfoto", .outline) {
+                    let requested = plateChecks.first { question in sources.contains { $0.id == question.id } }
+                    navigation.push(.closeup(pid, room.id, requested?.id ?? part.id))
+                }
+            case .readyToMark:
+                ActionButton("Markér dokumenteret", .outline) { setDocumented(true) }
+            case .documented:
+                ActionButton("Fjern markering", .outline) { setDocumented(false) }
+            }
+        }
+    }
+
+    private func setDocumented(_ documented: Bool) {
+        let saved = book.setPartDocumented(documented, projectID: pid, roomID: room.id, partID: part.id)
+        documentationError = saved ? nil : (book.storageError ?? "Dokumentationsstatus kunne ikke gemmes.")
+    }
+
     private func openWallPhoto(_ source: Part) {
         if let name = source.photo {
-            openPhoto(name, caption: "Vægfoto · " + source.shortLocation, from: source)
+            let label = name.hasPrefix("originals/") ? "Vægfoto" : "Eksempelfoto"
+            openPhoto(name, caption: label + " · " + source.shortLocation, from: source)
         }
     }
 
@@ -216,8 +268,7 @@ struct ManualPartSheet: View {
                         typeSource: "Angivet af registrant", width: nil, condition: "Ikke vurderet",
                         photo: original.flatMap { book.original(for: $0)?.assetPath })
         PartEditor(room: room.name, part: part, creating: true,
-                   wallPhotos: original != nil ? [] : PhotoJob.originals(in: book.photoJobs[room.id] ?? [])
-                       .filter { $0.task == PhotoAnalysis.detectionTask.task }.map(\.photo)) { updated in
+                   wallPhotos: original != nil ? [] : PhotoJob.wallPhotos(in: book.photoJobs[room.id] ?? [])) { updated in
             if let original {
                 try book.addManualPart(updated, from: original)
             } else if !book.updateRoom(pid, room.id, { $0.parts.append(updated) }) {
@@ -231,6 +282,7 @@ struct PartEditor: View {
     let room: String
     let creating: Bool
     let wallPhotos: [MotorPhoto]
+    let initialPhoto: String?
     let originalEstimate: (width: Double, method: String)?
     let save: (Part) throws -> Void
     @State private var draft: Part
@@ -242,6 +294,7 @@ struct PartEditor: View {
         self.room = room
         self.creating = creating
         self.wallPhotos = wallPhotos
+        initialPhoto = part.photo
         originalEstimate = ["Estimat · RoomPlan", Part.lidarWidthMethod].contains(part.widthSource)
             ? part.width.map { ($0, part.widthSource) } : nil
         self.save = save
@@ -257,9 +310,12 @@ struct PartEditor: View {
                 field("Navn", $draft.name)
                 field("Væg", $draft.wall)
                 field("Placering", $draft.position)
-                if creating && !wallPhotos.isEmpty {
+                if !wallPhotos.isEmpty {
                     Picker("Vægfoto", selection: $draft.photo) {
                         Text("Intet foto").tag(nil as String?)
+                        if let initialPhoto, !wallPhotos.contains(where: { $0.assetPath == initialPhoto }) {
+                            Text("Tidligere vægfoto").tag(Optional(initialPhoto))
+                        }
                         ForEach(Array(wallPhotos.enumerated()), id: \.element.id) { index, photo in
                             Text("Vægfoto \(index + 1)").tag(Optional(photo.assetPath))
                         }
@@ -279,6 +335,9 @@ struct PartEditor: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("width-method")
                 }
+                Toggle("Kræv kontrolmål", isOn: Binding(get: { draft.requiresControlWidth == true },
+                                                         set: { draft.requiresControlWidth = $0 ? true : nil }))
+                    .tint(Palette.brown)
                 field("Type", $draft.kind)
                 field("Synlig farve", Binding(get: { draft.colorOverride ?? draft.photoColor ?? "" },
                                              set: { draft.colorOverride = $0 }))
@@ -287,7 +346,7 @@ struct PartEditor: View {
                 field("Note", $draft.note, axis: .vertical)
                 if !creating || draft.needsPlate {
                     field("Mærkeplade", Binding(get: { draft.plateAnswer ?? "" }, set: { draft.plateAnswer = $0.isEmpty ? nil : $0 }))
-                    Button("Kan ikke aflæses") { draft.plateAnswer = "Kan ikke aflæses" }
+                    Button(Part.unreadablePlateAnswer) { draft.plateAnswer = Part.unreadablePlateAnswer }
                         .foregroundStyle(Palette.brown).frame(minHeight: 44)
                 }
             }
@@ -392,9 +451,9 @@ struct CloseupView: View {
                     ActionButton(saving ? "Læser mærkeplade …" : "Brug foto", .camera) { Task { await finish() } }
                     ActionButton("Tag om", .cameraOutline) { selected = nil; error = nil }
                 } else {
-                    PhotoAcquisition { bytes, ext, source in
-                        guard let preview = UIImage(data: bytes) else { throw MotorError("Fotoet kunne ikke vises.") }
-                        selected = SelectedPhoto(bytes: bytes, ext: ext, metadata: PhotoCaptureMetadata(source: source), preview: preview)
+                    PhotoAcquisition { photo, ext in
+                        guard let preview = UIImage(data: photo.bytes) else { throw MotorError("Fotoet kunne ikke vises.") }
+                        selected = SelectedPhoto(bytes: photo.bytes, ext: ext, metadata: photo.metadata, preview: preview)
                     }
                     if canRequestPlateCheck {
                         ActionButton("Tjek ved udgangen", .cameraOutline) {
@@ -404,7 +463,7 @@ struct CloseupView: View {
                         }
                     }
                 }
-                ActionButton("Kan ikke aflæses", .cameraOutline) { Task { await finish(unreadable: true) } }
+                ActionButton(Part.unreadablePlateAnswer, .cameraOutline) { Task { await finish(unreadable: true) } }
             }.disabled(saving).padding(.horizontal, 18).padding(.vertical, 12)
         }.foregroundStyle(.white).background(Palette.tray.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -421,7 +480,7 @@ struct CloseupView: View {
             if unreadable {
                 guard book.updateRoom(pid, rid, { room in
                     room.changeSource(part.id) {
-                        $0.plateAnswer = "Kan ikke aflæses"
+                        $0.plateAnswer = Part.unreadablePlateAnswer
                         $0.plateConfirmationPhotoID = selected?.id
                     }
                 }) else { return }

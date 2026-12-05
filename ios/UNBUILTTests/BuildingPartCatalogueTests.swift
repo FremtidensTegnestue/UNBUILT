@@ -23,7 +23,7 @@ final class BuildingPartCatalogueTests: XCTestCase {
         let photo = UIImage(cgImage: try OriginalImage.thumbnail(url, maxSize: 760))
         let bounds = CGRect(origin: .zero, size: photo.size), overlay = LivePartOverlay()
         overlay.frame = bounds
-        let frame = LivePartFrame(timestamp: 0, luminance: [0], viewport: bounds.size, portraitImageRect: bounds)
+        let frame = LivePartFrame(timestamp: 0, luminance: [0], viewport: bounds.size, imageRect: bounds)
         _ = overlay.show(parts, frame: frame)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

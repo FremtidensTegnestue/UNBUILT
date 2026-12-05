@@ -92,20 +92,30 @@ private extension Room {
         case let .photo(_, _, photoID):
             guard let photo = jobs.first(where: { $0.photo.id == photoID })?.photo else { throw FieldBookItem.missing }
             scope.photoIDs = [photoID]
-            for i in sources.indices {
+            let suggestions = sources.indices.compactMap { i -> (Int, Part)? in
                 let source = sources[i]
-                guard let ref = source.detection, ref.photoID == photoID else { continue }
-                let suggestion = Part.suggestion(id: source.id, reference: ref, photo: photo)
-                let hasOtherPhoto = jobs.contains { job in
-                    job.photo.id != photoID && (job.photo.partID == source.id || job.surfaceSourceID == source.id)
-                }
-                if source == suggestion && !hasOtherPhoto {
-                    scope.sourceIDs.append(source.id)
+                guard let ref = source.detection, ref.photoID == photoID else { return nil }
+                return (i, Part.suggestion(id: source.id, reference: ref, photo: photo))
+            }
+            let sourcesWithOtherPhotos = Set(jobs.filter { $0.photo.id != photoID }.flatMap { job in
+                [job.photo.partID, job.surfaceSourceID].compactMap { $0 }
+            })
+            let untouched = Set(suggestions.compactMap { i, suggestion in
+                sources[i] == suggestion && !sourcesWithOtherPhotos.contains(suggestion.id) ? suggestion.id : nil
+            })
+            let marked = Set((documentationMarks ?? []).compactMap { canonicalID(for: $0.partID) })
+            // Keep a marked registration if all observations representing it would otherwise be deleted.
+            let retain = marked.intersection(untouched).filter { canonicalID in
+                self.sources(for: canonicalID).allSatisfy { untouched.contains($0.id) }
+            }
+            for (i, suggestion) in suggestions {
+                if untouched.contains(suggestion.id) && !retain.contains(suggestion.id) {
+                    scope.sourceIDs.append(suggestion.id)
                 } else {
-                    sources[i].detachSuggestion(suggestion)
+                    sources[i].detachSuggestion(suggestion, keepName: marked.contains(suggestion.id))
                     // Undo of an independent edit must not bring back the deleted model provenance.
-                    if previousTypes[source.id]?.source == suggestion.typeSource {
-                        previousTypes[source.id] = FormerType(kind: "Ukendt", source: "Ikke angivet")
+                    if previousTypes[suggestion.id]?.source == suggestion.typeSource {
+                        previousTypes[suggestion.id] = FormerType(kind: "Ukendt", source: "Ikke angivet")
                     }
                 }
             }
@@ -132,6 +142,11 @@ private extension Room {
             removedPhotos.contains(job.photo.id) || job.surfaceSourceID.map(removed.contains) == true ||
                 scope.crops.contains { $0.photoId == job.photo.id && $0.sourceId == job.surfaceSourceID }
         }.map(\.id))
+        let removedExample: DocumentationPhoto? = if case let .examplePhoto(_, _, sourceID, name) = item {
+            DocumentationPhoto(sourceID: sourceID, example: name)
+        } else { nil }
+        documentationMarks?.removeAll { $0.referencesRemovedEvidence(sources: removed, photos: removedPhotos, example: removedExample) }
+        if documentationMarks?.isEmpty == true { documentationMarks = nil }
 
         var retired = retiredPartNumbers ?? [:]
         for source in sources where removed.contains(source.id) {
@@ -200,13 +215,13 @@ extension Part {
                     condition: "Ikke vurderet", photo: photo.assetPath, detection: reference)
     }
 
-    fileprivate mutating func detachSuggestion(_ suggestion: Part) {
+    fileprivate mutating func detachSuggestion(_ suggestion: Part, keepName: Bool) {
         detection = nil
         if widthSource == Self.lidarWidthMethod {
             width = nil
             widthSource = Self.unspecifiedWidthMethod
         }
-        if name == suggestion.name { name = "Bygningsdel " + id }
+        if !keepName && name == suggestion.name { name = "Bygningsdel " + id }
         if wall == suggestion.wall { wall = "" }
         if position == suggestion.position { position = "" }
         if typeSource == suggestion.typeSource && kind == suggestion.kind {

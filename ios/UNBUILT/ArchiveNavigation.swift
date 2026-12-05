@@ -72,6 +72,7 @@ enum ArchiveNavigation {
         let schema = "unbuilt-part-passport/1"
         let roomID: UUID, roomName: String, canonicalID: String, name: String
         let aliases: [String], sources: [Source]
+        let documentationStatus: PartDocumentationStatus
         let identityAssessment: String?, humanIdentityStatus: String
         let identityDecisions: [PartDecision], openIdentityQuestions: [PartPair]
         let differingFields: [String], unresolvedFields: [String], fullRecordRef: String
@@ -183,7 +184,7 @@ enum ArchiveNavigation {
                                              spatialPaths: room.spatialFiles), at: photoIndex))
             rooms.append(RoomEntry(roomID: room.id, name: room.name, physicalPartCount: room.parts.count,
                                    guide: folder + "README.md", photoIndex: photoIndex))
-            var guide = "# Rum · \(literal(room.name))\n\nRum-ID \(room.id.uuidString). **\(room.parts.count) fysiske bygningsdele.**\n\n[Projekt og læsevejledning](../../README.md) · [Fotos, analysejob og rumgeometri](fotos.json) · [Opslag på alle del-ID’er](../../del-id.json)\n\n## Bygningsdele\n\n"
+            var guide = "# Rum · \(literal(room.name))\n\nRum-ID \(room.id.uuidString). **\(room.documentationProgress).**\n\n[Projekt og læsevejledning](../../README.md) · [Fotos, analysejob og rumgeometri](fotos.json) · [Opslag på alle del-ID’er](../../del-id.json)\n\n## Bygningsdele\n\n"
             for (partIndex, record) in room.parts.enumerated() {
                 let canonical = record.part.id
                 let local = "dele/" + filename(canonical), path = folder + local
@@ -201,7 +202,8 @@ enum ArchiveNavigation {
                 let decisions = room.decisions.filter { ids.contains($0.pair.first) || ids.contains($0.pair.second) }
                 let confirmedPairs = decisions.contains { $0.answer == .same && ids.contains($0.pair.first) && ids.contains($0.pair.second) }
                 let passport = Passport(roomID: room.id, roomName: room.name, canonicalID: canonical, name: record.part.name,
-                                        aliases: aliases, sources: sources, identityAssessment: record.identityAssessment,
+                                        aliases: aliases, sources: sources, documentationStatus: record.documentationStatus,
+                                        identityAssessment: record.identityAssessment,
                                         humanIdentityStatus: confirmedPairs ? "see_confirmed_pairs" : "no_same_part_confirmation_recorded",
                                         identityDecisions: decisions,
                                         openIdentityQuestions: room.reviews.filter { ids.contains($0.first) || ids.contains($0.second) },
@@ -214,7 +216,7 @@ enum ArchiveNavigation {
                 }
                 let aliasText = aliases.isEmpty ? "" : " · tidligere ID: " + aliases.map(literal).joined(separator: ", ")
                 let photoCount = Set(record.photos.map(\.path)).count
-                guide += "- \(literal(canonical)) · \(literal(record.part.name))\(aliasText) · \(photoCount) fotos · [Åbn delpas](\(local))\n"
+                guide += "- \(literal(canonical)) · \(literal(record.part.name))\(aliasText) · \(record.documentationLabel) · \(photoCount) fotos · [Åbn delpas](\(local))\n"
             }
             if room.parts.isEmpty { guide += "Ingen aktive bygningsdele.\n" }
             for part in room.excludedSources {

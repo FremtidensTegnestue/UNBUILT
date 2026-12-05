@@ -20,8 +20,10 @@
 		1D5A3B3C227CC62211A6F7E9 /* Aflevering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087327B301D2B7AD2F6B0FA3 /* Aflevering.swift */; };
 		2C490EECF811E6D59C35B02B /* BuildingParts.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = 8A38BEB71F4C5C3F9BBDFF96 /* BuildingParts.mlpackage */; };
 		2EDBB5E34D4B321477CCA535 /* RadiatorFrontTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C130F5C6BD88734C0834991A /* RadiatorFrontTests.swift */; };
+		308BDB67F5623660CB149EC6 /* PartDocumentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23DD29848CC41788A096E8D1 /* PartDocumentationTests.swift */; };
 		345983811D10F8E87ECA13CF /* LocalMotor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D90D85974BE4C26CCB990E61 /* LocalMotor.swift */; };
 		3B8BA50C6F9629482E7D38BB /* RoomScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1111BE91DB1412A2E0DAE9F /* RoomScanner.swift */; };
+		400A16458EAAB3CD99858D19 /* RoomScanChecklist.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCCC1A5FD8E6AB7ED092D9E7 /* RoomScanChecklist.swift */; };
 		3F8A70A9B7D73C8A78108EFE /* DMS46-ACKNOWLEDGMENTS.txt in Resources */ = {isa = PBXBuildFile; fileRef = F172DD5F6405EA5D02BC0E53 /* DMS46-ACKNOWLEDGMENTS.txt */; };
 		444692DA98A39480392D7ABF /* LocalMotorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4DCE0996F36CA3FECA1F51 /* LocalMotorTests.swift */; };
 		461F391E1FC9681208A795A3 /* SpatialCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63AA5DDC2D347602DDAB42E5 /* SpatialCaptureTests.swift */; };
@@ -40,6 +42,7 @@
 		859BB8CEAEDF4D6C4ECF03EE /* Bygningsdel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A8DCB5E9ED0FE7539FE4E78 /* Bygningsdel.swift */; };
 		87850F8E26B9A3F378431B01 /* music-room.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 513832CA58ADE88134536BE1 /* music-room.jpg */; };
 		8C4AB333C7104AA4BB2466AF /* pallet.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 15C866AFB4560C0CD215B66D /* pallet.jpg */; };
+		90361819D735E044E55B1DE0 /* PartDocumentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 486549B267933B042E3C188A /* PartDocumentation.swift */; };
 		9711D9257F0525798244D907 /* extinguisher.jpg in Resources */ = {isa = PBXBuildFile; fileRef = B3087CE5402D8783807C423B /* extinguisher.jpg */; };
 		978FAC04183FAF1B9F8BB3EA /* music-room.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 513832CA58ADE88134536BE1 /* music-room.jpg */; };
 		97DB25BB1C2C6B8CF7FAB837 /* radiator-door-thumb.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 909BFF5C86EB9E9118132B6C /* radiator-door-thumb.jpg */; };
@@ -97,6 +100,7 @@
 		1B23C7CFE94D0ABAA705D375 /* FeltbogUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeltbogUI.swift; sourceTree = "<group>"; };
 		1CDAD8428E8F87F776C764BA /* radiator-window-detail.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-window-detail.jpg"; sourceTree = "<group>"; };
 		1F23B78F87414C9119DCDBF4 /* PartIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartIdentity.swift; sourceTree = "<group>"; };
+		23DD29848CC41788A096E8D1 /* PartDocumentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartDocumentationTests.swift; sourceTree = "<group>"; };
 		24FC8B422EE426A6224B77E0 /* washroom.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = washroom.jpg; sourceTree = "<group>"; };
 		25A95A15203E87547B6D27FA /* radiator-door-compare.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-door-compare.jpg"; sourceTree = "<group>"; };
 		2AFEF3D8580F1A1D6F1C6239 /* RadiatorFront.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadiatorFront.swift; sourceTree = "<group>"; };
@@ -106,6 +110,7 @@
 		3DCBFBFEACB13A0BEC3B9F7D /* Soegning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Soegning.swift; sourceTree = "<group>"; };
 		44E41CC79A10515662837163 /* SurfaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceView.swift; sourceTree = "<group>"; };
 		460FD98DAB068331BB0D1112 /* DMS46-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "DMS46-LICENSE.txt"; sourceTree = "<group>"; };
+		486549B267933B042E3C188A /* PartDocumentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartDocumentation.swift; sourceTree = "<group>"; };
 		4A8DCB5E9ED0FE7539FE4E78 /* Bygningsdel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bygningsdel.swift; sourceTree = "<group>"; };
 		4CAB928217F4DA90C349B484 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		513832CA58ADE88134536BE1 /* music-room.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "music-room.jpg"; sourceTree = "<group>"; };
@@ -137,6 +142,7 @@
 		B96BE0A18CF5B97464F8FC1B /* PhotoPartReviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPartReviewTests.swift; sourceTree = "<group>"; };
 		BB74B2E34800CECEE41A589B /* OpenImagesDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenImagesDetector.swift; sourceTree = "<group>"; };
 		C1111BE91DB1412A2E0DAE9F /* RoomScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScanner.swift; sourceTree = "<group>"; };
+		FCCC1A5FD8E6AB7ED092D9E7 /* RoomScanChecklist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScanChecklist.swift; sourceTree = "<group>"; };
 		C130F5C6BD88734C0834991A /* RadiatorFrontTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadiatorFrontTests.swift; sourceTree = "<group>"; };
 		CB0A4D423D6732FDDD018FAB /* Projekter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Projekter.swift; sourceTree = "<group>"; };
 		CC1B7E990A7B9AF07A118A43 /* PhotoParts.mlpackage */ = {isa = PBXFileReference; path = PhotoParts.mlpackage; sourceTree = "<group>"; };
@@ -169,6 +175,7 @@
 				5C832ACD4B4A894E32ACDCFF /* LivePartPreview.swift */,
 				D90D85974BE4C26CCB990E61 /* LocalMotor.swift */,
 				BB74B2E34800CECEE41A589B /* OpenImagesDetector.swift */,
+				486549B267933B042E3C188A /* PartDocumentation.swift */,
 				1F23B78F87414C9119DCDBF4 /* PartIdentity.swift */,
 				ED4A8FC17D4079B98D19A43E /* PhotoAnalysis.swift */,
 				F2E3CC81618E61AF91E84D07 /* PhotoPartReview.swift */,
@@ -176,6 +183,7 @@
 				CB0A4D423D6732FDDD018FAB /* Projekter.swift */,
 				2AFEF3D8580F1A1D6F1C6239 /* RadiatorFront.swift */,
 				C1111BE91DB1412A2E0DAE9F /* RoomScanner.swift */,
+				FCCC1A5FD8E6AB7ED092D9E7 /* RoomScanChecklist.swift */,
 				DAF59BC74C47A8FA027B4702 /* Rum.swift */,
 				3DCBFBFEACB13A0BEC3B9F7D /* Soegning.swift */,
 				68BCCD74660BF5417E766745 /* SpatialEvidence.swift */,
@@ -268,6 +276,7 @@
 				EC9E1084766B75689776DC1E /* FieldBookDeletionTests.swift */,
 				A9E8F398D03BC6FC99339E9C /* LivePartPreviewTests.swift */,
 				AD4DCE0996F36CA3FECA1F51 /* LocalMotorTests.swift */,
+				23DD29848CC41788A096E8D1 /* PartDocumentationTests.swift */,
 				0231B15D5DB828877D88CE6C /* PartIdentityTests.swift */,
 				8428502AB27BFD1FCF8EA938 /* PhotoAnalysisTests.swift */,
 				B96BE0A18CF5B97464F8FC1B /* PhotoPartReviewTests.swift */,
@@ -482,6 +491,7 @@
 				DC8E1CBCD07684D7DDED9210 /* LivePartPreview.swift in Sources */,
 				345983811D10F8E87ECA13CF /* LocalMotor.swift in Sources */,
 				103B2B14EB4CDF6120656E95 /* OpenImagesDetector.swift in Sources */,
+				90361819D735E044E55B1DE0 /* PartDocumentation.swift in Sources */,
 				B0F4B9D1C4A845B049AA8F0D /* PartIdentity.swift in Sources */,
 				F04278F62F809F450C59079E /* PhotoAnalysis.swift in Sources */,
 				C838FF2D8A7317B3A79F1420 /* PhotoPartReview.swift in Sources */,
@@ -490,6 +500,7 @@
 				0121A52B1C9BB1493E96173B /* Projekter.swift in Sources */,
 				B099F27F321F2E9EB375BDEE /* RadiatorFront.swift in Sources */,
 				3B8BA50C6F9629482E7D38BB /* RoomScanner.swift in Sources */,
+				400A16458EAAB3CD99858D19 /* RoomScanChecklist.swift in Sources */,
 				1C924589B0442919E1C350BC /* Rum.swift in Sources */,
 				E87BFF14B5C88B01A205FBF5 /* Soegning.swift in Sources */,
 				0ABDAFBFBD89F900B6577D28 /* SpatialEvidence.swift in Sources */,
@@ -509,6 +520,7 @@
 				A58EF05D11CC01F3219D8D43 /* FieldBookDeletionTests.swift in Sources */,
 				05A19EFC47AE96AD5C8C7C40 /* LivePartPreviewTests.swift in Sources */,
 				444692DA98A39480392D7ABF /* LocalMotorTests.swift in Sources */,
+				308BDB67F5623660CB149EC6 /* PartDocumentationTests.swift in Sources */,
 				465806FC69AE61FE06F08B1A /* PartIdentityTests.swift in Sources */,
 				AF35955D484B70BAF2284BCF /* PhotoAnalysisTests.swift in Sources */,
 				B4A0E5EA843E5A7A97FF140F /* PhotoPartReviewTests.swift in Sources */,
@@ -559,6 +571,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = UNBUILT;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Fotografér rum og mærkeplader til den lokale feltbog.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -681,6 +694,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = UNBUILT;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Fotografér rum og mærkeplader til den lokale feltbog.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

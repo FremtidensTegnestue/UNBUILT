@@ -71,7 +71,7 @@ struct ProjectView: View {
                 Text("Ingen rum").foregroundStyle(Palette.secondary).padding(.vertical, 16)
             }
             ForEach(project.rooms) { room in
-                LineRow(title: room.name, value: room.ongoing ? "Registrering i gang" : "Gennemgået", bold: true, height: 61) {
+                LineRow(title: room.name, value: room.ongoing ? "Registrering i gang" : "Til gennemgang", bold: true, height: 61) {
                     navigation.push(room.ongoing ? .scan(project.id, room.id) : .review(project.id, room.id))
                 }.contextMenu {
                     Button("Gennemgå rum") { navigation.push(.review(project.id, room.id)) }

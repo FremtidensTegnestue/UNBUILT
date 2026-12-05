@@ -129,6 +129,171 @@ final class ExportTests: XCTestCase {
         add(attachment)
     }
 
+    private func archivedReports(_ project: Project, roomID: UUID, motor: LocalMotor,
+                                 name: String, registeredBy: String = "") throws -> ExportReports {
+        _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
+        let staging = directory.appendingPathComponent(name + ".partial")
+        let snapshot = try motor.beginExport(projectID: project.id, roomID: roomID, staging: staging, registeredBy: registeredBy)
+        var fixtures: [String: ExportFixture] = [:]
+        let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: registeredBy, fixtures: &fixtures)
+        let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: roomID)
+        let zip = staging.deletingPathExtension().appendingPathExtension("zip")
+        try motor.finishExport(staging: staging, destination: zip, reports: reports, fixtures: Array(fixtures.values))
+        let attachment = XCTAttachment(contentsOfFile: zip)
+        attachment.name = zip.lastPathComponent
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        return reports
+    }
+
+    func testCSVQuestionsFollowExactPartIDsAndGroupedAliases() throws {
+        let motor = try LocalMotor(directory: directory)
+        let radiator = Part(id: "M-1000", name: "Radiator", wall: "Vest", position: "", kind: "Radiator",
+                            condition: "Brugsspor", needsPlate: true)
+        var alias = radiator
+        alias.id = "M-1001"
+        let shorter = Part(id: "M-100", name: "Dør", wall: "Øst", position: "", kind: "Dør", condition: "Brugsspor")
+        var possibleDuplicate = radiator
+        possibleDuplicate.id = "M-200"
+        possibleDuplicate.needsPlate = false
+        let review = PartPair(alias.id, possibleDuplicate.id)
+        let decision = PartDecision(pair: PartPair(radiator.id, alias.id), answer: .same)
+        let identity = RoomIdentity(groups: [[radiator.id, alias.id]], reviews: [review], decisions: [decision], linkedSources: [alias])
+        let room = Room(name: "Depot", parts: [shorter, radiator, possibleDuplicate], identity: identity)
+        let project = Project(name: "Prøve", rooms: [room])
+        let reports = try archivedReports(project, roomID: room.id, motor: motor, name: "CSV-spørgsmål")
+        let rows = reports.csv.components(separatedBy: "\r\n").map { $0.components(separatedBy: "\",\"") }
+        let column = try XCTUnwrap(rows.first?.firstIndex(of: "Åbne spørgsmål"))
+        let plateQuestion = "Kan mærkepladen aflæses? · M-1000"
+        let duplicateQuestion = "Samme del? · " + review.display
+        for (id, expected) in [(shorter.id, ""), (radiator.id, plateQuestion + " | " + duplicateQuestion),
+                               (possibleDuplicate.id, duplicateQuestion)] {
+            let row = try XCTUnwrap(rows.first { $0.count > column && $0[2] == id })
+            XCTAssertEqual(row[column], expected, id)
+        }
+        let delivery = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
+        XCTAssertEqual(delivery.rooms.first?.openQuestions, [plateQuestion, duplicateQuestion])
+        let guide = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/README.md") })
+        for question in [plateQuestion, duplicateQuestion] {
+            XCTAssertTrue(reports.html.contains("<li>\(question)</li>"))
+            XCTAssertTrue(guide.content.contains(question))
+        }
+    }
+
+    func testCSVMarksFormulaLikeTextAndPreservesMeasurementsAndSourceValues() throws {
+        let motor = try LocalMotor(directory: directory)
+        let note = " \u{0001}\t=Notat \"A\", linje 1\r\nlinje 2"
+        let plate = "  -Mærkeplade"
+        let part = Part(id: "M-010", name: "+Katalog", wall: "－Væg", position: "@Placering", kind: "＠Typeforslag",
+                        typeSource: "＝Kilde", width: -82.5, widthSource: "Målt med målebånd", condition: "\r\nTilstand",
+                        note: note, plateAnswer: plate)
+        let room = Room(name: " \u{200B}＋Øst", parts: [part])
+        let project = Project(name: "=Prøve", rooms: [room])
+        let author = "@Registreret"
+        let photoID = UUID(), text = "＝Modelforslag"
+        try motor.captureOriginal(imageBytes(.png), photoID: photoID, roomID: room.id, partID: part.id,
+                                  fileExtension: "png", contentType: "public.png", tasks: [PhotoAnalysis.ocrTask])
+        let job = try XCTUnwrap(motor.claim(task: PhotoAnalysis.ocrTask.task))
+        let lines = [RecognizedLine(text: text, confidence: 0.9, box: .zero)]
+        try motor.complete(job, result: MotorPayload(schema: PhotoAnalysis.textSchema, value: lines))
+        let reports = try archivedReports(project, roomID: room.id, motor: motor, name: "CSV-tekst", registeredBy: author)
+
+        for value in [project.name, room.name, part.name, part.wall, part.position, part.kind, part.typeSource, part.condition, plate, author] {
+            XCTAssertTrue(reports.csv.contains("\"Tekst · \(value)\""), value.debugDescription)
+        }
+        XCTAssertTrue(reports.csv.contains(",\"Tekst ·  \u{0001}\t=Notat \"\"A\"\", linje 1\r\nlinje 2\","))
+        XCTAssertTrue(reports.csv.contains(",\"-82.5\",\"Målt med målebånd\","))
+        XCTAssertTrue(reports.csv.contains(",\"\(part.id) · \(text)\","))
+        let delivery = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
+        XCTAssertEqual(delivery.project, project.name)
+        XCTAssertEqual(delivery.registeredBy, author)
+        let exported = try XCTUnwrap(delivery.rooms.first)
+        XCTAssertEqual(exported.name, room.name)
+        let record = try XCTUnwrap(exported.parts.first)
+        XCTAssertEqual(record.part, part)
+        XCTAssertEqual(record.sources, [part])
+        XCTAssertEqual(record.ocr.first?.lines, lines)
+    }
+
+    @MainActor
+    func testDocumentationStatusStaysWithTheFrozenPartsAndOriginal() throws {
+        let motor = try LocalMotor(directory: directory)
+        let wallID = UUID(), copyID = UUID()
+        var door = Part(id: "M-001", name: "Dør mod gården", wall: "Vest", position: "", kind: "Dør",
+                        width: 82, widthSource: "Målt med målebånd", condition: "Ikke vurderet", requiresControlWidth: true)
+        var handle = Part(id: "M-002", name: "Greb ved døren", wall: "Vest", position: "", kind: "Dørgreb", condition: "Brugsspor")
+        let roomID = UUID(), wallBytes = try imageBytes(.heic)
+        try motor.captureOriginal(wallBytes, photoID: wallID, roomID: roomID, fileExtension: "heic",
+                                  contentType: "public.heic", tasks: [PhotoAnalysis.detectionTask])
+        try motor.captureOriginal(imageBytes(.png), photoID: copyID, roomID: roomID, fileExtension: "png",
+                                  contentType: "public.png", tasks: [SurfaceModel.task])
+        let jobs = try motor.jobs(roomID: roomID)
+        let wallPhoto = try XCTUnwrap(jobs.first { $0.photo.id == wallID }?.photo)
+        let surfaceCopy = try XCTUnwrap(jobs.first { $0.photo.id == copyID }?.photo)
+        door.photo = wallPhoto.assetPath
+        handle.photo = surfaceCopy.assetPath
+        let room = Room(id: roomID, name: "Depot", parts: [door, handle])
+        let project = Project(name: "Ejendom", rooms: [room])
+        _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
+        let book = FieldBook(openMotor: { motor }, legacyDefaults: nil)
+        XCTAssertTrue(book.setPartDocumented(true, projectID: project.id, roomID: room.id, partID: door.id))
+
+        let oldStage = directory.appendingPathComponent("før-sletning.partial")
+        let frozen = try motor.beginExport(projectID: project.id, roomID: room.id, staging: oldStage)
+        try book.delete(.photo(project.id, room.id, wallID))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try motor.assetURL(for: wallPhoto.assetPath).path))
+        let newStage = directory.appendingPathComponent("efter-sletning.partial")
+        let current = try motor.beginExport(projectID: project.id, roomID: room.id, staging: newStage)
+        XCTAssertGreaterThan(current.revision, frozen.revision)
+
+        for (snapshot, staging, marked) in [(frozen, oldStage, true), (current, newStage, false)] {
+            var fixtures: [String: ExportFixture] = [:]
+            let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
+            let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: room.id)
+            let progress = "\(marked ? 1 : 0) af 2 registrerede dele dokumenteret"
+            XCTAssertTrue(reports.html.contains("<h2>Depot</h2><p>\(progress)</p>"))
+            let rows = reports.csv.components(separatedBy: "\r\n")
+            XCTAssertTrue(rows[0].hasSuffix("\"Bekræftede billedforslag fra rumfoto\",\"Dokumentationsstatus\""))
+            let decoded = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
+            let records = try XCTUnwrap(decoded.rooms.first?.parts)
+            XCTAssertEqual(Set(records.map(\.part.id)), [door.id, handle.id])
+            let expected: [(Part, PartDocumentationStatus, String, MotorPhoto?)] = [
+                (door, marked ? .documented : .missingPhoto, marked ? "Dokumenteret" : "Mangler foto", marked ? wallPhoto : nil),
+                (handle, .missingPhoto, "Mangler foto", surfaceCopy)
+            ]
+            for (part, status, label, photo) in expected {
+                let heading = "<h3>\(part.name) · \(part.id)</h3>"
+                let article = try XCTUnwrap(reports.html.components(separatedBy: "<article>").first { $0.hasPrefix(heading) })
+                let row = try XCTUnwrap(rows.first { $0.hasPrefix("\"Ejendom\",\"Depot\",\"\(part.id)\",") })
+                let record = try XCTUnwrap(records.first { $0.part.id == part.id })
+                XCTAssertTrue(article.hasPrefix(heading + "<p><strong>\(label)</strong></p>"))
+                XCTAssertTrue(row.hasSuffix(",\"\(label)\""))
+                XCTAssertEqual(record.documentationStatus, status)
+                XCTAssertEqual(record.photos.compactMap(\.photoID), photo.map { [$0.id] } ?? [])
+                let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/\(part.id).json") })
+                let passport = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
+                XCTAssertEqual(passport["canonicalID"] as? String, part.id)
+                XCTAssertEqual(passport["documentationStatus"] as? String, status.rawValue)
+                if let photo {
+                    XCTAssertTrue(article.contains("<a href=\"\(photo.assetPath)\">"))
+                    XCTAssertTrue(row.contains("\"\(photo.assetPath)\""))
+                    let sources = try XCTUnwrap(passport["sources"] as? [[String: Any]])
+                    let photos = try XCTUnwrap(sources.first?["photos"] as? [[String: Any]])
+                    XCTAssertEqual(photos.first?["photoID"] as? String, photo.id.uuidString)
+                    XCTAssertEqual(photos.first?["path"] as? String, photo.assetPath)
+                }
+            }
+            XCTAssertTrue(reports.html.contains("M-001 · Tilstand ikke vurderet"))
+            XCTAssertEqual(reports.html.contains(wallPhoto.assetPath), marked)
+            let zip = staging.deletingPathExtension().appendingPathExtension("zip")
+            try motor.finishExport(staging: staging, destination: zip, reports: reports, fixtures: [])
+            let attachment = XCTAttachment(contentsOfFile: zip)
+            attachment.name = "Tjekliste-" + zip.lastPathComponent
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
     func testNavigationResolvesUnsafeIDsAliasesAndScopesDuplicateRoomNames() throws {
         let motor = try LocalMotor(directory: directory)
         let sources = Fixtures.radiators("A/../Æ`del\n", "R-099")
@@ -190,11 +355,17 @@ final class ExportTests: XCTestCase {
         let snapshot = try motor.beginExport(projectID: project.id, roomID: room.id, staging: directory.appendingPathComponent("demo.partial"))
         var fixtures: [String: ExportFixture] = [:]
         let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
-        let files = try ArchiveNavigation.files(manifest, snapshot: snapshot, roomID: room.id)
+        let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: room.id)
+        XCTAssertTrue(reports.html.contains("<strong>Afventer markering</strong>"))
+        XCTAssertTrue(reports.csv.contains(",\"Afventer markering\""))
+        let files = reports.navigation
         let passports = files.filter { $0.path.contains("/dele/") }
         XCTAssertEqual(passports.count, 2)
         for file in passports {
             let passport = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
+            let id = try XCTUnwrap(passport["canonicalID"] as? String)
+            let status = id == "R-014" ? PartDocumentationStatus.missingCloseup : .readyToMark
+            XCTAssertEqual(passport["documentationStatus"] as? String, status.rawValue)
             let sources = try XCTUnwrap(passport["sources"] as? [[String: Any]])
             let photos = try XCTUnwrap(sources.first?["photos"] as? [[String: Any]])
             XCTAssertEqual(photos.first?["kind"] as? String, "example")

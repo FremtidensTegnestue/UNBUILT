@@ -168,10 +168,9 @@ impl RoomDeletion {
                 }
             }
             if pending.len() != count {
-                let registration = serde_json::json!({"photo": photo, "tasks": pending});
                 tx.execute(
-                    "UPDATE incoming SET registration=?1 WHERE photo=?2",
-                    params![registration.to_string(), photo.photo_id],
+                    "UPDATE incoming SET registration=json_set(registration,'$.tasks',json(?1)) WHERE photo=?2",
+                    params![serde_json::to_string(&pending)?, photo.photo_id],
                 )?;
             }
         }
@@ -276,7 +275,18 @@ fn catalogue_uses(photo: &Photo, room: Option<&Value>) -> bool {
 fn erase_photo(tx: &Transaction, photo: &Photo, staged: bool, whole_room: bool) -> Result<()> {
     queue_photo_files(tx, photo, whole_room)?;
     if staged {
-        queue_file(tx, photo, &format!("originals/.{}.partial", photo.photo_id))?;
+        queue_file(tx, photo, &capture::original_partial(&photo.photo_id))?;
+        if !whole_room {
+            let registration: String = tx.query_row(
+                "SELECT registration FROM incoming WHERE photo=?1",
+                [&photo.photo_id],
+                |row| row.get(0),
+            )?;
+            let capture: Capture = serde_json::from_str(&registration)?;
+            for (path, _) in capture.sidecar_files()? {
+                queue_file(tx, photo, &capture::sidecar_partial(&path))?;
+            }
+        }
         tx.execute("DELETE FROM incoming WHERE photo=?1", [&photo.photo_id])?;
     }
     tx.execute(
@@ -386,7 +396,12 @@ fn unlink(root: &Path, path: &str, directory: bool) -> Result<()> {
     let allowed = match components.as_slice() {
         ["spatial", _] => directory,
         ["spatial", _, _, name] => {
-            !directory && (name.ends_with(".room.json") || name.ends_with(".depth.json"))
+            !directory
+                && (name.ends_with(".room.json")
+                    || name.ends_with(".depth.json")
+                    || name.starts_with('.')
+                        && (name.ends_with(".room.json.partial")
+                            || name.ends_with(".depth.json.partial")))
         }
         ["originals", _, ..] => !directory,
         _ => false,

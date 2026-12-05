@@ -84,6 +84,9 @@ pub enum Command {
     Jobs {
         room_id: String,
     },
+    CaptureExists {
+        photo_id: String,
+    },
     Observations {
         room_id: String,
     },
@@ -350,7 +353,18 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
             task,
             revision,
             input,
-        } => enqueue(&tx, &photo, &task, &revision, &input)?,
+        } => {
+            let awaiting_publication: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM incoming
+                 WHERE photo=?1 OR json_extract(registration,'$.photo.assetPath')=?2)",
+                params![photo.photo_id, photo.asset_path],
+                |row| row.get(0),
+            )?;
+            if awaiting_publication {
+                return Err("Capture is awaiting publication".into());
+            }
+            enqueue(&tx, &photo, &task, &revision, &input)?
+        }
         Claim {
             task,
             revision,
@@ -419,6 +433,11 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
             observation(&tx, id)?
         }
         Jobs { room_id } => Value::Array(room_jobs(&tx, &room_id)?),
+        CaptureExists { photo_id } => Value::Bool(tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM photos WHERE id=?1 UNION ALL SELECT 1 FROM incoming WHERE photo=?1)",
+            [photo_id],
+            |r| r.get(0),
+        )?),
         Observations { room_id } => Value::Array(room_observations(&tx, &room_id)?),
         BeginExport {
             project_id,
