@@ -14,10 +14,10 @@ Forslaget med korrekt type og boks steg fra **24 til 34 af 52**. Den ældre otte
 
 Samme faste YOLOE-model på 0,45 indgår i begge sammenligninger. På udviklingsprøven gav en supplerende YOLOE-26m med samme tekstindlejringsmetode 28 af 52 ved score 0,55. Valget faldt på den specialtrænede Open Images-model ved 0,40. Dens klassevise NMS bruger IoU 0,45. Bokse fra de to modeller flettes efter reglerne i iOS-vejledningen. Forsøget bruger de leverede Core ML-pakker på CPU og orienterede RGB-billeder med bilineær skalering og grå kanter.
 
-Fra repo-roden kan man hente de to billedudvalg og gentage sammenligningen med Python-miljøet i iOS-vejledningen.
+Åbn `scripts/local-build shell` fra repo-roden. Her kan man hente de to billedudvalg og gentage sammenligningen med Python-miljøet i iOS-vejledningen.
 
 ```sh
-photos="$(mktemp -d)"
+photos="$(mktemp -d "${TMPDIR%/}/photos.XXXXXX")"
 for split in validation test; do
   mkdir "$photos/$split"
   refs="ios/ModelSources/open-images-$split.csv"
@@ -29,7 +29,7 @@ for split in validation test; do
   python ios/ModelSources/evaluate_building_parts.py ios/UNBUILT/Models/BuildingParts.mlpackage "$photos/$split" --references "$refs" --supplement ios/UNBUILT/Models/PhotoParts.mlpackage
 done
 
-baseline="$(mktemp -d)"
+baseline="$(mktemp -d "${TMPDIR%/}/baseline.XXXXXX")"
 git archive 094db856 ios/UNBUILT/Models/BuildingParts.mlpackage | tar -x -C "$baseline"
 python ios/ModelSources/evaluate_building_parts.py "$baseline/ios/UNBUILT/Models/BuildingParts.mlpackage" "$photos/validation" --baseline
 ```

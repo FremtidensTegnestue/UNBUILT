@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
-export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+"$SRCROOT/../scripts/local-build" phase
+export PATH="$PATH:$HOME/.cargo/bin"
 export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-17.0}"
 export CARGO_TARGET_DIR="$PROJECT_TEMP_DIR/rust"
 crate="$SRCROOT/../motor/Cargo.toml"

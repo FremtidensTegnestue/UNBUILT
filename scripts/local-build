@@ -1,0 +1,271 @@
+#!/usr/bin/python3
+"""Bound local UNBUILT build output and the project's CoreSimulator device set."""
+
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import uuid
+
+REPO = Path(__file__).resolve().parents[1]
+STORE = Path.home() / 'Library/Application Support/UNBUILT/DiskBudget'
+LIMIT = 8 * 1024**3
+CHECKOUT = hashlib.sha256(os.fsencode(REPO)).hexdigest()[:16]
+
+
+def fail(message):
+    raise SystemExit(f'UNBUILT: {message}')
+
+
+def output(*args):
+    return subprocess.check_output(args)
+
+
+def mounted_image(image, mount):
+    images = plistlib.loads(output('/usr/bin/hdiutil', 'info', '-plist'))['images']
+    for item in images:
+        if Path(item['image-path']).resolve() != image.resolve():
+            continue
+        if not (0 < item['blockcount'] * item['blocksize'] <= LIMIT):
+            fail(f'{image} exceeds the 8 GiB limit')
+        for entry in item['system-entities']:
+            if entry.get('mount-point') == str(mount):
+                device = os.stat(entry['dev-entry']).st_rdev
+                if not mount.is_mount() or mount.is_symlink() or mount.stat().st_dev != device:
+                    fail(f'invalid mount at {mount}')
+                return True
+        fail(f'{image} is already attached at another location')
+    return False
+
+
+def volume(kind, setup=True):
+    mount = Path('/Volumes') / f'UNBUILT-{kind}-{os.getuid()}'
+    image = STORE / f'{kind}.sparseimage'
+    if setup:
+        STORE.mkdir(parents=True, mode=0o700, exist_ok=True)
+    if not STORE.is_dir() or STORE.resolve() != STORE or image.is_symlink():
+        fail('missing or unsafe image directory; use scripts/local-build')
+    if not setup:
+        if not mounted_image(image, mount):
+            fail(f'expected managed volume at {mount}; use scripts/local-build')
+        return mount
+    with (STORE / '.mount-lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if mounted_image(image, mount):
+            return mount
+        if os.path.lexists(mount):
+            fail(f'expected managed volume at {mount}; use scripts/local-build')
+        if not image.exists():
+            subprocess.run(['/usr/bin/hdiutil', 'create', '-quiet', '-size', '8g', '-type',
+                            'SPARSE', '-fs', 'APFS', '-volname', mount.name, image], check=True)
+        subprocess.run(['/usr/bin/hdiutil', 'attach', '-quiet', '-nobrowse', '-owners', 'on',
+                        '-mountpoint', mount, image], check=True)
+        if not mounted_image(image, mount):
+            fail(f'could not verify {mount}')
+        return mount
+
+
+def bounded(root, path):
+    # Check before mkdir: an existing cache component could point off the image.
+    root_dev = root.stat().st_dev
+    path = Path(path).resolve()
+    if root not in path.parents:
+        fail(f'{path} is outside {root}')
+    for ancestor in [*reversed(path.parents), path]:
+        if root in ancestor.parents and ancestor.exists() and ancestor.stat().st_dev != root_dev:
+            fail(f'{ancestor} is on another filesystem')
+    return path
+
+
+def directory(root, path):
+    path = bounded(root, path)
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def restricted(root, command):
+    # Seatbelt checks the resolved vnode, including for writes through existing symlinks.
+    profile = ('(version 1)(allow default)(deny file-write*)'
+               '(allow file-write* (subpath (param "BUILD")) (literal "/dev/null") '
+               '(regex #"^/dev/(tty|pty|fd/)"))')
+    return ['/usr/bin/sandbox-exec', '-D', f'BUILD={root}', '-p', profile, *command]
+
+
+def managed_link(link, target):
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except FileExistsError:
+        if not link.is_symlink() or link.resolve() != target:
+            fail(f'{link} already exists and does not point to {target}')
+
+
+def environment(root):
+    cache = directory(root, root / 'cache')
+    tmp = directory(root, root / 'tmp' / CHECKOUT)
+    targets = directory(root, root / 'worktrees' / CHECKOUT / 'target')
+    cargo = directory(root, cache / 'cargo')
+    # Cargo's default target is relative to the manifest. Preserve older real
+    # directories, while making a newly set up checkout use the image by default.
+    legacy_target = REPO / 'motor/target'
+    if legacy_target.is_symlink() or not legacy_target.exists():
+        managed_link(legacy_target, targets)
+    # Foundation tools use Darwin's per-user temp directory even when TMPDIR is set.
+    # The per-process suffix directs only this invocation through project-owned links.
+    suffix = f'UNBUILT-{CHECKOUT}'
+    plain = os.environ.copy()
+    plain.pop('DIRHELPER_USER_DIR_SUFFIX', None)
+    for key, target in [('DARWIN_USER_TEMP_DIR', tmp), ('DARWIN_USER_CACHE_DIR', cache)]:
+        base = subprocess.check_output(['/usr/bin/getconf', key], env=plain, text=True).strip()
+        managed_link(Path(base) / suffix, target)
+    old_cargo_bin = Path(os.environ.get('CARGO_HOME', Path.home() / '.cargo')) / 'bin'
+    env = dict(os.environ, DIRHELPER_USER_DIR_SUFFIX=suffix, PATH=f'{old_cargo_bin}:{os.environ["PATH"]}', TMPDIR=f'{tmp}/',
+               TMP=str(tmp), TEMP=str(tmp), CARGO_HOME=str(cargo), CARGO_TARGET_DIR=str(targets),
+               CARGO_BUILD_BUILD_DIR=str(targets), XDG_CACHE_HOME=str(cache),
+               PYTHONDONTWRITEBYTECODE='1', RUSTUP_NO_UPDATE_CHECK='1')
+    for key, name in [('PIP_CACHE_DIR', 'pip'), ('TORCH_HOME', 'torch'), ('HF_HOME', 'huggingface'),
+                      ('YOLO_CONFIG_DIR', 'ultralytics'), ('CLANG_MODULE_CACHE_PATH', 'clang'),
+                      ('SWIFT_MODULECACHE_PATH', 'swift')]:
+        env[key] = str(directory(root, cache / name))
+    return env
+
+
+def phase():
+    if os.environ.get('UNBUILT_BOUNDED_BUILD') != 'YES':
+        fail('start this build with scripts/local-build from the repository root')
+    root = volume('Build', setup=False)
+    for key in ('TMPDIR', 'CARGO_HOME', 'PROJECT_TEMP_DIR', 'DERIVED_FILE_DIR',
+                'TARGET_BUILD_DIR', 'MODULE_CACHE_DIR'):
+        value = os.environ.get(key)
+        if not value:
+            fail(f'missing build setting {key}')
+        bounded(root, value)
+    bounded(root, Path(os.environ['PROJECT_TEMP_DIR']) / 'rust')
+
+
+def simulator(sim_volume, env, create):
+    devices = directory(sim_volume, sim_volume / 'Devices')
+    cmd = ['/usr/bin/xcrun', 'simctl', '--set', str(devices)]
+    def listed():
+        data = json.loads(subprocess.check_output([*cmd, 'list', '-j', 'devices', 'available'], env=env))
+        return [d for group in data['devices'].values() for d in group if d['name'] == 'UNBUILT']
+    # One named device per user, shared by worktrees.
+    with (sim_volume / '.device-lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        rows = listed()
+        if not rows and not create:
+            return cmd, None
+        if not rows:
+            subprocess.run([*cmd, 'create', 'UNBUILT', 'iPhone 17'], check=True, stdout=subprocess.DEVNULL, env=env)
+            rows = listed()
+        if len(rows) != 1:
+            fail('expected one available UNBUILT device in the private device set')
+        device = rows[0]
+        udid = str(uuid.UUID(device['udid'])).upper()
+        if bounded(sim_volume, device['dataPath']) != devices / udid / 'data':
+            fail('unexpected simulator data path')
+        log = Path(device['logPath'])
+        if log != Path.home() / 'Library/Logs/CoreSimulator' / udid:
+            fail(f'unexpected simulator log location {log}')
+        log.parent.mkdir(parents=True, exist_ok=True)
+        managed_link(log, directory(sim_volume, sim_volume / 'Logs' / udid))
+        return cmd, udid
+
+
+def xcode(root, env, action, destination, options):
+    derived = directory(root, root / 'worktrees' / CHECKOUT / 'DerivedData')
+    results = directory(root, derived / 'Logs/Runs')
+    result = results / f'{uuid.uuid4()}.xcresult'
+    tool = os.fsdecode(output('/usr/bin/xcrun', '--find', 'xcodebuild')).strip()
+    cmd = [tool, f'DSTROOT={derived}/Install', '-project', str(REPO / 'ios/UNBUILT.xcodeproj'), '-scheme', 'UNBUILT',
+           '-derivedDataPath', str(derived), '-resultBundlePath', str(result), '-destination', destination, '-parallel-testing-enabled', 'NO',
+           f'TMPDIR={env["TMPDIR"]}', f'CARGO_HOME={env["CARGO_HOME"]}', 'UNBUILT_BOUNDED_BUILD=YES',
+           *options, action]
+    subprocess.run(cmd, check=True, env=env)
+    return derived
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    sub = p.add_subparsers(dest='command', required=True)
+    for name in ('status', 'cargo-test', 'build', 'run', 'simulator', 'shutdown', 'delete-simulator', 'shell', 'phase'):
+        sub.add_parser(name)
+    for name in ('test', 'device-test', 'device-build'):
+        cmd = sub.add_parser(name)
+        if name != 'device-build':
+            cmd.add_argument('--only', action='append', default=[], metavar='TEST')
+        if name.startswith('device-'):
+            cmd.add_argument('udid')
+            cmd.add_argument('team')
+    args = p.parse_args()
+    if args.command == 'phase':
+        phase()
+        return
+    if sys.platform != 'darwin':
+        fail('this launcher requires macOS')
+    build = volume('Build')
+    env = environment(build)
+    if args.command == 'shell':
+        argv = restricted(build, ['/bin/zsh', '-f'])
+        os.execve(argv[0], argv, env)
+    if args.command == 'cargo-test':
+        argv = restricted(build, ['cargo', 'test', '--locked', '--manifest-path', str(REPO / 'motor/Cargo.toml')])
+        os.execve(argv[0], argv, env)
+    if args.command == 'build':
+        xcode(build, env, 'build', 'generic/platform=iOS Simulator', [f'ARCHS={platform.machine()}'])
+        return
+    if args.command.startswith('device-'):
+        if not re.fullmatch(r'[A-Fa-f0-9-]+', args.udid) or not re.fullmatch(r'[A-Z0-9]+', args.team):
+            fail('invalid device ID or signing team')
+        options = [f'DEVELOPMENT_TEAM={args.team}']
+        action = 'build' if args.command == 'device-build' else 'test'
+        if action == 'build':
+            options.extend(['-configuration', 'Release'])
+        else:
+            options.extend(f'-only-testing:{case}' for case in args.only)
+        xcode(build, env, action, f'platform=iOS,id={args.udid}', options)
+        return
+    sim = volume('Simulator')
+    if args.command == 'status':
+        subprocess.run(['/bin/df', '-h', build, sim], check=True)
+        return
+    cmd, udid = simulator(sim, env, create=args.command not in ('shutdown', 'delete-simulator'))
+    if udid is None:
+        return
+    if args.command == 'simulator':
+        print(udid)
+    elif args.command == 'shutdown':
+        subprocess.run([*cmd, 'shutdown', udid], check=True, env=env)
+    elif args.command == 'delete-simulator':
+        log = Path.home() / 'Library/Logs/CoreSimulator' / udid
+        target = bounded(sim, sim / 'Logs' / udid)
+        subprocess.run([*cmd, 'delete', udid], check=True, env=env)
+        if log.is_symlink() and log.resolve() == target:
+            log.unlink()
+        if target.is_dir():
+            shutil.rmtree(target)
+    elif args.command == 'test':
+        # If Xcode stops supporting this per-process preference, the exact private
+        # UDID still prevents selection of a default-set simulator.
+        xcode(build, env, 'test', f'platform=iOS Simulator,id={udid}',
+              [f'-DVTSimulatorSetLocation={sim}/Devices', '-destination-timeout', '5', *[f'-only-testing:{case}' for case in args.only]])
+    elif args.command == 'run':
+        derived = xcode(build, env, 'build', 'generic/platform=iOS Simulator', [f'ARCHS={platform.machine()}'])
+        app = bounded(build, derived / 'Build/Products/Debug-iphonesimulator/UNBUILT.app')
+        for action in (['bootstatus', udid, '-b'], ['install', udid, app],
+                       ['launch', udid, 'dk.fremtidenstegnestue.unbuilt']):
+            subprocess.run([*cmd, *action], check=True, env=env)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        fail(error)

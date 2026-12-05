@@ -421,12 +421,14 @@
 /* Begin PBXShellScriptBuildPhase section */
 		3D34CDF1C801D483107F623F /* Build local Rust motor */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputFileListPaths = (
 			);
 			inputPaths = (
+				"$(SRCROOT)/../scripts/local-build",
 				"$(SRCROOT)/Motor/build.sh",
 				"$(SRCROOT)/../motor/Cargo.toml",
 				"$(SRCROOT)/../motor/Cargo.lock",

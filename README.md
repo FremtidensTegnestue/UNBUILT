@@ -62,7 +62,7 @@ Når arkitekten senere leder efter en radiator til skolens nye øvelokale, kan h
 
 ## Prøv selv i musiklokalet
 
-1. På en Mac med Xcode skal du installere Rust via rustup og tilføje simulatorens Rust-mål. Åbn `ios/UNBUILT.xcodeproj`, vælg **UNBUILT** og en iPhone-simulator med iOS 17 eller nyere, og tryk **Run**. En fysisk iPhone med LiDAR giver også adgang til rumscanningen. [Byggevejledning til iOS](ios/README.md)
+1. På en Mac med Xcode skal du installere Rust via rustup og tilføje simulatorens Rust-mål. Kør `scripts/local-build run` fra projektroden for at bygge og starte appen på projektets egen iPhone-simulator. En fysisk iPhone med LiDAR giver også adgang til rumscanningen. [Byggevejledning til iOS](ios/README.md)
 2. Vælg **Åbn projekter → Skovvang Skole → Genoptag rum → Gennemgå rum**. Åbn **Radiator ved døren** og aflæs bredden. Tryk på vægfotoet for at se, hvor R-014 hænger.
 3. Luk fotoet, gå tilbage til rumgennemgangen og vælg **Del rumoversigt → Klargør ZIP → Del fil**. Gem filen, pak den ud, og find R-014 igen fra arkivets `README.md`. I prøvekatalogets aflevering er billederne mærket som eksempler.
 

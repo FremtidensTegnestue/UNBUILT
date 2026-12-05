@@ -6,7 +6,30 @@ Appen kræver Xcode, en iPhone med iOS 17 eller nyere (eller en tilsvarende simu
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 ```
 
-På en Intel-Mac bruger simulatoren `x86_64-apple-ios`. Åbn [UNBUILT.xcodeproj](UNBUILT.xcodeproj), vælg **UNBUILT** og en iPhone-simulator, og tryk **Run**. Xcode bygger Rust-motoren fra [motor/](../motor) med Cargo og linker mod platformens SQLite. Projektets `Cargo.lock` fastlægger afhængighederne. Første build kræver adgang til de Cargo-pakker, som ikke allerede er hentet. Ved ændringer af projektstrukturen kan projektet gendannes med `xcodegen generate` fra denne mappe.
+På en Intel-Mac bruger simulatoren `x86_64-apple-ios`. Kør `scripts/local-build run` fra repo-roden med en installeret iOS-runtime, der understøtter iPhone 17. Xcode bygger Rust-motoren fra [motor/](../motor) med Cargo og linker mod platformens SQLite. Projektets `Cargo.lock` fastlægger afhængighederne. Første build kræver adgang til de Cargo-pakker, som ikke allerede er hentet. Ved ændringer af projektstrukturen kan projektet gendannes med `xcodegen generate` fra denne mappe.
+
+## Diskplads til lokal udvikling
+
+Kør følgende fra repo-roden. Første kørsel opretter APFS-diskbilleder efter behov under `~/Library/Application Support/UNBUILT/DiskBudget`. Alle projektets worktrees deler et diskbillede på **8 GiB til byggefiler og midlertidige filer** og et på **8 GiB til simulatorens enheder og deres logfiler**. Hver checkout har sit eget byggekatalog. Diskbillederne vokser med indholdet. En fuld disk giver en skrivefejl.
+
+| Opgave | Kommando |
+| --- | --- |
+| Se forbrug og fri plads | `scripts/local-build status` |
+| Byg til simulator | `scripts/local-build build` |
+| Start appen på projektets simulator | `scripts/local-build run` |
+| Kør Rust-test | `scripts/local-build cargo-test` |
+| Kør Swift- og UI-test | `scripts/local-build test` |
+| Vælg en testklasse | `scripts/local-build test --only UNBUILTTests/LocalMotorTests` |
+| Byg signeret Release til iPhone | `scripts/local-build device-build "$PHONE_UDID" "$SIGNING_TEAM"` |
+| Sluk projektets simulator | `scripts/local-build shutdown` |
+| Slet projektets simulator med apps og data | `scripts/local-build delete-simulator` |
+| Åbn en shell til midlertidigt arbejde | `scripts/local-build shell` |
+
+Shellen bruger `$TMPDIR` på byggedisken. Brug `mktemp -d "${TMPDIR%/}/job.XXXXXX"` til en ny arbejdsmappe. `exit` afslutter shellen. Sandkassen forhindrer direkte skrivning til f.eks. `/tmp`, Downloads og kildekoden. Gem ønskede resultater fra den almindelige shell efter kørslen. Xcode bruger diskbilledet til DerivedData, Rust-arkiver, modulcacher og `.xcresult`. Test bruger projektets private enhedssæt og én simulator ad gangen. Appen kan læses og redigeres i Xcode. Start builds og test med kommandoerne i tabellen.
+
+Simulatorens installerede iOS-runtime, SDK’er og Rust-værktøjskæder er fælles systeminstallationer. De to grænser gælder for projektets arbejdsvolumener. Xcode og Apple-hjælpeprocesser kan desuden bruge macOS’ fælles midlertidige katalog til interne filer. Cargo får efter første opsætning et link fra en ledig `motor/target` til byggedisken. En eksisterende mappe bevares. Andre terminaler og programmer har deres normale adgang til Mac’en. Xcode kan skrive lidt metadata, før en direkte GUI-kørsel når projektets kontrol.
+
+For at frigøre plads kan du slette færdige jobs i byggediskens `tmp` eller gamle resultater i `worktrees/<checkout>/DerivedData/Logs/Runs`. De enkelte mapper er synlige på stien vist af `status`. Efter alle job er afsluttet kan du afmontere en disk med `hdiutil detach "/Volumes/UNBUILT-Build-$(id -u)"` og frigive tom plads på værtsdisken med `hdiutil compact "$HOME/Library/Application Support/UNBUILT/DiskBudget/Build.sparseimage"`. Samme fremgangsmåde gælder for `Simulator` efter `shutdown`. Næste kørsel monterer diskene igen.
 
 ## Lokalt katalog og fotojob
 
@@ -17,7 +40,7 @@ På en Intel-Mac bruger simulatoren `x86_64-apple-ios`. Åbn [UNBUILT.xcodeproj]
 - Hent ét ventende job med `claim(task:)`. `assetURL(for: job.photo.assetPath)` finder originalen. Aflevér OCR-linjer, detektioner eller anden dokumentation med `complete(_:result:)`. Gemte resultater bevarer foto, rum, delreference, opgave og revision. Den første gennemførte aflevering vinder også ved gentagen levering. `fail(_:error:)` gemmer en fejl til visning, `retry(_:)` sætter jobbet tilbage i køen. Ved genstart sættes afbrudte, kørende job tilbage i køen. Hvert nyt forsøg får et nyt forsøgsnummer.
 - `jobs(roomID:)` viser lokal status. `observations(roomID:)` genlæser afsluttede resultater med stabilt job-ID, også efter genstart. Brug `result.decode(_:)` til den type, som resultatets skema betegner.
 
-Rust-testene køres fra repo-roden med `cargo test --locked --manifest-path motor/Cargo.toml`. **Product → Test** i Xcode kører også Swift-test af C-broen, dataoverførsel fra den tidligere version og feltbesøgets eksisterende UI-forløb.
+Rust-testene køres fra repo-roden med `scripts/local-build cargo-test`. `scripts/local-build test` kører også Swift-test af C-broen, dataoverførsel fra den tidligere version og feltbesøgets eksisterende UI-forløb.
 
 ## Prøv med dine egne fotos
 
@@ -124,11 +147,11 @@ Fotojobbets revision er `yoloe-26s+yolov8m-oiv7/2`. Begge modeller kontrolleres 
 
 Ultralytics angiver AGPL-3.0 i modellernes metadata. MobileCLIP2-B indgår ved eksport til fastlæggelse af klasseindlejringer. Apple angiver Apple Machine Learning Research Model License for de vægte. Kilderne har egne licenser. En udgivelse af appen med vægtene kræver afklaring af distributionsrettigheder. [Ultralytics' modelaktiver](https://github.com/ultralytics/assets/releases/tag/v8.4.0) · [Ultralytics' licens](https://www.ultralytics.com/license) · [CLIP-tokenizerens kilde og licens](https://github.com/ultralytics/CLIP/tree/7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40) · [Apples modelkort](https://huggingface.co/apple/MobileCLIP2-B) · [Apples modellicens](https://github.com/apple/ml-mobileclip/blob/main/LICENSE_MODELS).
 
-Genskab eksporten fra repo-roden på en Mac med Python 3.11. Brug de viste SHA-256-værdier til at kontrollere kilderne inden indlæsning. Den benyttede modelkonfiguration vælger `mobileclip2_b.ts`. Det ældre hjælpeaktiv `mobileclip_blt.ts` fra samme release har SHA-256 `a67804d1b0f07b8b9a20c1761ec0847f34660f5fa338ec70e8f3fce68ed95e54`.
+Åbn først `scripts/local-build shell` fra repo-roden på en Mac med Python 3.11, og kør eksporten her. Brug de viste SHA-256-værdier til at kontrollere kilderne inden indlæsning. Den benyttede modelkonfiguration vælger `mobileclip2_b.ts`. Det ældre hjælpeaktiv `mobileclip_blt.ts` fra samme release har SHA-256 `a67804d1b0f07b8b9a20c1761ec0847f34660f5fa338ec70e8f3fce68ed95e54`.
 
 ```sh
 repo_dir="$(pwd)"
-export_dir="$(mktemp -d)"
+export_dir="$(mktemp -d "${TMPDIR%/}/export.XXXXXX")"
 cd "$export_dir"
 python3.11 -m venv .venv
 . .venv/bin/activate
@@ -151,23 +174,21 @@ Byggeressourcen ligger i `ios/UNBUILT/Models/BuildingParts.mlpackage`. En gentag
 
 ## Test
 
-**Product → Test** kører Swift-test af Rust-broen, migration, billedanalyse og feltbesøgets brugerflade. På simulatoren opretter fotoimporttestene et vægfoto, et læsbart nærfoto og et billede uden fund i testtelefonens Fotos-bibliotek. De vælger billederne gennem iOS’ billedvælger, bekræfter et tekstforslag og genåbner originalerne efter genstart. UI-testene bruger et separat lokalt katalog og gendanner egne eksempler ved teststart.
+`scripts/local-build test` kører Swift-test af Rust-broen, migration, billedanalyse og feltbesøgets brugerflade. På simulatoren opretter fotoimporttestene et vægfoto, et læsbart nærfoto og et billede uden fund i testtelefonens Fotos-bibliotek. De vælger billederne gennem iOS’ billedvælger, bekræfter et tekstforslag og genåbner originalerne efter genstart. UI-testene bruger et separat lokalt katalog og gendanner egne eksempler ved teststart.
 
 Kør fotogennemgangen med Apples billedmodel på en tilsluttet, oplåst iPhone med iOS 27, Apple Intelligence og udviklersignering. Testen importerer køkkenfotoet fra testbundtet og gemmer modellens faktiske navne og placeringer som et XCTest-bilag. Hvis modellen er utilgængelig, angiver testen årsagen som en oversprunget test.
 
 ```sh
-TEST_RUNNER_UNBUILT_DEVICE_PHOTO_REVIEW=1 xcodebuild -project ios/UNBUILT.xcodeproj -scheme UNBUILT \
-  -destination "id=$PHONE_UDID" DEVELOPMENT_TEAM="$SIGNING_TEAM" -parallel-testing-enabled NO \
-  -only-testing:UNBUILTTests/PhotoPartReviewTests/testOnDeviceVisionFindsVisibleInventoryInKitchen test
+TEST_RUNNER_UNBUILT_DEVICE_PHOTO_REVIEW=1 scripts/local-build device-test "$PHONE_UDID" "$SIGNING_TEAM" \
+  --only UNBUILTTests/PhotoPartReviewTests/testOnDeviceVisionFindsVisibleInventoryInKitchen
 ```
 
 De to Christiansborg-tests afspiller det medfølgende foto som videobuffere gennem fotokameraets videodelegat og RoomPlan-søgerens billedbehandling. Hver søger viser ét **Dørgreb** før udløseren, taber det ved motivskift og genfinder det på turen tilbage. Fotokameratesten trykker derefter på **Tag foto** og kontrollerer grebet på den gemte original. XCTest-bilagene viser begge søgere og deres svartider. På en oplåst iPhone kan du køre samme replay med projektets lokale udviklersignering og telefonens destinations-ID. Testen bruger testfotoet som kamerakilde. [Foto og licens](ModelSources/validering.md#fotos-i-ios-testen)
 
 ```sh
-xcodebuild -project ios/UNBUILT.xcodeproj -scheme UNBUILT \
-  -destination "id=$PHONE_UDID" DEVELOPMENT_TEAM="$SIGNING_TEAM" -parallel-testing-enabled NO \
-  -only-testing:UNBUILTTests/PhotoViewfinderTests/testChristiansborgPhotoCameraBeforeShutter \
-  -only-testing:UNBUILTTests/PhotoViewfinderTests/testChristiansborgTrackedRoomBeforeShutter test
+scripts/local-build device-test "$PHONE_UDID" "$SIGNING_TEAM" \
+  --only UNBUILTTests/PhotoViewfinderTests/testChristiansborgPhotoCameraBeforeShutter \
+  --only UNBUILTTests/PhotoViewfinderTests/testChristiansborgTrackedRoomBeforeShutter
 ```
 
 På simulatoren fører `UNBUILTTests/PhotoViewfinderTests` musiklokalet gennem fotokameraets videodelegat og den lokale YOLOE-model. Testen vedlægger et billede af søgeren før udløsning, kontrollerer maskerne ved motivskift og verificerer, at kun den gemte original skaber observationer.
@@ -181,10 +202,8 @@ Testen `UNBUILTTests/LivePartPreviewTests/testRealCameraBufferRendersDanishInsta
 Kør den fysiske sensortest på en tilsluttet, låst op LiDAR-iPhone med udviklersignering. Peg kameraet mod en oplyst væg og bevæg det langsomt under testen. Indsæt telefonens destinations-ID og det lokale signeringsteam i miljøvariablerne.
 
 ```sh
-xcodebuild -project ios/UNBUILT.xcodeproj -scheme UNBUILT \
-  -destination "id=$PHONE_UDID" DEVELOPMENT_TEAM="$SIGNING_TEAM" \
-  -parallel-testing-enabled NO \
-  -only-testing:UNBUILTTests/SpatialCaptureDeviceTests/testLiveRoomFramePersistsAndRunsDetection test
+scripts/local-build device-test "$PHONE_UDID" "$SIGNING_TEAM" \
+  --only UNBUILTTests/SpatialCaptureDeviceTests/testLiveRoomFramePersistsAndRunsDetection
 ```
 
 Testen venter på den løbende kamerasegmentering og kontrollerer, at kataloget stadig har nul originalfotos og billedjob. Den skjuler billedforslagene og udløser ét foto. Efter genåbning kontrollerer den, at netop dette AR-billede, dets kamerastilling og ét gennemført YOLO-job er gemt. Testen rapporterer, om kameraet leverede et dybdekort. Uden dybdekort kræver den målte flader fra RoomPlan. En hel rumopmåling med døre og vinduer kræver en tur rundt i rummet.

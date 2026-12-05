@@ -19,7 +19,9 @@ targets:
     preBuildScripts:
       - name: Build local Rust motor
         script: '"$SRCROOT/Motor/build.sh"'
+        basedOnDependencyAnalysis: false
         inputFiles:
+          - $(SRCROOT)/../scripts/local-build
           - $(SRCROOT)/Motor/build.sh
           - $(SRCROOT)/../motor/Cargo.toml
           - $(SRCROOT)/../motor/Cargo.lock
