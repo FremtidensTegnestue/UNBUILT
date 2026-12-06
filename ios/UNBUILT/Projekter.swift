@@ -139,7 +139,7 @@ struct OfflineView: View {
             Toggle("Ekstra fund · YOLOv8", isOn: $yoloV8Enabled)
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("live-model-yolov8")
-            Toggle("Mirage (forsøg)", isOn: $mirageEnabled)
+            Toggle("Mirage", isOn: $mirageEnabled)
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("live-model-mirage")
                 .accessibilityHint("Viser ekstra billedforslag, når du holder kameraet stille.")
