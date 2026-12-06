@@ -172,6 +172,45 @@ struct LivePartFrame {
     }
 }
 
+struct LivePartPreferences: Equatable {
+    static let yoloEKey = "showYOLOEPreview"
+    static let yoloV8Key = "showYOLOv8Preview"
+    static let typesKey = "liveBuildingPartTypes"
+
+    static let store: UserDefaults = {
+        let process = ProcessInfo.processInfo
+        if process.arguments.contains("-ui-testing") {
+            let suite = process.environment["UNBUILT_TEST_LIVE_PREFERENCES_SUITE"] ?? "unbuilt.ui-tests"
+            if let defaults = UserDefaults(suiteName: suite) { return defaults }
+        }
+        return .standard
+    }()
+
+    let yoloE: Bool
+    let yoloV8: Bool
+    let mirage: Bool
+    /// nil means all types. An empty set means live suggestions are paused.
+    let labels: Set<String>?
+
+    init(_ defaults: UserDefaults) {
+        yoloE = defaults.object(forKey: Self.yoloEKey) as? Bool ?? true
+        yoloV8 = defaults.object(forKey: Self.yoloV8Key) as? Bool ?? true
+        mirage = defaults.bool(forKey: MiragePreview.preference)
+        labels = Self.selectedLabels(defaults.string(forKey: Self.typesKey))
+    }
+
+    static func selectedLabels(_ stored: String?) -> Set<String>? {
+        stored.map { value in
+            let names = BuildingPartCatalogue.shared?.names ?? [:]
+            return Set(value.split(separator: "\n").map(String.init).filter { names[$0] != nil })
+        }
+    }
+
+    func includes(_ detection: Detection) -> Bool {
+        labels?.contains(detection.label) ?? true
+    }
+}
+
 /// Each model has one in-flight request. Neither viewfinder pipeline writes photos or jobs.
 @MainActor
 final class LivePartPreview: ObservableObject {
@@ -196,14 +235,15 @@ final class LivePartPreview: ObservableObject {
     private var mirageFrame: LivePartFrame?
     private var mirage: [Detection] = []
     private var nextMirage = Double.infinity
-    private var mirageEnabled: Bool { defaults.bool(forKey: MiragePreview.preference) }
+    private var preferences: LivePartPreferences
     private static let logger = Logger(subsystem: "dk.fremtidenstegnestue.unbuilt", category: "Mirage")
 
-    init(defaults: UserDefaults = .standard, now: @escaping () -> TimeInterval = CACurrentMediaTime,
+    init(defaults: UserDefaults = LivePartPreferences.store, now: @escaping () -> TimeInterval = CACurrentMediaTime,
          checklist: RoomScanChecklist? = nil) {
         self.defaults = defaults
         self.now = now
         self.checklist = checklist
+        preferences = LivePartPreferences(defaults)
         isVisible = defaults.object(forKey: Self.preference) as? Bool ?? true
     }
 
@@ -237,12 +277,40 @@ final class LivePartPreview: ObservableObject {
         if overflow != nil { overflow = nil }
     }
 
+    private func refreshPreferences() {
+        let updated = LivePartPreferences(defaults)
+        guard updated != preferences else { return }
+        let typesChanged = updated.labels != preferences.labels
+        if typesChanged || updated.yoloE != preferences.yoloE {
+            work?.cancel()
+            pending = nil
+            lastRequest = -.infinity
+            primary = updated.yoloE ? primary.filter { updated.includes($0.detection) } : []
+            if primary.isEmpty { primaryFrame = nil }
+        }
+        if typesChanged || updated.yoloV8 != preferences.yoloV8 {
+            specialistWork?.cancel()
+            nextSpecialist = min(nextSpecialist, now() + 0.30)
+            additional = updated.yoloV8 ? additional.filter(updated.includes) : []
+        }
+        if typesChanged || updated.mirage != preferences.mirage {
+            mirageWork?.cancel()
+            mirage = updated.mirage ? mirage.filter(updated.includes) : []
+            if mirage.isEmpty { mirageFrame = nil }
+            nextMirage = min(nextMirage, now() + 0.30)
+        }
+        preferences = updated
+        if let displayed { show(displayed) }
+    }
+
     func refreshDocumentation() {
+        refreshPreferences()
         guard checklist?.refreshCatalogue() == true, let displayed else { return }
         render(displayed, resolve: true, allowNewTracks: false)
     }
 
     func setMissingOnly(_ value: Bool) {
+        refreshPreferences()
         checklist?.missingOnly = value
         if let displayed { render(displayed, resolve: false, allowNewTracks: false) }
     }
@@ -281,9 +349,13 @@ final class LivePartPreview: ObservableObject {
 
     func refresh(_ frame: LivePartFrame, pixels: CVPixelBuffer, calibration: (() -> SpatialProjector)? = nil,
                  currentFrame: @escaping () -> LivePartFrame?) {
-        refresh(frame, analyze: { try await PhotoAnalysis.shared.liveSegments(pixels, rotation: frame.rotation, calibration: calibration) },
-                supplement: {
+        refresh(frame, analyze: { [weak self] in
+                    try await PhotoAnalysis.shared.liveSegments(pixels, rotation: frame.rotation, calibration: calibration,
+                                                                allowedLabels: self?.preferences.labels)
+                }, supplement: { [weak self] in
+                    let labels = self?.preferences.labels
                     let detections = try await PhotoPartsInference.shared.liveDetections(pixels, rotation: frame.rotation)
+                        .filter { labels?.contains($0.label) ?? true }
                     guard let calibration, !detections.isEmpty else { return detections }
                     try Task.checkCancellation()
                     let projector = calibration()
@@ -299,6 +371,8 @@ final class LivePartPreview: ObservableObject {
                  mirage detectMirage: (@MainActor () async throws -> [Detection])? = nil,
                  currentFrame: @escaping () -> LivePartFrame?) {
         guard isVisible else { return }
+        refreshPreferences()
+        guard preferences.labels?.isEmpty != true else { return }
         let time = now()
         guard frame.stillMatches(frame, now: time) else { invalidate(); return }
         if let anchor = sceneAnchor?.revalidated(by: frame, now: time) {
@@ -309,7 +383,7 @@ final class LivePartPreview: ObservableObject {
             nextSpecialist = frame.timestamp + 0.30
             nextMirage = frame.timestamp + 0.30
         }
-        if let detectMirage { refreshMirage(frame, detect: detectMirage, currentFrame: currentFrame) }
+        if preferences.mirage, let detectMirage { refreshMirage(frame, detect: detectMirage, currentFrame: currentFrame) }
         if let source = primaryFrame {
             primaryFrame = source.revalidated(by: frame, now: time)
             if primaryFrame == nil { show(frame) }
@@ -318,23 +392,24 @@ final class LivePartPreview: ObservableObject {
             pending = source.revalidated(by: frame, now: time)
             if pending == nil { work?.cancel() }
         }
-        if work == nil, frame.timestamp - lastRequest >= 0.25 {
+        if preferences.yoloE, work == nil, frame.timestamp - lastRequest >= 0.25 {
             lastRequest = frame.timestamp
             pending = frame
             work = Task { [weak self] in
                 defer { self?.work = nil; self?.pending = nil }
-                guard !Task.isCancelled, let parts = try? await analyze(), !Task.isCancelled,
-                      let self, isVisible, let current = currentFrame(),
+                guard !Task.isCancelled, let parts = try? await analyze(), let self else { return }
+                refreshPreferences()
+                guard !Task.isCancelled, isVisible, let current = currentFrame(),
                       sceneAnchor?.stillMatches(current, now: now()) == true,
                       let source = pending?.revalidated(by: current, now: now()) else { return }
-                primary = parts
+                primary = parts.filter { self.preferences.includes($0.detection) }
                 primaryFrame = source
                 checklist?.refreshCatalogue()
                 show(current, resolve: true, allowNewTracks: true)
             }
         }
 
-        guard let supplement, specialistWork == nil, frame.timestamp >= nextSpecialist else { return }
+        guard preferences.yoloV8, let supplement, specialistWork == nil, frame.timestamp >= nextSpecialist else { return }
         // Keep this frame's pose/image as the anchor for its boxes until the scene changes.
         sceneAnchor = frame
         nextSpecialist = .infinity
@@ -342,13 +417,15 @@ final class LivePartPreview: ObservableObject {
             defer { self?.specialistWork = nil }
             guard !Task.isCancelled else { return }
             let detections = try? await supplement()
-            guard !Task.isCancelled, let self, isVisible else { return }
+            guard let self else { return }
+            refreshPreferences()
+            guard !Task.isCancelled, isVisible else { return }
             guard let detections, let current = currentFrame(),
                   sceneAnchor?.stillMatches(current, now: now()) == true else {
                 nextSpecialist = now() + 2
                 return
             }
-            additional = detections
+            additional = detections.filter(preferences.includes)
             checklist?.refreshCatalogue()
             show(current, resolve: true, allowNewTracks: true)
         }
@@ -358,7 +435,7 @@ final class LivePartPreview: ObservableObject {
                                detect: @escaping @MainActor () async throws -> [Detection],
                                currentFrame: @escaping () -> LivePartFrame?) {
         if let source = mirageFrame {
-            mirageFrame = mirageEnabled ? source.revalidated(by: frame, now: now()) : nil
+            mirageFrame = source.revalidated(by: frame, now: now())
             if mirageFrame == nil {
                 mirageWork?.cancel()
                 mirage = []
@@ -366,7 +443,7 @@ final class LivePartPreview: ObservableObject {
                 show(frame)
             }
         }
-        guard mirageEnabled, mirageWork == nil, frame.timestamp >= nextMirage,
+        guard mirageWork == nil, frame.timestamp >= nextMirage,
               !frame.visibleImageRect.isEmpty else { return }
         mirageFrame = frame
         nextMirage = .infinity
@@ -383,7 +460,9 @@ final class LivePartPreview: ObservableObject {
                 }
                 detections = nil
             }
-            guard !Task.isCancelled, let self, isVisible, mirageEnabled else { return }
+            guard let self else { return }
+            refreshPreferences()
+            guard !Task.isCancelled, isVisible else { return }
             guard let detections, let current = currentFrame(),
                   sceneAnchor?.stillMatches(current, now: now()) == true,
                   let source = mirageFrame?.revalidated(by: current, now: now()) else {
@@ -392,7 +471,7 @@ final class LivePartPreview: ObservableObject {
                 return
             }
             mirageFrame = source
-            mirage = detections
+            mirage = detections.filter(preferences.includes)
             show(current)
         }
     }

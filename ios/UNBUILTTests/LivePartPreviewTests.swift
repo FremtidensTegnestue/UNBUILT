@@ -1667,6 +1667,103 @@ extension PhotoViewfinderTests {
 }
 
 extension LivePartPreviewTests {
+    func testLivePreferencesGateInferenceAndDropDisabledInFlightModel() async throws {
+        let defaults = try settings()
+        defaults.set(false, forKey: LivePartPreferences.yoloEKey)
+        defaults.set(true, forKey: MiragePreview.preference)
+        var time: TimeInterval = 10
+        let live = LivePartPreview(defaults: defaults, now: { time })
+        let size = CGSize(width: 350, height: 484)
+        func frame() -> LivePartFrame {
+            LivePartFrame(timestamp: time, camera: matrix_identity_float4x4, viewport: size,
+                          displayTransform: .identity, rotation: .landscapeRight)
+        }
+        let radiator = Detection(index: 301, label: "radiator", confidence: 0.9,
+                                 box: CGRect(x: 0.1, y: 0.4, width: 0.3, height: 0.2))
+        let window = Detection(index: -1, label: "window", confidence: 0.8,
+                               box: CGRect(x: 0.6, y: 0.2, width: 0.3, height: 0.2),
+                               modelRevision: MiragePreview.revision)
+        var finishYOLOv8: CheckedContinuation<[Detection], Never>?
+        var finishMirage: CheckedContinuation<[Detection], Never>?
+        func request(supplement: @escaping @MainActor () async -> [Detection],
+                     mirage: @escaping @MainActor () async -> [Detection]) {
+            live.refresh(frame(), analyze: {
+                XCTFail("Disabled YOLOE ran inference")
+                return []
+            }, supplement: supplement, mirage: mirage, currentFrame: frame)
+        }
+        request(supplement: { [] }, mirage: { [] })
+        time += 0.35
+        request(supplement: { await withCheckedContinuation { finishYOLOv8 = $0 } },
+                mirage: { await withCheckedContinuation { finishMirage = $0 } })
+        try await waitUntil { finishYOLOv8 != nil && finishMirage != nil }
+        defaults.set(false, forKey: MiragePreview.preference)
+        request(supplement: { [] }, mirage: { XCTFail("Disabled Mirage ran inference"); return [] })
+        defaults.set(true, forKey: MiragePreview.preference)
+        request(supplement: { [] }, mirage: { [] })
+        finishMirage?.resume(returning: [window])
+        finishYOLOv8?.resume(returning: [radiator])
+        try await waitUntil { live.overlay.accessibilityValue == "Radiator" }
+
+        let forbidden: @MainActor () async -> [Detection] = {
+            XCTFail("Inference ran without any selected models or types")
+            return []
+        }
+        defaults.set("", forKey: LivePartPreferences.typesKey)
+        time += 0.5
+        request(supplement: forbidden, mirage: forbidden)
+        XCTAssertFalse(live.overlay.isAccessibilityElement)
+
+        defaults.removeObject(forKey: LivePartPreferences.typesKey)
+        defaults.set(false, forKey: LivePartPreferences.yoloV8Key)
+        defaults.set(false, forKey: MiragePreview.preference)
+        time += 0.5
+        request(supplement: forbidden, mirage: forbidden)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertFalse(live.overlay.isAccessibilityElement)
+    }
+
+    func testLiveTypeFilterPrecedesCombiningAndRejectsLateHiddenTypes() async throws {
+        let defaults = try settings()
+        defaults.set("light switch\nradiator", forKey: LivePartPreferences.typesKey)
+        let book = FieldBook(demoOnly: true)
+        let projectID = try XCTUnwrap(book.projects.last?.id)
+        let roomID = try XCTUnwrap(book.startRoom(projectID))
+        let epoch = UUID()
+        let checklist = RoomScanChecklist(book: book, projectID: projectID, roomID: roomID, epochID: epoch)
+        var time: TimeInterval = 10
+        let live = LivePartPreview(defaults: defaults, now: { time }, checklist: checklist)
+        let size = CGSize(width: 350, height: 484)
+        func frame() -> LivePartFrame {
+            LivePartFrame(timestamp: time, camera: matrix_identity_float4x4, viewport: size,
+                          displayTransform: .identity, rotation: .landscapeRight)
+        }
+        let box = CGRect(x: 0.1, y: 0.4, width: 0.3, height: 0.2)
+        let window = Detection(index: 0, label: "window", confidence: 0.99, box: box,
+                               spatial: SpatialLocation(epochID: epoch, worldMeters: SIMD3(0, 0, -2),
+                                                        method: "scene-depth", wallID: UUID()))
+        let radiator = Detection(index: 301, label: "radiator", confidence: 0.80, box: box)
+        let lightSwitch = Detection(index: 1, label: "light switch", confidence: 0.90,
+                                    box: CGRect(x: 0.6, y: 0.2, width: 0.2, height: 0.2))
+        let initial = [window, lightSwitch].map { LivePartSegment(detection: $0, mask: nil) }
+        live.refresh(frame(), analyze: { initial }, currentFrame: frame)
+        try await waitUntil { checklist.unlocatedItems.map(\.name) == ["Lyskontakt"] }
+        var pending: CheckedContinuation<[LivePartSegment], Never>?
+        time += 0.35
+        live.refresh(frame(), analyze: { await withCheckedContinuation { pending = $0 } },
+                     supplement: { [radiator] }, currentFrame: frame)
+        try await waitUntil { pending != nil && checklist.unlocatedItems.map(\.name) == ["Lyskontakt", "Radiator"] }
+        XCTAssertFalse(checklist.physicalItems.contains { $0.name == "Vindue" })
+        XCTAssertTrue(live.overlay.accessibilityValue?.contains("Radiator") == true)
+
+        // Change the selection during inference, before another frame observes it.
+        defaults.set("light switch", forKey: LivePartPreferences.typesKey)
+        pending?.resume(returning: [LivePartSegment(detection: radiator, mask: nil)])
+        try await waitUntil { checklist.unlocatedItems.map(\.name) == ["Lyskontakt"] }
+        XCTAssertFalse(live.overlay.accessibilityValue?.contains("Radiator") == true)
+        XCTAssertTrue(live.overlay.accessibilityValue?.contains("Lyskontakt") == true)
+    }
+
     func testMirageSingleFlightDropsLateFramesAndPreservesOrdinaryProposals() async throws {
         let defaults = try settings()
         var time: TimeInterval = 10

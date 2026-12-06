@@ -6,7 +6,7 @@ import WebKit
 @MainActor
 final class MiragePreview: NSObject, WKNavigationDelegate, WKURLSchemeHandler {
     static let shared = MiragePreview()
-    static let preference = "showMiragePreview"
+    nonisolated static let preference = "showMiragePreview"
     nonisolated static let revision = "mirage/4.2.2"
 
     private static let page = URL(string: "unbuilt-mirage://bundle/mirage.html")!

@@ -229,10 +229,10 @@ actor PhotoAnalysis {
     static let previewSpatialLimit = 24
 
     func liveSegments(_ buffer: CVPixelBuffer, rotation: CameraImageRotation = .portrait,
-                      calibration: (() -> SpatialProjector)? = nil) throws -> [LivePartSegment] {
+                      calibration: (() -> SpatialProjector)? = nil, allowedLabels: Set<String>? = nil) throws -> [LivePartSegment] {
         let frame = try DetectorFrame(camera: buffer, rotation: rotation)
         try Task.checkCancellation()
-        var segments = try analyze(frame, preview: true, measureRadiators: calibration != nil)
+        var segments = try analyze(frame, preview: true, measureRadiators: calibration != nil, allowedLabels: allowedLabels)
         if let calibration, !segments.isEmpty {
             try Task.checkCancellation()
             let projector = calibration()
@@ -245,7 +245,8 @@ actor PhotoAnalysis {
         return segments
     }
 
-    private func analyze(_ frame: DetectorFrame, preview: Bool, measureRadiators: Bool) throws -> [LivePartSegment] {
+    private func analyze(_ frame: DetectorFrame, preview: Bool, measureRadiators: Bool,
+                         allowedLabels: Set<String>? = nil) throws -> [LivePartSegment] {
         let model = try loadDetector()
         guard let labels = BuildingPartCatalogue.shared?.labels else { throw MotorError("Typekataloget mangler.") }
         let result = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": frame.input]))
@@ -265,6 +266,7 @@ actor PhotoAnalysis {
             // YOLOE ranks (proposal, class) pairs by score. Two labels can share the
             // exact same four coordinates and mask coefficients; keep the winning label.
             guard proposals.insert(SIMD4(x, y, right, bottom)).inserted else { continue }
+            guard allowedLabels?.contains(labels[label]) ?? true else { continue }
             guard let box = frame.originalBox(left: x, top: y, right: right, bottom: bottom) else { continue }
             detections.append(Detection(index: row, label: labels[label], confidence: score,
                                         box: box, modelRevision: Self.previewRevision))

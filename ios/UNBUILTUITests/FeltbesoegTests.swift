@@ -5,6 +5,7 @@ final class FeltbesoegTests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+        app.launchEnvironment["UNBUILT_TEST_LIVE_PREFERENCES_SUITE"] = "unbuilt.ui-tests." + UUID().uuidString
         app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
         app.launch()
     }
@@ -313,6 +314,50 @@ final class FeltbesoegTests: XCTestCase {
         XCTAssertTrue(app.buttons["part-D-004"].exists)
         XCTAssertTrue(app.staticTexts["Hvid · Foreslået fra foto"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts["Ukendt eller ukontrolleret bredde"].exists)
+    }
+
+    func testSoegerensModellerOgTyperHuskesEfterGenstart() {
+        tap("Åbn projekter")
+        tap("Offlineklargøring")
+        let yoloE = app.switches["live-model-yoloe"]
+        let yoloV8 = app.switches["live-model-yolov8"]
+        let mirage = app.switches["live-model-mirage"]
+        XCTAssertEqual(yoloE.value as? String, "1")
+        XCTAssertEqual(yoloV8.value as? String, "1")
+        XCTAssertEqual(mirage.value as? String, "0")
+        XCTAssertTrue(app.buttons["live-mark-types"].label.contains("Alle typer"))
+        yoloE.tap()
+        yoloV8.tap()
+        XCTAssertTrue(app.staticTexts["Ingen modeller valgt"].exists)
+        mirage.tap()
+        capture("soegermodeller")
+        tap("live-mark-types")
+        tap("Vælg typer")
+        XCTAssertTrue(app.staticTexts["Ingen typer valgt"].exists)
+        let search = app.textFields["Søg efter type"]
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        search.tap()
+        search.typeText("Radiator\n")
+        let radiator = app.buttons["live-mark-type-radiator"]
+        XCTAssertTrue(radiator.waitForExistence(timeout: 4))
+        XCTAssertEqual(radiator.label, "Radiator")
+        radiator.tap()
+        XCTAssertTrue(app.staticTexts["1 valgt"].exists)
+        capture("soegertyper-radiator")
+
+        app.terminate()
+        app.launch()
+        tap("Åbn projekter")
+        tap("Offlineklargøring")
+        XCTAssertEqual(yoloE.value as? String, "0")
+        XCTAssertEqual(yoloV8.value as? String, "0")
+        XCTAssertEqual(mirage.value as? String, "1")
+        XCTAssertTrue(app.buttons["live-mark-types"].label.contains("Radiator"))
+        tap("live-mark-types")
+        XCTAssertTrue(app.staticTexts["1 valgt"].exists)
+        tap("Alle typer")
+        tap("Luk")
+        XCTAssertTrue(app.buttons["live-mark-types"].label.contains("Alle typer"))
     }
 
     func testNytRumAnnullerGemOgGenstart() {

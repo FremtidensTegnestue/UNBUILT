@@ -72,7 +72,7 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
     private var lastGeometrySave = Date.distantPast
     private var guidance = "Bevæg dig langsomt langs væggene."
 
-    init(book: FieldBook, projectID: UUID, roomID: UUID, previewDefaults: UserDefaults = .standard) {
+    init(book: FieldBook, projectID: UUID, roomID: UUID, previewDefaults: UserDefaults = LivePartPreferences.store) {
         let epochID = UUID()
         self.epochID = epochID
         liveParts = LivePartPreview(defaults: previewDefaults,

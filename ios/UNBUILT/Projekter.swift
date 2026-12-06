@@ -109,24 +109,49 @@ struct ProjectView: View {
 }
 
 struct OfflineView: View {
-    @AppStorage(MiragePreview.preference) private var mirageEnabled = false
+    @AppStorage(LivePartPreferences.yoloEKey, store: LivePartPreferences.store) private var yoloEEnabled = true
+    @AppStorage(LivePartPreferences.yoloV8Key, store: LivePartPreferences.store) private var yoloV8Enabled = true
+    @AppStorage(MiragePreview.preference, store: LivePartPreferences.store) private var mirageEnabled = false
+    @AppStorage(LivePartPreferences.typesKey, store: LivePartPreferences.store) private var typeSelection: String?
+    @State private var choosingTypes = false
     @State private var ready = false
     @State private var checking = false
     @State private var error: String?
+
+    private var typeSummary: String {
+        guard let labels = LivePartPreferences.selectedLabels(typeSelection) else { return "Alle typer" }
+        if labels.isEmpty { return "Ingen typer valgt" }
+        if labels.count == 1, let label = labels.first, let name = BuildingPartCatalogue.shared?.names[label] { return name }
+        return "\(labels.count) typer"
+    }
+
     var body: some View {
         Page {
             SheetHeading(title: "Offlineklargøring")
         } content: {
             Divider().padding(.top, 18)
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Billedforslag").font(.headline)
-                Text("YOLOE markerer bygningsdele og inventar i søgeren. Når du gemmer et rumfoto, søger YOLOv8 også efter dele, for eksempel dørgreb og lyskontakter. Apple Vision læser mærkeplader, og DMS46 foreslår overflader i et valgt fotoudsnit. Analysen kører på telefonen.")
-                if let error { Text(error).font(.footnote) }
-            }.padding(.vertical, 14)
-            Divider()
-            Toggle("Mirage i søgeren (forsøg)", isOn: $mirageEnabled)
+            Text("Modeller i søgeren").font(.headline).accessibilityAddTraits(.isHeader).padding(.top, 14)
+            Text("Valgene gælder fotokameraet og rumscanneren.")
+                .font(.subheadline).foregroundStyle(Palette.secondary).padding(.vertical, 6)
+            Toggle("Hurtige masker · YOLOE", isOn: $yoloEEnabled)
                 .frame(minHeight: 44)
+                .accessibilityIdentifier("live-model-yoloe")
+            Toggle("Ekstra fund · YOLOv8", isOn: $yoloV8Enabled)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("live-model-yolov8")
+            Toggle("Mirage (forsøg)", isOn: $mirageEnabled)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("live-model-mirage")
                 .accessibilityHint("Viser ekstra billedforslag, når du holder kameraet stille.")
+            if !yoloEEnabled && !yoloV8Enabled && !mirageEnabled {
+                Text("Ingen modeller valgt").font(.subheadline).foregroundStyle(Palette.secondary).padding(.bottom, 8)
+            }
+            Divider()
+            LineRow(title: "Markér typer", value: typeSummary, height: 49) { choosingTypes = true }
+                .accessibilityIdentifier("live-mark-types")
+            Text("På telefonen analyserer appen gemte rumfotos, læser mærkeplader og foreslår overflader i valgte fotoudsnit.")
+                .font(.subheadline).foregroundStyle(Palette.secondary).padding(.top, 14)
+            if let error { Text(error).font(.footnote).padding(.top, 8) }
         } footer: {
             if ready {
                 Label("Billedpakken er klar", systemImage: "checkmark").font(.headline).frame(minHeight: 52)
@@ -136,6 +161,7 @@ struct OfflineView: View {
                 ActionButton("Kontrollér billedmodel") { Task { await check() } }
             }
         }
+        .sheet(isPresented: $choosingTypes) { LiveTypePicker(selection: $typeSelection) }
         .task { await check() }
         .presentationBackground(Palette.paper).presentationCornerRadius(16)
     }
@@ -146,6 +172,75 @@ struct OfflineView: View {
             try await PhotoAnalysis.shared.checkAvailability()
             ready = true
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct LiveTypePicker: View {
+    @Binding var selection: String?
+    @State private var query = ""
+    @FocusState private var searching: Bool
+
+    private var mode: Binding<Bool> {
+        Binding(get: { selection == nil }, set: { all in
+            selection = all ? nil : ""
+            query = ""
+            searching = false
+        })
+    }
+
+    var body: some View {
+        let selected = LivePartPreferences.selectedLabels(selection)
+        Page {
+            SheetHeading(title: "Markér typer")
+        } content: {
+            Picker("Typer i søgeren", selection: mode) {
+                Text("Alle typer").tag(true)
+                Text("Vælg typer").tag(false)
+            }.pickerStyle(.segmented).padding(.vertical, 10)
+            if let selected {
+                Text(selected.isEmpty ? "Ingen typer valgt" : "\(selected.count) valgt")
+                    .font(.subheadline).foregroundStyle(Palette.secondary).padding(.vertical, 8)
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Palette.secondary).accessibilityHidden(true)
+                    TextField("Søg efter type", text: $query).focused($searching)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+                        .onSubmit { searching = false }
+                    if !query.isEmpty {
+                        Button { query = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.secondary)
+                        }.accessibilityLabel("Ryd søgning").frame(minWidth: 44, minHeight: 44)
+                    }
+                }.padding(.horizontal, 12).frame(minHeight: 44)
+                    .background(Palette.search, in: RoundedRectangle(cornerRadius: 9))
+                    .padding(.bottom, 12)
+                let types = (BuildingPartCatalogue.shared?.names ?? [:])
+                    .filter { query.isEmpty || $0.value.localizedStandardContains(query) }
+                    .sorted { $0.value.localizedStandardCompare($1.value) == .orderedAscending }
+                if types.isEmpty {
+                    Text("Ingen typer fundet").foregroundStyle(Palette.secondary).padding(.vertical, 12)
+                }
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(types, id: \.key) { type in
+                        let isSelected = selected.contains(type.key)
+                        Button {
+                            var updated = selected
+                            if isSelected { updated.remove(type.key) } else { updated.insert(type.key) }
+                            selection = updated.sorted().joined(separator: "\n")
+                        } label: {
+                            HStack {
+                                Text(type.value)
+                                Spacer()
+                                if isSelected { Image(systemName: "checkmark").foregroundStyle(Palette.brown).accessibilityHidden(true) }
+                            }.frame(minHeight: 44).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                            .accessibilityIdentifier("live-mark-type-" + type.key)
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        Divider()
+                    }
+                }
+            }
+        } footer: { EmptyView() }
+        .presentationBackground(Palette.paper).presentationCornerRadius(16)
     }
 }
 
