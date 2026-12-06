@@ -1595,3 +1595,222 @@ extension PhotoViewfinderTests {
                          firstResult: firstResult)
     }
 }
+
+extension PhotoViewfinderTests {
+    func testMiragePhotoCameraAddsSourcedLiveProposal() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let live = LivePartPreview(defaults: defaults)
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "music-room", withExtension: "jpg"))
+        let original = try Data(contentsOf: url)
+        let image = try XCTUnwrap(UIImage(data: original))
+        let frame = try sample(XCTUnwrap(image.cgImage))
+        let camera = ReplayPhotoCamera(original: original)
+        let book = FieldBook(demoOnly: true), motor = try XCTUnwrap(book.motor)
+        let projectID = try XCTUnwrap(book.projects.last?.id), roomID = try XCTUnwrap(book.startRoom(projectID))
+        var bytes: Data?
+        let controller = CameraController(camera: camera, liveParts: live) { bytes = try? $0?.get() }
+        let (window, shutter) = try open(controller)
+        defer { window.isHidden = true; live.invalidate() }
+        try await waitFor { camera.receivedFrames && shutter.isEnabled }
+        let backing = UIImageView(image: image)
+        backing.frame = controller.view.bounds
+        backing.contentMode = .scaleAspectFill
+        controller.view.insertSubview(backing, belowSubview: live.overlay)
+
+        func findings() -> [String] {
+            live.overflow?.names ?? live.overlay.accessibilityValue?.components(separatedBy: ", ") ?? []
+        }
+
+        camera.point(at: frame)
+        let start = CACurrentMediaTime()
+        let stream = Task { try await camera.replay() }
+        defer { stream.cancel() }
+        try await waitFor({ findings().contains { $0.hasPrefix("Radiator") } }, timeout: 45)
+        let firstYOLO = CACurrentMediaTime() - start
+        let baseline = findings()
+        XCTAssertFalse(baseline.contains { $0.contains(" · Mirage") })
+        defaults.set(true, forKey: MiragePreview.preference)
+        let enabledAt = CACurrentMediaTime()
+        try await waitFor({ findings().contains { $0.contains(" · Mirage") } }, timeout: 20)
+        let firstMirage = CACurrentMediaTime() - enabledAt
+        let enabled = findings()
+        XCTAssertTrue(enabled.contains { $0.hasPrefix("Radiator") && !$0.contains(" · Mirage") })
+        XCTAssertTrue(shutter.isEnabled)
+        XCTAssertEqual(camera.captures, 0)
+        try assertNoCapture(motor, roomID: roomID)
+        let report = String(format: "YOLO %.3f s %@ · Mirage %.3f s %@",
+                            firstYOLO, baseline.joined(separator: ", "), firstMirage, enabled.joined(separator: ", "))
+        print(report)
+        let timing = XCTAttachment(string: report)
+        timing.name = "Musiklokale – live modelkilder og svartider"
+        timing.lifetime = .keepAlways
+        add(timing)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let screenshot = UIGraphicsImageRenderer(bounds: controller.view.bounds, format: format).image { _ in
+            controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
+        }
+        let proof = XCTAttachment(image: screenshot)
+        proof.name = "Musiklokale – Mirage i fotosøgeren"
+        proof.lifetime = .keepAlways
+        add(proof)
+
+        defaults.set(false, forKey: MiragePreview.preference)
+        try await waitFor { !findings().contains { $0.contains(" · Mirage") } }
+        XCTAssertTrue(findings().contains { $0.hasPrefix("Radiator") })
+        shutter.sendActions(for: .touchUpInside)
+        try await waitFor { bytes == original }
+        XCTAssertEqual(camera.captures, 1)
+    }
+}
+
+extension LivePartPreviewTests {
+    func testMirageSingleFlightDropsLateFramesAndPreservesOrdinaryProposals() async throws {
+        let defaults = try settings()
+        var time: TimeInterval = 10
+        let live = LivePartPreview(defaults: defaults, now: { time })
+        let size = CGSize(width: 350, height: 484)
+        var pose = matrix_identity_float4x4
+        func stamp() -> LivePartFrame {
+            LivePartFrame(timestamp: time, camera: pose, viewport: size, displayTransform: .identity,
+                          rotation: .landscapeRight)
+        }
+
+        let radiator = Detection(index: 0, label: "radiator", confidence: 0.9,
+                                 box: CGRect(x: 0.1, y: 0.4, width: 0.3, height: 0.2))
+        let repeatedRadiator = Detection(index: -1, label: radiator.label, confidence: 0.6, box: radiator.box,
+                                         modelRevision: MiragePreview.revision)
+        let window = Detection(index: -2, label: "window", confidence: 0.5,
+                               box: CGRect(x: 0.6, y: 0.2, width: 0.3, height: 0.2),
+                               modelRevision: MiragePreview.revision)
+        var continuation: CheckedContinuation<[Detection], Error>?
+        var requests = 0
+        func tick(_ interval: TimeInterval) async {
+            time += interval
+            live.refresh(stamp(), analyze: { [LivePartSegment(detection: radiator, mask: nil)] }, mirage: {
+                requests += 1
+                return try await withCheckedThrowingContinuation { continuation = $0 }
+            }, currentFrame: { stamp() })
+            await Task.yield()
+        }
+        func captions() -> String { live.overlay.accessibilityValue ?? "" }
+
+        await tick(0)
+        await tick(0.35)
+        XCTAssertEqual(requests, 0)
+        try await waitUntil { captions() == "Radiator" }
+
+        defaults.set(true, forKey: MiragePreview.preference)
+        await tick(0.1)
+        try await waitUntil { continuation != nil }
+        for _ in 0..<6 {
+            await tick(0.25)
+            XCTAssertEqual(captions(), "Radiator")
+        }
+        XCTAssertEqual(requests, 1)
+        // The reply itself must check the latest pose, even before the next refresh.
+        pose.columns.3.x += 0.3
+        continuation?.resume(returning: [window])
+        continuation = nil
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(captions(), "Radiator")
+
+        await tick(0.1)
+        await tick(0.35)
+        try await waitUntil { continuation != nil }
+        continuation?.resume(returning: [repeatedRadiator, window])
+        continuation = nil
+        try await waitUntil { captions().contains("Vindue · Mirage") }
+        XCTAssertEqual(captions(), "Radiator, Vindue · Mirage")
+
+        defaults.set(false, forKey: MiragePreview.preference)
+        await tick(0.1)
+        XCTAssertEqual(captions(), "Radiator")
+        defaults.set(true, forKey: MiragePreview.preference)
+        await tick(0.35)
+        try await waitUntil { continuation != nil }
+        live.setVisible(false)
+        live.setVisible(true)
+        continuation?.resume(returning: [window])
+        continuation = nil
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(captions(), "")
+    }
+}
+
+extension PhotoViewfinderTests {
+    func testMirageTrackedRoomShowsWindowAfterStableAim() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let book = FieldBook(demoOnly: true), motor = try XCTUnwrap(book.motor)
+        let projectID = try XCTUnwrap(book.projects.last?.id), roomID = try XCTUnwrap(book.startRoom(projectID))
+        let checklist = RoomScanChecklist(book: book, projectID: projectID, roomID: roomID, epochID: UUID())
+        let live = LivePartPreview(defaults: defaults, checklist: checklist)
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "kitchen", withExtension: "jpg"))
+        let image = try XCTUnwrap(UIImage(contentsOfFile: url.path))
+        let pixels = try XCTUnwrap(CMSampleBufferGetImageBuffer(sample(XCTUnwrap(image.cgImage))))
+        let controller = UIViewController()
+        let window = try replayWindow(controller)
+        defer { window.isHidden = true; live.invalidate() }
+        let size = CGSize(width: 310, height: 600)
+        let viewport = UIView(frame: CGRect(origin: .zero, size: size))
+        viewport.center = CGPoint(x: controller.view.bounds.midX, y: controller.view.bounds.midY)
+        viewport.clipsToBounds = true
+        controller.view.addSubview(viewport)
+        // The narrow tracked view is aimed at the window. Keep the rest of the sensor image for inference.
+        let visible = CGRect(x: 0.235, y: 0.12, width: 0.165, height: 0.425)
+        let crop = CGAffineTransform(a: 1 / visible.width, b: 0, c: 0, d: 1 / visible.height,
+                                     tx: -visible.minX / visible.width, ty: -visible.minY / visible.height)
+        let display = CameraImageRotation.portrait.uprightToSensor.inverted().concatenating(crop)
+        let backing = UIImageView(image: image)
+        backing.frame = CGRect(x: -visible.minX * size.width / visible.width,
+                               y: -visible.minY * size.height / visible.height,
+                               width: size.width / visible.width, height: size.height / visible.height)
+        viewport.addSubview(backing)
+        live.overlay.frame = viewport.bounds
+        viewport.addSubview(live.overlay)
+
+        var latest: LivePartFrame?
+        let stream = Task { @MainActor in
+            while !Task.isCancelled {
+                let frame = LivePartFrame(timestamp: CACurrentMediaTime(), camera: matrix_identity_float4x4,
+                                          viewport: size, displayTransform: display, pixels: pixels)
+                latest = frame
+                live.refresh(frame, pixels: pixels, currentFrame: { latest })
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        defer { stream.cancel() }
+        try await waitFor({ live.displayed != nil }, timeout: 45)
+        try await Task.sleep(for: .milliseconds(650))
+        let baseline = live.overlay.accessibilityValue ?? "Ingen fund"
+        XCTAssertFalse(baseline.contains("Vindue · Mirage"))
+        defaults.set(true, forKey: MiragePreview.preference)
+        let start = CACurrentMediaTime()
+        try await waitFor({ live.overlay.accessibilityValue?.contains("Vindue · Mirage") == true }, timeout: 15)
+        let shown = live.overlay.accessibilityValue ?? ""
+        let report = String(format: "RoomPlan-replay · %@ → %@ · Mirage %.3f s", baseline, shown, CACurrentMediaTime() - start)
+        print(report)
+        XCTAssertFalse(checklist.unlocatedItems.contains { $0.name == "Vindue" })
+        XCTAssertFalse(checklist.physicalItems.contains { $0.name == "Vindue" })
+        try assertNoCapture(motor, roomID: roomID)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let screenshot = UIGraphicsImageRenderer(size: size, format: format).image {
+            viewport.layer.render(in: $0.cgContext)
+        }
+        let proof = XCTAttachment(image: screenshot)
+        proof.name = "RoomPlan-replay – Mirage-vindue i søgeren"
+        proof.lifetime = .keepAlways
+        add(proof)
+        let timing = XCTAttachment(string: report + " · Foto: Modern Kitchen, Pbroks13, CC BY-SA 3.0. "
+            + "Beskåret testfoto med søgeretiket. https://commons.wikimedia.org/w/index.php?oldid=1250632065")
+        timing.name = "RoomPlan-replay – kilder og svartid"
+        timing.lifetime = .keepAlways
+        add(timing)
+    }
+}

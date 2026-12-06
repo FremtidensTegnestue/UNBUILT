@@ -109,6 +109,7 @@ struct ProjectView: View {
 }
 
 struct OfflineView: View {
+    @AppStorage(MiragePreview.preference) private var mirageEnabled = false
     @State private var ready = false
     @State private var checking = false
     @State private var error: String?
@@ -122,6 +123,10 @@ struct OfflineView: View {
                 Text("YOLOE markerer bygningsdele og inventar i søgeren. Når du gemmer et rumfoto, søger YOLOv8 også efter dele, for eksempel dørgreb og lyskontakter. Apple Vision læser mærkeplader, og DMS46 foreslår overflader i et valgt fotoudsnit. Analysen kører på telefonen.")
                 if let error { Text(error).font(.footnote) }
             }.padding(.vertical, 14)
+            Divider()
+            Toggle("Mirage i søgeren (forsøg)", isOn: $mirageEnabled)
+                .frame(minHeight: 44)
+                .accessibilityHint("Viser ekstra billedforslag, når du holder kameraet stille.")
         } footer: {
             if ready {
                 Label("Billedpakken er klar", systemImage: "checkmark").font(.headline).frame(minHeight: 52)

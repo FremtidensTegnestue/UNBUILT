@@ -15,7 +15,12 @@ targets:
   UNBUILT:
     type: application
     platform: iOS
-    sources: [UNBUILT]
+    sources:
+      - path: UNBUILT
+        excludes: [MirageRuntime]
+      - path: UNBUILT/MirageRuntime
+        type: folder
+        buildPhase: resources
     preBuildScripts:
       - name: Build local Rust motor
         script: '"$SRCROOT/Motor/build.sh"'

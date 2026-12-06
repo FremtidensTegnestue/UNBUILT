@@ -57,8 +57,11 @@ struct Detection: Codable, Hashable {
 
     var name: String { BuildingPartCatalogue.shared?.names[label] ?? label }
 
+    var isMirage: Bool { modelRevision == MiragePreview.revision }
+    var previewName: String { isMirage ? name + " · Mirage" : name }
+
     static func countedNames(_ detections: [Self]) -> [String] {
-        Dictionary(grouping: detections, by: \.name).sorted { $0.key < $1.key }.map { name, items in
+        Dictionary(grouping: detections, by: \.previewName).sorted { $0.key < $1.key }.map { name, items in
             items.count == 1 ? name : "\(name) (\(items.count))"
         }
     }

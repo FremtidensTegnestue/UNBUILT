@@ -18,6 +18,7 @@
 		14FFBC893126FA7EC5C843F8 /* PhotoParts.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = CC1B7E990A7B9AF07A118A43 /* PhotoParts.mlpackage */; };
 		1C924589B0442919E1C350BC /* Rum.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF59BC74C47A8FA027B4702 /* Rum.swift */; };
 		1D5A3B3C227CC62211A6F7E9 /* Aflevering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087327B301D2B7AD2F6B0FA3 /* Aflevering.swift */; };
+		2AEC5050B52DFABC1DB44649 /* MiragePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36073751A2522B9294A7B83E /* MiragePreview.swift */; };
 		2C490EECF811E6D59C35B02B /* BuildingParts.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = 8A38BEB71F4C5C3F9BBDFF96 /* BuildingParts.mlpackage */; };
 		2EDBB5E34D4B321477CCA535 /* RadiatorFrontTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C130F5C6BD88734C0834991A /* RadiatorFrontTests.swift */; };
 		308BDB67F5623660CB149EC6 /* PartDocumentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23DD29848CC41788A096E8D1 /* PartDocumentationTests.swift */; };
@@ -65,6 +66,7 @@
 		CE1B89E01DFE369D56628A0A /* SurfaceAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A50B49EDF5D99A9D02ABE9B /* SurfaceAnalysis.swift */; };
 		CE25CEC254F2C59CAAE7CC72 /* DMS46-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 460FD98DAB068331BB0D1112 /* DMS46-LICENSE.txt */; };
 		D59E68B36ACB2BCE29CB8807 /* radiator-door.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 7C127500961813E1831C130E /* radiator-door.jpg */; };
+		D952849D4A0D71CA121182F7 /* MirageRuntime in Resources */ = {isa = PBXBuildFile; fileRef = 9E106C6850B35BA06B22ADCA /* MirageRuntime */; };
 		DC8E1CBCD07684D7DDED9210 /* LivePartPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C832ACD4B4A894E32ACDCFF /* LivePartPreview.swift */; };
 		E87BFF14B5C88B01A205FBF5 /* Soegning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DCBFBFEACB13A0BEC3B9F7D /* Soegning.swift */; };
 		ECFB7A80402CF983CA5A0F39 /* PhotoImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFE6F20202BFBDE640D7286 /* PhotoImportTests.swift */; };
@@ -105,6 +107,7 @@
 		25A95A15203E87547B6D27FA /* radiator-door-compare.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-door-compare.jpg"; sourceTree = "<group>"; };
 		2AFEF3D8580F1A1D6F1C6239 /* RadiatorFront.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadiatorFront.swift; sourceTree = "<group>"; };
 		30B6DBD6FBB29041FE6C2EE8 /* FeltbesoegTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeltbesoegTests.swift; sourceTree = "<group>"; };
+		36073751A2522B9294A7B83E /* MiragePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiragePreview.swift; sourceTree = "<group>"; };
 		36B11FCB84FBE503E7115D6D /* solar-roof.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "solar-roof.jpg"; sourceTree = "<group>"; };
 		39F2FD471794A1A500C8A2C0 /* UNBUILT.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = UNBUILT.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3DCBFBFEACB13A0BEC3B9F7D /* Soegning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Soegning.swift; sourceTree = "<group>"; };
@@ -134,6 +137,7 @@
 		95C268F6657168C53D3148DC /* ExportPackage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportPackage.swift; sourceTree = "<group>"; };
 		9BABE8C18E67697B27B18AFF /* skolestue.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = skolestue.jpg; sourceTree = "<group>"; };
 		9CFEF16F18062255FD991564 /* UNBUILTUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = UNBUILTUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9E106C6850B35BA06B22ADCA /* MirageRuntime */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MirageRuntime; path = UNBUILT/MirageRuntime; sourceTree = SOURCE_ROOT; };
 		A43BAEFC0154B448276E1503 /* Feltbog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feltbog.swift; sourceTree = "<group>"; };
 		A9E8F398D03BC6FC99339E9C /* LivePartPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivePartPreviewTests.swift; sourceTree = "<group>"; };
 		AD4DCE0996F36CA3FECA1F51 /* LocalMotorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMotorTests.swift; sourceTree = "<group>"; };
@@ -174,6 +178,7 @@
 				8175AD91400E1E274B690678 /* Fotografering.swift */,
 				5C832ACD4B4A894E32ACDCFF /* LivePartPreview.swift */,
 				D90D85974BE4C26CCB990E61 /* LocalMotor.swift */,
+				36073751A2522B9294A7B83E /* MiragePreview.swift */,
 				BB74B2E34800CECEE41A589B /* OpenImagesDetector.swift */,
 				486549B267933B042E3C188A /* PartDocumentation.swift */,
 				1F23B78F87414C9119DCDBF4 /* PartIdentity.swift */,
@@ -222,6 +227,7 @@
 		AB9EB8B70A933228059CC023 = {
 			isa = PBXGroup;
 			children = (
+				9E106C6850B35BA06B22ADCA /* MirageRuntime */,
 				4A37FA3170C9A46F3C58620A /* UNBUILT */,
 				EE347BE7BF06D407A463ACCF /* UNBUILTTests */,
 				52E4843AE7E7FECA58049A78 /* UNBUILTUITests */,
@@ -400,6 +406,7 @@
 				804F4A278C7E07466E3B1E7B /* BuildingParts.tsv in Resources */,
 				3F8A70A9B7D73C8A78108EFE /* DMS46-ACKNOWLEDGMENTS.txt in Resources */,
 				CE25CEC254F2C59CAAE7CC72 /* DMS46-LICENSE.txt in Resources */,
+				D952849D4A0D71CA121182F7 /* MirageRuntime in Resources */,
 				978FAC04183FAF1B9F8BB3EA /* music-room.jpg in Resources */,
 				52D6812A2FAA533C7BF6643F /* plate.jpg in Resources */,
 				7DF7EA913108B5ACA60E3D3F /* radiator-door-compare.jpg in Resources */,
@@ -490,6 +497,7 @@
 				A31F3E57A7D8FC8756C802C8 /* Fotografering.swift in Sources */,
 				DC8E1CBCD07684D7DDED9210 /* LivePartPreview.swift in Sources */,
 				345983811D10F8E87ECA13CF /* LocalMotor.swift in Sources */,
+				2AEC5050B52DFABC1DB44649 /* MiragePreview.swift in Sources */,
 				103B2B14EB4CDF6120656E95 /* OpenImagesDetector.swift in Sources */,
 				90361819D735E044E55B1DE0 /* PartDocumentation.swift in Sources */,
 				B0F4B9D1C4A845B049AA8F0D /* PartIdentity.swift in Sources */,

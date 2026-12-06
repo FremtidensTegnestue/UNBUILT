@@ -1,4 +1,5 @@
 import CoreImage
+import OSLog
 import simd
 import SwiftUI
 import UIKit
@@ -83,7 +84,7 @@ struct LivePartSegment {
             let status = "\(checklistItem.name) · \(checklistItem.status.label)"
             return radiatorReading.map { status + "\n" + $0.text } ?? status
         }
-        return radiatorReading.map { detection.name + " · " + $0.text } ?? detection.name
+        return radiatorReading.map { detection.previewName + " · " + $0.text } ?? detection.previewName
     }
 
     var accessibilityCaption: String {
@@ -191,6 +192,12 @@ final class LivePartPreview: ObservableObject {
     private var sceneAnchor: LivePartFrame?
     private var nextSpecialist = Double.infinity
     private var additional: [Detection] = []
+    private var mirageWork: Task<Void, Never>?
+    private var mirageFrame: LivePartFrame?
+    private var mirage: [Detection] = []
+    private var nextMirage = Double.infinity
+    private var mirageEnabled: Bool { defaults.bool(forKey: MiragePreview.preference) }
+    private static let logger = Logger(subsystem: "dk.fremtidenstegnestue.unbuilt", category: "Mirage")
 
     init(defaults: UserDefaults = .standard, now: @escaping () -> TimeInterval = CACurrentMediaTime,
          checklist: RoomScanChecklist? = nil) {
@@ -209,6 +216,10 @@ final class LivePartPreview: ObservableObject {
     func invalidate() {
         work?.cancel()
         specialistWork?.cancel()
+        mirageWork?.cancel()
+        mirageFrame = nil
+        mirage = []
+        nextMirage = .infinity
         sceneAnchor = nil
         pending = nil
         primaryFrame = nil
@@ -245,7 +256,7 @@ final class LivePartPreview: ObservableObject {
     private func show(_ current: LivePartFrame, resolve: Bool = false, allowNewTracks: Bool = false) {
         primaryFrame = primaryFrame?.revalidated(by: current, now: now())
         if primaryFrame == nil { primary = [] }
-        guard primaryFrame != nil || !additional.isEmpty else {
+        guard primaryFrame != nil || !additional.isEmpty || !mirage.isEmpty else {
             clearDisplay()
             return
         }
@@ -254,9 +265,11 @@ final class LivePartPreview: ObservableObject {
     }
 
     private func render(_ current: LivePartFrame, resolve: Bool, allowNewTracks: Bool) {
-        var parts = PhotoAnalysis.combine(primary, additional: additional)
+        var parts = PhotoAnalysis.combine(primary, additional: additional + mirage)
         if let checklist {
-            checklist.update(parts.map(\.detection), in: current.visibleImageRect, resolve: resolve, allowNewTracks: allowNewTracks)
+            // Experimental boxes are transient, including when a scan keeps tracks for its regular proposals.
+            checklist.update(parts.map(\.detection).filter { !$0.isMirage }, in: current.visibleImageRect,
+                             resolve: resolve, allowNewTracks: allowNewTracks)
             for index in parts.indices {
                 parts[index].checklistItem = checklist.item(for: parts[index].detection)
             }
@@ -276,11 +289,14 @@ final class LivePartPreview: ObservableObject {
                     let projector = calibration()
                     let limit = PhotoAnalysis.previewSpatialLimit
                     return detections.prefix(limit).map(projector.calibrated) + Array(detections.dropFirst(limit))
+                }, mirage: {
+                    try await MiragePreview.shared.detections(pixels, rotation: frame.rotation)
                 }, currentFrame: currentFrame)
     }
 
     func refresh(_ frame: LivePartFrame, analyze: @escaping @MainActor () async throws -> [LivePartSegment],
                  supplement: (@MainActor () async throws -> [Detection])? = nil,
+                 mirage detectMirage: (@MainActor () async throws -> [Detection])? = nil,
                  currentFrame: @escaping () -> LivePartFrame?) {
         guard isVisible else { return }
         let time = now()
@@ -291,7 +307,9 @@ final class LivePartPreview: ObservableObject {
             invalidate()
             sceneAnchor = frame
             nextSpecialist = frame.timestamp + 0.30
+            nextMirage = frame.timestamp + 0.30
         }
+        if let detectMirage { refreshMirage(frame, detect: detectMirage, currentFrame: currentFrame) }
         if let source = primaryFrame {
             primaryFrame = source.revalidated(by: frame, now: time)
             if primaryFrame == nil { show(frame) }
@@ -333,6 +351,49 @@ final class LivePartPreview: ObservableObject {
             additional = detections
             checklist?.refreshCatalogue()
             show(current, resolve: true, allowNewTracks: true)
+        }
+    }
+
+    private func refreshMirage(_ frame: LivePartFrame,
+                               detect: @escaping @MainActor () async throws -> [Detection],
+                               currentFrame: @escaping () -> LivePartFrame?) {
+        if let source = mirageFrame {
+            mirageFrame = mirageEnabled ? source.revalidated(by: frame, now: now()) : nil
+            if mirageFrame == nil {
+                mirageWork?.cancel()
+                mirage = []
+                nextMirage = frame.timestamp + 0.30
+                show(frame)
+            }
+        }
+        guard mirageEnabled, mirageWork == nil, frame.timestamp >= nextMirage,
+              !frame.visibleImageRect.isEmpty else { return }
+        mirageFrame = frame
+        nextMirage = .infinity
+        mirageWork = Task { [weak self] in
+            defer { self?.mirageWork = nil }
+            guard !Task.isCancelled else { return }
+            let detections: [Detection]?
+            do {
+                detections = try await detect()
+            } catch {
+                if !Task.isCancelled {
+                    let detail = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String
+                    Self.logger.error("\(detail ?? error.localizedDescription, privacy: .public)")
+                }
+                detections = nil
+            }
+            guard !Task.isCancelled, let self, isVisible, mirageEnabled else { return }
+            guard let detections, let current = currentFrame(),
+                  sceneAnchor?.stillMatches(current, now: now()) == true,
+                  let source = mirageFrame?.revalidated(by: current, now: now()) else {
+                mirageFrame = nil
+                nextMirage = now() + 4
+                return
+            }
+            mirageFrame = source
+            mirage = detections
+            show(current)
         }
     }
 }
