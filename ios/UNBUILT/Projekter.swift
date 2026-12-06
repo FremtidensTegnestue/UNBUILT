@@ -133,16 +133,15 @@ struct OfflineView: View {
             Text("Modeller i søgeren").font(.headline).accessibilityAddTraits(.isHeader).padding(.top, 14)
             Text("Valgene gælder fotokameraet og rumscanneren.")
                 .font(.subheadline).foregroundStyle(Palette.secondary).padding(.vertical, 6)
-            Toggle("Hurtige masker · YOLOE", isOn: $yoloEEnabled)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("live-model-yoloe")
-            Toggle("Ekstra fund · YOLOv8", isOn: $yoloV8Enabled)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("live-model-yolov8")
-            Toggle("Mirage", isOn: $mirageEnabled)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("live-model-mirage")
-                .accessibilityHint("Viser ekstra billedforslag, når du holder kameraet stille.")
+            modelToggle("Hurtige masker · YOLOE", isOn: $yoloEEnabled,
+                        explanation: "Markerer hurtigt omridset af fx radiatorer og døre.",
+                        identifier: "live-model-yoloe")
+            modelToggle("Ekstra fund · YOLOv8", isOn: $yoloV8Enabled,
+                        explanation: "Finder detaljer som dørhåndtag og lyskontakter, når du holder kameraet roligt.",
+                        identifier: "live-model-yolov8")
+            modelToggle("Mirage", isOn: $mirageEnabled,
+                        explanation: "Kan give et ekstra bud på en del i billedet, fx et vindue. Hold kameraet stille et øjeblik.",
+                        identifier: "live-model-mirage")
             if !yoloEEnabled && !yoloV8Enabled && !mirageEnabled {
                 Text("Ingen modeller valgt").font(.subheadline).foregroundStyle(Palette.secondary).padding(.bottom, 8)
             }
@@ -165,6 +164,26 @@ struct OfflineView: View {
         .task { await check() }
         .presentationBackground(Palette.paper).presentationCornerRadius(16)
     }
+
+    private func modelToggle(_ title: LocalizedStringKey, isOn: Binding<Bool>,
+                             explanation: LocalizedStringKey, identifier: String) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                Text(explanation)
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.secondary)
+                    .accessibilityHidden(true)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 8)
+        }
+        .frame(minHeight: 44)
+        .accessibilityLabel(Text(title))
+        .accessibilityHint(Text(explanation))
+        .accessibilityIdentifier(identifier)
+    }
+
     private func check() async {
         checking = true
         defer { checking = false }
