@@ -105,6 +105,7 @@ struct ScanView: View {
                     try await book.ingest(photo.bytes, photoID: photo.id, projectID: pid, roomID: room.id,
                                           fileExtension: ext, metadata: photo.metadata, depthSidecar: photo.depthSidecar)
                 }
+                PendingCaptureWarning(roomID: room.id)
                 if let last = photos.last {
                     Button { sheet = .photos } label: {
                         HStack {
@@ -155,6 +156,40 @@ struct ScanView: View {
             } else {
                 ManualPartSheet(pid: pid, room: room)
             }
+        }
+    }
+}
+
+private struct PendingCaptureWarning: View {
+    let roomID: UUID
+    @Environment(FieldBook.self) private var book
+    @State private var retrying = false
+    @State private var error: String?
+
+    var body: some View {
+        let count = book.pendingCaptures.filter { $0.roomID == roomID }.count
+        if count > 0 {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Label(count == 1 ? "Et foto er ikke gemt færdigt." : "\(count) fotos er ikke gemt færdigt.",
+                          systemImage: "exclamationmark.triangle")
+                    Spacer()
+                    Button("Prøv igen") {
+                        retrying = true
+                        error = nil
+                        Task {
+                            defer { retrying = false }
+                            do {
+                                try await book.retryPendingCaptures()
+                                if book.pendingCaptures.contains(where: { $0.roomID == roomID }) {
+                                    error = "Prøv igen senere. Du kan fortsætte registreringen."
+                                }
+                            } catch { self.error = error.localizedDescription }
+                        }
+                    }.disabled(retrying).frame(minHeight: 44)
+                }
+                if let error { Text(error).font(.footnote) }
+            }.font(.subheadline)
         }
     }
 }
@@ -231,9 +266,14 @@ struct ReviewView: View {
                 LineRow(title: "Sammenlign to dele") { navigation.push(.compareParts(pid, room.id)) }
             }
             let originals = PhotoJob.originals(in: book.photoJobs[room.id] ?? [])
+            PendingCaptureWarning(roomID: room.id)
             if !originals.isEmpty {
                 LineRow(title: "Rumfotos", value: String(originals.count)) {
                     sheet = .photos
+                }
+                if originals.contains(where: { $0.state == .pending || $0.state == .running }) {
+                    Text("Fotoanalysen er i gang. Der kan komme flere fund.")
+                        .font(.subheadline).foregroundStyle(Palette.secondary)
                 }
             }
             ForEach(room.parts) { part in
@@ -494,6 +534,7 @@ private struct RoomPhotos: View {
             SheetHeading(title: "Rumfotos")
         } content: {
             let jobs = PhotoJob.originals(in: book.photoJobs[room.id] ?? [])
+            PendingCaptureWarning(roomID: room.id)
             if jobs.isEmpty {
                 Text("Ingen rumfotos").foregroundStyle(Palette.secondary).padding(.vertical, 16)
             }

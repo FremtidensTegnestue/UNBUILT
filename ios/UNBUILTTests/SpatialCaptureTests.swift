@@ -204,6 +204,7 @@ final class SpatialCaptureTests: XCTestCase {
 
         let projectID: UUID, roomID: UUID, depthPath: String
         let id = UUID()
+        let blocked = directory.appendingPathComponent("originals/.\(id.uuidString).partial")
         do {
             let book = open()
             let pid = try XCTUnwrap(book.projects.last?.id), rid = try XCTUnwrap(book.startRoom(pid))
@@ -213,7 +214,6 @@ final class SpatialCaptureTests: XCTestCase {
             let (capture, path) = try metadata(roomID: rid, id: id)
             depthPath = path
             // Block file publication after the motor has committed the original to its capture journal.
-            let blocked = directory.appendingPathComponent("originals/.\(id.uuidString).partial")
             try files.createDirectory(at: blocked, withIntermediateDirectories: true)
             do {
                 try await book.ingest(original, photoID: id, projectID: pid, roomID: rid,
@@ -221,6 +221,7 @@ final class SpatialCaptureTests: XCTestCase {
                 XCTFail("Den blokerede original kunne ikke publiceres.")
             } catch {
                 XCTAssertTrue(try motor.captureExists(photoID: id))
+                XCTAssertEqual(book.pendingCaptures, [PendingCapture(photoID: id, roomID: rid)])
                 XCTAssertTrue(try motor.jobs(roomID: rid).isEmpty)
                 XCTAssertFalse(files.fileExists(atPath: try motor.spatialURL(for: path).path))
                 XCTAssertFalse(files.fileExists(atPath: directory.appendingPathComponent("originals/\(id.uuidString).jpg").path))
@@ -232,12 +233,38 @@ final class SpatialCaptureTests: XCTestCase {
             } catch {
                 XCTAssertTrue(error.localizedDescription.contains("different capture is awaiting registration"))
             }
-            try files.removeItem(at: blocked)
         }
         let reopened = open()
         XCTAssertNil(reopened.storageError)
-        try await reopened.resumePhotos()
+        let staged = PendingCapture(photoID: id, roomID: roomID)
+        XCTAssertEqual(reopened.pendingCaptures, [staged])
+        try await reopened.retryPendingCaptures()
+        XCTAssertEqual(reopened.pendingCaptures, [staged])
+        XCTAssertTrue(reopened.updateRoom(projectID, roomID) { $0.name = "Depot" })
         let motor = try XCTUnwrap(reopened.motor)
+        let otherRoom = try XCTUnwrap(reopened.startRoom(projectID))
+        let otherID = UUID()
+        let otherPath = "spatial/\(otherRoom.uuidString)/\(epoch.uuidString)/\(otherID.uuidString).room.json"
+        let (other, otherDepth) = try metadata(roomID: otherRoom, id: otherID, geometryPath: otherPath)
+        let geometryBytes = try JSONEncoder().encode(RoomGeometry(schema: "roomplan-surfaces/1", epochID: epoch,
+                                                                   roomID: otherRoom, updatedAt: Date(), surfaces: []))
+        try await reopened.ingest(original, photoID: otherID, projectID: projectID, roomID: otherRoom,
+                                  metadata: other, depthSidecar: sidecar, geometrySidecar: geometryBytes)
+        XCTAssertEqual(try Data(contentsOf: motor.spatialURL(for: otherPath)), geometryBytes)
+        XCTAssertEqual(try Data(contentsOf: motor.spatialURL(for: otherDepth)), sidecar)
+        try await reopened.resumePhotos()
+        XCTAssertEqual(reopened.photoJobs[otherRoom]?.map(\.state), [.done])
+        XCTAssertEqual(reopened.pendingCaptures, [staged])
+        XCTAssertNil(reopened.storageError)
+
+        try files.removeItem(at: blocked)
+        try await reopened.retryPendingCaptures()
+        try await reopened.retryPendingCaptures()
+        XCTAssertTrue(reopened.pendingCaptures.isEmpty)
+        try await reopened.resumePhotos()
+        XCTAssertEqual(reopened.room(projectID, roomID)?.name, "Depot")
+        XCTAssertEqual(reopened.photoJobs[roomID]?.map(\.photo.id), [id])
+        XCTAssertEqual(reopened.photoJobs[otherRoom]?.map(\.attempt), [1])
         let jobs = try motor.jobs(roomID: roomID)
         XCTAssertEqual(jobs.count, 1)
         let recovered = try XCTUnwrap(jobs.first)
@@ -445,11 +472,13 @@ final class SpatialCaptureDeviceTests: XCTestCase {
             XCTAssertTrue(scanner.arSession === preview.captureSession.arSession)
             id = try await shutter.value
             XCTAssertEqual(scanner.savedPhotos, 1)
+            XCTAssertEqual(book.photoJobs[roomID]?.map(\.photo.id), [id])
             let finishDeadline = Date().addingTimeInterval(22)
             while !scanner.ended && Date() < finishDeadline { try await Task.sleep(for: .milliseconds(50)) }
             XCTAssertEqual(scanner.phase, .completed, scanner.status)
             XCTAssertNil(scanner.captureView)
             XCTAssertNil(scanner.arSession)
+            try await book.resumePhotos()
         }
         // RoomPlan can still have delegate callbacks queued when its view closes.
         let releaseDeadline = Date().addingTimeInterval(3)

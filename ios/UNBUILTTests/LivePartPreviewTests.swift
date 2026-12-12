@@ -461,6 +461,9 @@ extension LivePartPreviewTests {
         let metadata = PhotoCaptureMetadata(source: "Rumscanning",
                                             spatial: try MotorPayload(schema: FrameEvidence.schema, value: shutter.evidence))
         try await book.ingest(shutter.original, photoID: shutter.photoID, projectID: pid, roomID: rid, metadata: metadata)
+        let capturedVersion = checklist.catalogueVersion
+        try await book.resumePhotos()
+        XCTAssertNotEqual(checklist.catalogueVersion, capturedVersion)
         preview.refreshDocumentation()
         let saved = try XCTUnwrap(checklist.physicalItems.first { $0.partID != nil })
         XCTAssertEqual(checklist.physicalItems.count, 2, "\(checklist.physicalItems)")
@@ -654,6 +657,7 @@ extension LivePartPreviewTests {
             let sidecar = try depth.map { try JSONEncoder().encode($0) }
             try await book.ingest(bytes, photoID: photoID, projectID: projectID, roomID: roomID,
                                   metadata: metadata, depthSidecar: sidecar)
+            try await book.resumePhotos()
         }
         do {
             let book = open()
@@ -1290,6 +1294,7 @@ final class PhotoViewfinderTests: XCTestCase {
         XCTAssertEqual(camera.captures, 1)
         XCTAssertEqual(delivered, [original])
         try await XCTUnwrap(ingestion).value
+        try await book.resumePhotos()
         let jobs = try motor.jobs(roomID: roomID)
         XCTAssertEqual(jobs.count, 1)
         let job = try XCTUnwrap(jobs.first)
@@ -1415,6 +1420,7 @@ final class PhotoViewfinderTests: XCTestCase {
         let projectID = try XCTUnwrap(book.projects.last?.id), roomID = try XCTUnwrap(book.startRoom(projectID))
         try await book.ingest(try XCTUnwrap(delivered), photoID: id, projectID: projectID, roomID: roomID,
                               metadata: PhotoCaptureMetadata(source: "Kamera"))
+        try await book.resumePhotos()
         let parts = try XCTUnwrap(book.room(projectID, roomID)).parts
         XCTAssertEqual(parts.filter { $0.detection?.detection.name == "Radiator" }.count, 2)
         XCTAssertTrue(parts.allSatisfy { $0.detection?.photoID == id })
@@ -1526,6 +1532,7 @@ extension PhotoViewfinderTests {
         let photoID = UUID()
         try await book.ingest(XCTUnwrap(bytes), photoID: photoID, projectID: projectID, roomID: roomID,
                               metadata: PhotoCaptureMetadata(source: "Kamera"))
+        try await book.resumePhotos()
         let jobs = try motor.jobs(roomID: roomID)
         XCTAssertEqual(jobs.count, 1)
         let job = try XCTUnwrap(jobs.first)

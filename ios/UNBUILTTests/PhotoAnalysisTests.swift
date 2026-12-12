@@ -40,6 +40,98 @@ final class PhotoAnalysisTests: XCTestCase {
     }
 
     @MainActor
+    func testRoomCaptureReturnsBeforeAnalysisAndOtherRoomsCanFinishAndRetry() async throws {
+        let held = UUID(), second = UUID(), failed = UUID()
+        let gate = AsyncStream<Void>.makeStream()
+        let otherGate = AsyncStream<Void>.makeStream()
+        let timeout = Task {
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            gate.continuation.finish()
+            otherGate.continuation.finish()
+            XCTFail("Kameraet eller det andet rum ventede på den blokerede analyse.")
+        }
+        defer { timeout.cancel(); gate.continuation.finish(); otherGate.continuation.finish() }
+        let door = Detection(index: 1, label: "door", confidence: 1, box: .zero)
+        let result = try MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [door])
+        let book = FieldBook(openMotor: { try LocalMotor.open(demoOnly: true, testing: false, reset: false) },
+                             legacyDefaults: nil) { job, _ in
+            if job.photo.id == held {
+                for await _ in gate.stream { break }
+            } else if job.photo.id == second {
+                for await _ in otherGate.stream { break }
+            } else if job.photo.id == failed, job.attempt == 1 {
+                throw MotorError("Afbrudt analyse")
+            }
+            return result
+        }
+        let motor = try XCTUnwrap(book.motor)
+        let pid = try XCTUnwrap(book.projects.last?.id)
+        let rid = try XCTUnwrap(book.startRoom(pid)), other = try XCTUnwrap(book.startRoom(pid))
+        let bytes = image(text: "")
+        let camera = PhotoCaptureMetadata(source: PhotoCaptureMetadata.cameraSource)
+        try await book.ingest(bytes, photoID: held, projectID: pid, roomID: rid, metadata: camera)
+        let job = try XCTUnwrap(book.photoJobs[rid]?.first)
+        XCTAssertEqual(job.state, .running)
+        XCTAssertNil(book.photoResults[job.id])
+        XCTAssertEqual(try Data(contentsOf: motor.assetURL(for: job.photo.assetPath)), bytes)
+        XCTAssertTrue(book.updateRoom(pid, rid) { $0.name = "Min rettelse" })
+
+        let middle = try XCTUnwrap(book.startRoom(pid))
+        try await book.ingest(bytes, photoID: second, projectID: pid, roomID: middle, metadata: camera)
+        let metadata = PhotoCaptureMetadata(source: "Fotos")
+        let queued = Task {
+            try await book.ingest(bytes, photoID: failed, projectID: pid, roomID: other, metadata: metadata)
+        }
+        let deadline = Date().addingTimeInterval(2)
+        while book.photoJobs[other]?.first == nil && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(book.photoJobs[other]?.first?.state, .pending)
+        otherGate.continuation.finish()
+        try await queued.value
+        XCTAssertEqual(book.photoJobs[middle]?.map(\.state), [.done])
+        let retry = try XCTUnwrap(book.photoJobs[other]?.first)
+        XCTAssertEqual(retry.state, .retryable)
+        XCTAssertNil(book.storageError)
+        try await book.ingest(bytes, photoID: failed, projectID: pid, roomID: other, metadata: metadata)
+        XCTAssertEqual(book.photoJobs[other], [retry])
+        try await book.retryPhoto(retry)
+        try await book.ingest(bytes, photoID: failed, projectID: pid, roomID: other, metadata: metadata)
+        XCTAssertEqual(book.room(pid, other)?.parts.compactMap { $0.detection?.photoID }, [failed])
+        XCTAssertEqual(book.photoJobs[other]?.map(\.attempt), [2])
+        XCTAssertTrue(try motor.observations(roomID: rid).isEmpty)
+        gate.continuation.finish()
+        try await book.resumePhotos()
+        XCTAssertEqual(book.room(pid, rid)?.name, "Min rettelse")
+        XCTAssertEqual(book.room(pid, rid)?.parts.compactMap { $0.detection?.photoID }, [held])
+        XCTAssertEqual(book.photoJobs[rid]?.map(\.state), [.done])
+    }
+
+    @MainActor
+    func testDeletingPhotoBeforeAnalysisFinishesDoesNotRestoreIt() async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        defer { gate.continuation.finish() }
+        let book = FieldBook(openMotor: { try LocalMotor.open(demoOnly: true, testing: false, reset: false) },
+                             legacyDefaults: nil) { _, _ in
+            for await _ in gate.stream { break }
+            return try MotorPayload(schema: PhotoAnalysis.detectionsSchema,
+                                    value: [Detection(index: 1, label: "door", confidence: 1, box: .zero)])
+        }
+        let pid = try XCTUnwrap(book.projects.last?.id), rid = try XCTUnwrap(book.startRoom(pid))
+        let id = UUID()
+        try await book.ingest(image(text: ""), photoID: id, projectID: pid, roomID: rid,
+                              metadata: PhotoCaptureMetadata(source: PhotoCaptureMetadata.roomScanSource))
+        let job = try XCTUnwrap(book.photoJobs[rid]?.first)
+        try book.delete(.photo(pid, rid, id))
+        gate.continuation.finish()
+        try await book.resumePhotos()
+        XCTAssertNil(book.photoResults[job.id])
+        XCTAssertEqual(book.photoJobs[rid], [])
+        XCTAssertEqual(book.room(pid, rid)?.parts, [])
+        XCTAssertNil(book.storageError)
+    }
+
+    @MainActor
     func testRealDetectorOCRAndIdempotentRecovery() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -128,6 +220,7 @@ final class PhotoAnalysisTests: XCTestCase {
         let roomID = try XCTUnwrap(book.startRoom(projectID))
         try await book.ingest(bytes as Data, photoID: UUID(), projectID: projectID, roomID: roomID,
                               metadata: PhotoCaptureMetadata(source: "Kamera"))
+        try await book.resumePhotos()
         let boxes = try XCTUnwrap(book.room(projectID, roomID)).parts.compactMap(\.detection).map(\.detection)
         let radiators = boxes.filter { $0.label == "radiator" }.map(\.box)
         XCTAssertTrue(radiators.contains { $0.contains(CGPoint(x: 0.35, y: 0.62)) })

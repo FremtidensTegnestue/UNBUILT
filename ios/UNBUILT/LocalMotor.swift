@@ -58,6 +58,13 @@ struct PhotoObservation: Codable, Equatable, Identifiable {
     var id: Int64 { job.id }
 }
 
+struct PendingCapture: Decodable, Equatable {
+    let photoID: UUID
+    let roomID: UUID
+
+    enum CodingKeys: String, CodingKey { case photoID = "photoId", roomID = "roomId" }
+}
+
 struct CatalogueDeletion: Encodable {
     var roomIDs: [UUID] = []
     var rooms: [RoomEvidenceDeletion] = []
@@ -241,6 +248,11 @@ final class LocalMotor: @unchecked Sendable {
 
     /// Includes originals in the durable capture journal that can still recover on reopen.
     func captureExists(photoID: UUID) throws -> Bool { try send(Request(op: "captureExists", photoId: photoID)) }
+
+    func pendingCaptures() throws -> [PendingCapture] { try send(Request(op: "pendingCaptures")) }
+
+    /// Publishes each recoverable original independently and returns the ones still in the journal.
+    func retryCaptures() throws -> [PendingCapture] { try send(Request(op: "retryCaptures")) }
 
     func observations(roomID: UUID) throws -> [PhotoObservation] {
         try send(Request(op: "observations", roomId: roomID))

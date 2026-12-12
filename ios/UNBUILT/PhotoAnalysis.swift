@@ -178,45 +178,28 @@ actor PhotoAnalysis {
         _ = try loadSurfaceModel()
     }
 
-    func drain(_ motor: LocalMotor) throws {
-        for task in [Self.detectionTask, Self.ocrTask, SurfaceModel.task] {
-            while let job = try motor.claim(task: task.task, revision: task.revision, supersedes: task.supersedes) {
-                do {
-                    guard job.revision == task.revision else {
-                        throw MotorError("Analyseversionen " + job.revision + " er ikke tilgængelig.")
-                    }
-                    let url = try motor.assetURL(for: job.photo.assetPath)
-                    let result: MotorPayload
-                    if job.task == Self.detectionTask.task {
-                        let projector = try motor.projector(for: job.photo)
-                        let items = try detections(url, projector: projector)
-                        result = try MotorPayload(schema: Self.detectionsSchema, value: items)
-                    } else if job.task == SurfaceModel.task.task {
-                        let surface = try SurfaceModel.analyze(job, url: url, model: loadSurfaceModel())
-                        result = try MotorPayload(schema: SurfaceEvidence.schema, value: surface)
-                    } else {
-                        result = try MotorPayload(schema: Self.textSchema, value: textLines(url))
-                    }
-                    try motor.complete(job, result: result)
-                } catch {
-                    do {
-                        try motor.fail(job, error: error.localizedDescription)
-                    } catch {
-                        // Deleting an original or a source crop also removes its running claim.
-                        if try motor.jobs(roomID: job.photo.roomID).contains(where: { $0.id == job.id }) {
-                            throw error
-                        }
-                    }
-                }
-            }
+    static func analyze(_ job: PhotoJob, using motor: LocalMotor) async throws -> MotorPayload {
+        let url = try motor.assetURL(for: job.photo.assetPath)
+        if job.task == detectionTask.task {
+            let projector = try motor.projector(for: job.photo)
+            let frame = try DetectorFrame(OriginalImage.thumbnail(url, maxSize: 640))
+            let primary = try await shared.analyze(frame, preview: false, measureRadiators: projector?.depth != nil)
+            let additional = try PhotoPartsInference.shared.detections(frame)
+            let items = detections(combine(primary, additional: additional), projector: projector)
+            return try MotorPayload(schema: detectionsSchema, value: items)
+        } else if job.task == SurfaceModel.task.task {
+            let surface = try await shared.surface(job, url: url)
+            return try MotorPayload(schema: SurfaceEvidence.schema, value: surface)
+        } else {
+            return try MotorPayload(schema: textSchema, value: textLines(url))
         }
     }
 
-    private func detections(_ url: URL, projector: SpatialProjector?) throws -> [Detection] {
-        let frame = try DetectorFrame(OriginalImage.thumbnail(url, maxSize: 640))
-        let primary = try analyze(frame, preview: false, measureRadiators: projector?.depth != nil)
-        let additional = try PhotoPartsInference.shared.detections(frame)
-        let segments = Self.combine(primary, additional: additional)
+    private func surface(_ job: PhotoJob, url: URL) throws -> SurfaceEvidence {
+        try SurfaceModel.analyze(job, url: url, model: loadSurfaceModel())
+    }
+
+    private static func detections(_ segments: [LivePartSegment], projector: SpatialProjector?) -> [Detection] {
         return segments.map { segment in
             guard let projector else { return segment.detection }
             var item = projector.calibrated(segment.detection)
@@ -328,7 +311,7 @@ actor PhotoAnalysis {
         return path
     }
 
-    private func textLines(_ url: URL) throws -> [RecognizedLine] {
+    private static func textLines(_ url: URL) throws -> [RecognizedLine] {
         let image = try OriginalImage.thumbnail(url, maxSize: 3600)
         let request = VNRecognizeTextRequest()
         request.revision = VNRecognizeTextRequestRevision3

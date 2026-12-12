@@ -227,8 +227,11 @@ extension FieldBook {
         } else {
             job = try motor.enqueue(choice.photo, task: task.task, revision: task.revision, input: input)
         }
-        if job.state == .retryable { try motor.retry(job.id) }
-        try await resumePhotos()
+        if job.state == .retryable {
+            try await retryPhoto(job)
+        } else {
+            try await resumePhotos(waitingFor: [job])
+        }
         guard let result = photoResults[job.id] else {
             throw MotorError(photoJobs[choice.photo.roomID]?.first { $0.id == job.id }?.error ?? "Overfladen kunne ikke undersøges.")
         }

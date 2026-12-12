@@ -230,7 +230,7 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
         try await book.ingest(photo.bytes, photoID: photo.id, projectID: projectID, roomID: roomID,
                               fileExtension: "jpg", metadata: photo.metadata, depthSidecar: photo.depthSidecar,
                               geometrySidecar: geometrySidecar)
-        liveParts.refreshDocumentation()
+        // The checklist observes the job and catalogue as analysis finishes.
         savedPhotos += 1
         saved = true
         return photoID

@@ -166,8 +166,12 @@ enum Fixtures {
     private(set) var projects: [Project] = []
     private(set) var imagePackReady = false
     var storageError: String?
+    private(set) var pendingCaptures: [PendingCapture] = []
     private(set) var photoJobs: [UUID: [PhotoJob]] = [:]
     private(set) var photoResults: [Int64: PhotoObservation] = [:]
+    private let analyze: (PhotoJob, LocalMotor) async throws -> MotorPayload
+    @ObservationIgnored private var activeAnalyses = 0
+    @ObservationIgnored private var photoWaiters: [CheckedContinuation<Void, Never>] = []
 
     convenience init(demoOnly: Bool = false, testing: Bool = false, reset: Bool = false) {
         let defaults = demoOnly ? nil : (testing ? UserDefaults(suiteName: "unbuilt.ui-tests") : .standard)
@@ -178,7 +182,9 @@ enum Fixtures {
         self.init(openMotor: { try LocalMotor.open(demoOnly: demoOnly, testing: testing, reset: reset) }, legacyDefaults: defaults)
     }
 
-    init(openMotor: () throws -> LocalMotor, legacyDefaults: UserDefaults?) {
+    init(openMotor: () throws -> LocalMotor, legacyDefaults: UserDefaults?,
+         analyze: @escaping (PhotoJob, LocalMotor) async throws -> MotorPayload = PhotoAnalysis.analyze) {
+        self.analyze = analyze
         do {
             let motor = try openMotor()
             if let stored = try motor.loadCatalogue() {
@@ -199,6 +205,7 @@ enum Fixtures {
                 imagePackReady = pack
             }
             self.motor = motor
+            pendingCaptures = try motor.pendingCaptures()
             try refreshPhotos()
             try restoreRoomGeometry()
         } catch { storageError = error.localizedDescription }
@@ -274,6 +281,10 @@ enum Fixtures {
             return deletion
         }
         projects = updated
+        if !pendingCaptures.isEmpty {
+            do { pendingCaptures = try motor.pendingCaptures() }
+            catch { storageError = error.localizedDescription }
+        }
         for roomID in deletion.roomIDs {
             removedEvidence.removeValue(forKey: roomID)
             photoJobs.removeValue(forKey: roomID)
@@ -290,6 +301,7 @@ enum Fixtures {
                 for result in try motor.observations(roomID: scope.roomID) { photoResults[result.id] = result }
             } catch { storageError = error.localizedDescription }
         }
+        notifyPhotoWaiters()
     }
 
     private func save(_ updated: [Project], imagePackReady: Bool) -> Bool {
@@ -335,11 +347,12 @@ extension FieldBook {
                 throw MotorError("Kalibreringen tilhører et andet foto.")
             }
         }
+        let captured: [PhotoJob]
         while true {
             try checkOwner()
             let expected = revision
             do {
-                _ = try await Task.detached(priority: .userInitiated) { [captureLock] in
+                captured = try await Task.detached(priority: .userInitiated) { [captureLock] in
                     try captureLock.withLock {
                         try motor.captureOriginal(bytes, photoID: photoID, roomID: roomID, partID: partID,
                                                   fileExtension: ext ?? type.preferredFilenameExtension ?? "img",
@@ -352,27 +365,135 @@ extension FieldBook {
             } catch let error as MotorError where error.isRevisionConflict && revision != expected {
                 // A catalogue edit won the race. Check the original owner again before retrying.
                 continue
+            } catch {
+                if let staged = try? motor.pendingCaptures() { pendingCaptures = staged }
+                throw error
             }
         }
         try checkOwner()
-        try refreshPhotos()
-        try await resumePhotos()
+        pendingCaptures.removeAll { $0.photoID == photoID }
+        if partID == nil && (metadata.source == PhotoCaptureMetadata.cameraSource ||
+                            metadata.source == PhotoCaptureMetadata.roomScanSource) {
+            startPhotos(adding: captured)
+            return
+        }
+        // Replaying an import also finishes queued detector upgrades for that room.
+        let upgrades = (photoJobs[roomID] ?? []).filter {
+            $0.task == task.task && ($0.requestedRevision ?? $0.revision) != task.revision
+        }
+        try await resumePhotos(waitingFor: captured + upgrades)
         try checkOwner()
     }
 
     @MainActor
-    func resumePhotos() async throws {
-        guard let motor else { return }
-        try await PhotoAnalysis.shared.drain(motor)
-        try refreshPhotos()
+    func resumePhotos(waitingFor jobs: [PhotoJob]? = nil) async throws {
+        startPhotos(adding: jobs ?? [])
+        while activeAnalyses > 0 {
+            // A requested job can initially be behind two unrelated claims. Recheck on
+            // every completion instead of waiting for a particular worker to become free.
+            if let jobs, !jobs.contains(where: { requested in
+                guard let job = photoJobs[requested.photo.roomID]?.first(where: { $0.id == requested.id }) else { return false }
+                return job.state == .pending || job.state == .running
+            }) { return }
+            await withCheckedContinuation { photoWaiters.append($0) }
+        }
+    }
+
+    @MainActor
+    private func notifyPhotoWaiters() {
+        for waiter in photoWaiters { waiter.resume() }
+        photoWaiters.removeAll()
     }
 
     @MainActor
     func retryPhoto(_ job: PhotoJob) async throws {
         guard let motor else { return }
-        try motor.retry(job.id)
-        try refreshPhotos()
-        try await resumePhotos()
+        let pending = try motor.retry(job.id)
+        publish(pending)
+        try await resumePhotos(waitingFor: [pending])
+    }
+
+    @MainActor
+    func retryPendingCaptures() async throws {
+        guard let motor else { return }
+        let affected = try await Task.detached(priority: .userInitiated) { [captureLock] in
+            try captureLock.withLock {
+                let before = try motor.pendingCaptures()
+                let remaining = try motor.retryCaptures()
+                return Set(before.filter { !remaining.contains($0) }.map(\.roomID))
+            }
+        }.value
+        // Captures or deletions may have committed between the retry and this continuation.
+        pendingCaptures = try motor.pendingCaptures()
+        for roomID in affected where projects.contains(where: { $0.rooms.contains { $0.id == roomID } }) {
+            photoJobs[roomID] = try motor.jobs(roomID: roomID)
+        }
+        startPhotos()
+    }
+
+    @MainActor
+    private func publish(_ job: PhotoJob) {
+        let id = job.photo.roomID
+        if let index = photoJobs[id]?.firstIndex(where: { $0.id == job.id }) {
+            photoJobs[id]?[index] = job
+        } else {
+            photoJobs[id, default: []].append(job)
+            photoJobs[id]?.sort { $0.id < $1.id }
+        }
+    }
+
+    /// Keep a second slot available if one original is slow. The motor owns claim order,
+    /// attempts and recovery on relaunch. Only the models themselves serialize predictions.
+    @MainActor
+    private func startPhotos(adding jobs: [PhotoJob] = []) {
+        guard let motor else { return }
+        // A running drain may already have claimed the job while the capture was returning.
+        for job in jobs where photoJobs[job.photo.roomID]?.contains(where: { $0.id == job.id }) != true {
+            publish(job)
+        }
+        do {
+            for task in [PhotoAnalysis.ocrTask, SurfaceModel.task, PhotoAnalysis.detectionTask] {
+                while activeAnalyses < 2,
+                      let job = try motor.claim(task: task.task, revision: task.revision, supersedes: task.supersedes) {
+                    publish(job)
+                    activeAnalyses += 1
+                    Task {
+                        await self.process(job, task: task, motor: motor)
+                        self.activeAnalyses -= 1
+                        self.startPhotos()
+                        self.notifyPhotoWaiters()
+                    }
+                }
+            }
+        } catch { storageError = error.localizedDescription }
+    }
+
+    @MainActor
+    private func process(_ job: PhotoJob, task: PhotoTask, motor: LocalMotor) async {
+        let roomID = job.photo.roomID
+        let observation: PhotoObservation
+        do {
+            guard job.revision == task.revision else {
+                throw MotorError("Analyseversionen " + job.revision + " er ikke tilgængelig.")
+            }
+            let result = try await analyze(job, motor)
+            observation = try motor.complete(job, result: result)
+        } catch {
+            // Deleting an original or its source also retires a running claim.
+            guard photoJobs[roomID]?.contains(where: { $0.id == job.id }) == true else { return }
+            do { publish(try motor.fail(job, error: error.localizedDescription)) }
+            catch { storageError = error.localizedDescription }
+            return
+        }
+        guard let project = projects.first(where: { $0.rooms.contains { $0.id == roomID } }),
+              let room = room(project.id, roomID) else { return }
+        // Project into the latest room without suspending between commit and publication.
+        photoResults[job.id] = observation
+        publish(observation.job)
+        guard observation.result.schema == PhotoAnalysis.detectionsSchema else { return }
+        do {
+            try projectDetections([observation], jobs: [job], room: room, projectID: project.id, motor: motor)
+        } catch { storageError = error.localizedDescription }
     }
 
     func lines(for job: PhotoJob) -> [RecognizedLine] {
