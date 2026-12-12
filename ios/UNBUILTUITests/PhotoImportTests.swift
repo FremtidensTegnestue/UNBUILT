@@ -31,7 +31,7 @@ final class PhotoImportTests: XCTestCase {
     }
 
     private func musicRoomSuggestionCount() throws -> Int {
-        let total = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+ mulige dele$")).firstMatch
+        let total = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+ registreringer$")).firstMatch
         XCTAssertTrue(total.waitForExistence(timeout: 20), app.debugDescription)
         let count = try XCTUnwrap(Int(total.label.prefix(while: \.isNumber)))
         XCTAssertGreaterThanOrEqual(count, 3) // The door and the two distinct radiators.
@@ -211,11 +211,17 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertFalse(app.buttons["Afslut scanning"].exists)
         importLatest()
         let finds = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@ AND label CONTAINS %@",
-                                                         "Seneste foto · Dør", "Radiator (2)", "Stol")).firstMatch
+                                                         "Billedforslag · Dør", "Radiator (2)", "Stol")).firstMatch
         XCTAssertTrue(finds.waitForExistence(timeout: 20), app.debugDescription)
         let count = try musicRoomSuggestionCount()
         XCTAssertTrue(app.staticTexts["Rumfotos (1)"].exists)
+        XCTAssertTrue(app.staticTexts["0 af \(count) dokumenteret"].exists)
         captureComparison("Seneste rumfoto · musiklokalet")
+        tap("Åbn seneste gemte vægfoto")
+        XCTAssertTrue(app.staticTexts["Vægfoto · Foto 1 i Rum 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Find flere dele"].isHittable)
+        captureComparison("Direkte fra registrering til vægfoto")
+        tap("Luk")
         tap("back")
         let room = app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch
         XCTAssertTrue(room.wait(for: \.isHittable, toEqual: true, timeout: 5))
@@ -234,10 +240,15 @@ final class PhotoImportTests: XCTestCase {
         }
         try addTestPhoto(blank)
         importLatest()
-        XCTAssertTrue(app.staticTexts["Ingen fund på seneste foto"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Ingen fund på seneste vægfoto"].waitForExistence(timeout: 20))
         XCTAssertFalse(finds.exists)
         XCTAssertTrue(app.staticTexts["Rumfotos (2)"].exists)
-        XCTAssertTrue(app.staticTexts["\(count) mulige dele"].exists)
+        XCTAssertTrue(app.staticTexts["\(count) registreringer"].exists)
+        tap("Åbn seneste gemte vægfoto")
+        XCTAssertTrue(app.staticTexts["Vægfoto · Foto 2 i Rum 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Find flere dele"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        captureComparison("Seneste vægfoto uden fund")
+        tap("Luk")
         tap("back")
         XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons.containing(.staticText, identifier: "Rum 2").firstMatch.exists)
@@ -258,7 +269,7 @@ final class PhotoImportTests: XCTestCase {
             }
             try addTestPhoto(bytes)
             importLatest()
-            XCTAssertTrue(app.staticTexts["Ingen fund på seneste foto"].waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts["Ingen fund på seneste vægfoto"].waitForExistence(timeout: 20))
             tap("Tilføj del")
             let field = app.textFields["Navn"]
             field.tap()
@@ -280,7 +291,7 @@ final class PhotoImportTests: XCTestCase {
         room.tap()
         tap("Fortsæt registrering i rummet")
         XCTAssertTrue(app.buttons["Rum 1"].exists)
-        XCTAssertTrue(app.staticTexts["1 mulig del"].exists)
+        XCTAssertTrue(app.staticTexts["1 registrering"].exists)
         try register("Ventil ved genbesøg", on: 2, shade: .lightGray)
         tap("Gennemgå rum")
         XCTAssertFalse(app.buttons.containing(.staticText, identifier: "Mulig dublet").firstMatch.exists)
@@ -328,7 +339,7 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertFalse(question.exists)
         tap("more")
         tap("Fortsæt scanning")
-        XCTAssertTrue(app.staticTexts["2 mulige dele"].exists)
+        XCTAssertTrue(app.staticTexts["2 registreringer"].exists)
     }
 
     @MainActor func testExistingPartCanAttachWallPhotoAndRequestControlWidth() throws {
@@ -351,7 +362,7 @@ final class PhotoImportTests: XCTestCase {
         }
         try addTestPhoto(bytes)
         importLatest()
-        XCTAssertTrue(app.staticTexts["Ingen fund på seneste foto"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Ingen fund på seneste vægfoto"].waitForExistence(timeout: 20))
         tap("back")
         tap("Tilknyt vægfoto")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Vægfoto")).firstMatch.tap()
@@ -399,7 +410,13 @@ final class PhotoImportTests: XCTestCase {
         tap("Stationshuset")
         tap("Nyt rum")
         importLatest()
-        XCTAssertTrue(app.staticTexts["Ingen fund på seneste foto"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Ingen fund på seneste vægfoto"].waitForExistence(timeout: 15))
+        tap("Åbn seneste gemte vægfoto")
+        XCTAssertTrue(app.buttons["Find flere dele"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        tap("Luk")
+        app.buttons.containing(.staticText, identifier: "Rumfotos (1)").firstMatch.tap()
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Ingen fund").firstMatch.waitForExistence(timeout: 5))
+        tap("Luk")
         tap("Gennemgå rum")
         XCTAssertTrue(app.staticTexts["Ingen dele registreret"].exists)
         app.buttons.containing(.staticText, identifier: "Rumfotos").firstMatch.tap()
@@ -484,6 +501,10 @@ final class PhotoImportTests: XCTestCase {
         tap("Fortsæt registrering i rummet")
         XCTAssertTrue(app.staticTexts["Rumfotos (2)"].exists)
         XCTAssertTrue(app.staticTexts["Seneste foto · Mærkeplade"].exists)
+        tap("Åbn seneste gemte vægfoto")
+        XCTAssertTrue(app.staticTexts["Vægfoto · Foto 1 i Rum 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Find flere dele"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        tap("Luk")
         tap("Gennemgå rum")
         tap("part-F-001")
         app.swipeUp()

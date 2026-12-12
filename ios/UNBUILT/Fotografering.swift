@@ -24,6 +24,7 @@ struct PhotoAcquisition: View {
     var roomID: UUID?
     var takeCameraRequest: () -> Bool = { false }
     let save: (AcquiredPhoto, String?) async throws -> Void
+    @Environment(\.dynamicTypeSize) private var size
     @State private var camera: CameraOpening?
     @State private var files = false
     @State private var picker: PhotosPickerItem?
@@ -31,23 +32,37 @@ struct PhotoAcquisition: View {
     @State private var error: String?
 
     var body: some View {
+        let cameraAvailable = offersCamera && RearPhotoCamera.device != nil
         VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                if offersCamera && RearPhotoCamera.device != nil {
-                    ActionButton("Tag foto", .camera) { Task { await openCamera(.manual) } }
+            ActionGroup {
+                if cameraAvailable {
+                    ActionButton("Tag foto", .primary, systemImage: "camera.fill") { Task { await openCamera(.manual) } }
                 }
-                PhotosPicker(selection: $picker, matching: .images, preferredItemEncoding: .current) {
-                    Label("Vælg foto", systemImage: "photo.on.rectangle").frame(maxWidth: .infinity, minHeight: 46)
-                        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.8), lineWidth: 0.8) }
+                HStack(spacing: 10) {
+                    PhotosPicker(selection: $picker, matching: .images, preferredItemEncoding: .current) {
+                        Group {
+                            if cameraAvailable && !size.isAccessibilitySize {
+                                Image(systemName: "photo.on.rectangle").frame(width: 52)
+                            } else {
+                                Label("Vælg foto", systemImage: "photo.on.rectangle").frame(maxWidth: .infinity)
+                            }
+                        }
+                        .font(.headline).frame(minHeight: 52).contentShape(Rectangle())
+                        .foregroundStyle(cameraAvailable ? Palette.ink : Palette.buttonText)
+                        .background(cameraAvailable ? Palette.search : Palette.brown, in: RoundedRectangle(cornerRadius: 9))
+                    }.accessibilityLabel("Vælg foto")
+                    Button { files = true } label: {
+                        Image(systemName: "folder").font(.headline)
+                            .frame(minWidth: 52, minHeight: 52)
+                            .foregroundStyle(Palette.ink).background(Palette.search, in: RoundedRectangle(cornerRadius: 9))
+                    }.accessibilityLabel("Vælg billedfil")
                 }
-                Button { files = true } label: {
-                    Image(systemName: "folder").frame(width: 46, height: 46)
-                        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.8), lineWidth: 0.8) }
-                }.accessibilityLabel("Vælg billedfil")
             }.disabled(working)
-            if working { ProgressView("Behandler foto …").font(.footnote).tint(.white) }
-            if let error { Text(error).font(.footnote).accessibilityLabel("Fotofejl. " + error) }
+            if working { ProgressView("Behandler foto …").font(.footnote).tint(Palette.ink) }
         }
+        .alert("Fotofejl", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK") {}
+        } message: { Text(error ?? "") }
         .task {
             if takeCameraRequest() { await openCamera(.newRoom) }
         }

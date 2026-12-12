@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class FeltbesoegTests: XCTestCase {
     let app = XCUIApplication()
@@ -201,6 +202,42 @@ final class FeltbesoegTests: XCTestCase {
         XCTAssertTrue(app.buttons["Skovvang Skole"].wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 
+    func testProjektOgRumMedStorSkrift() {
+        tap("Skovvang Skole")
+        app.buttons.containing(.staticText, identifier: "Musiklokale").firstMatch.tap()
+        tap("Musiklokale")
+        let roomName = "Musiklokale mod skolegården"
+        app.textFields["Rumnavn"].typeText(" mod skolegården")
+        tap("Gem")
+        let title = app.buttons[roomName]
+        XCTAssertTrue(title.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let originalHeight = title.frame.height
+
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", UIContentSizeCategory.accessibilityExtraLarge.rawValue]
+        app.launch()
+        tap("resume-room")
+        XCTAssertTrue(title.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertGreaterThan(title.frame.height, originalHeight * 1.2, "Rumnavnet skal vises med større tekst")
+        XCTAssertLessThanOrEqual(app.buttons["back"].frame.maxY, title.frame.minY)
+        XCTAssertTrue(app.buttons["Vælg foto"].isHittable)
+        XCTAssertTrue(app.buttons["Vælg billedfil"].isHittable)
+        XCTAssertFalse(app.buttons["Vælg foto"].frame.intersects(app.buttons["Vælg billedfil"].frame))
+        capture("03b-stor-skrift-rum")
+        let review = app.buttons["Gennemgå rum"]
+        for _ in 0..<4 where !review.isHittable { app.swipeUp() }
+        XCTAssertTrue(review.isHittable)
+        XCTAssertTrue(app.buttons["Tilføj del"].isHittable)
+        XCTAssertLessThanOrEqual(review.frame.maxY, app.buttons["Vælg foto"].frame.minY)
+        capture("03c-stor-skrift-handlinger")
+        tap("Gennemgå rum")
+        XCTAssertTrue(app.staticTexts["room-documentation-progress"].waitForExistence(timeout: 5))
+        tap("back")
+        XCTAssertTrue(app.buttons["Nyt rum"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        capture("02b-stor-skrift-projekt")
+    }
+
     func testFeltbesoegOgAflevering() {
         XCTAssertTrue(app.buttons["Skovvang Skole"].waitForExistence(timeout: 4))
         capture("01-projekter")
@@ -208,7 +245,8 @@ final class FeltbesoegTests: XCTestCase {
         XCTAssertTrue(app.buttons["Nyt rum"].isHittable)
         capture("02-projekt")
         app.buttons.containing(.staticText, identifier: "Musiklokale").firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["2 mulige dele"].exists)
+        XCTAssertTrue(app.staticTexts["2 registreringer"].exists)
+        XCTAssertTrue(app.staticTexts["0 af 2 dokumenteret"].exists)
         capture("03-scan-rum")
         tap("Gennemgå rum")
         capture("04-rumgennemgang")
@@ -484,7 +522,7 @@ final class FeltbesoegTests: XCTestCase {
         app.textFields["Navn"].tap()
         app.textFields["Navn"].typeText("Ventil")
         tap("Gem")
-        XCTAssertTrue(app.staticTexts["1 mulig del"].exists)
+        XCTAssertTrue(app.staticTexts["1 registrering"].exists)
         tap("Gennemgå rum")
         tap("part-M-001")
         tap("Ret")
@@ -510,7 +548,7 @@ final class FeltbesoegTests: XCTestCase {
         tap("back")
         tap("Skovvang Skole")
         app.buttons.containing(.staticText, identifier: "Musiklokale").firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["2 mulige dele"].exists)
+        XCTAssertTrue(app.staticTexts["2 registreringer"].exists)
     }
 
     func testRegistreretHvidDoerFindesEfterGenstart() {
@@ -530,7 +568,7 @@ final class FeltbesoegTests: XCTestCase {
         color.tap()
         color.typeText("Hvid")
         tap("Gem")
-        XCTAssertTrue(app.staticTexts["1 mulig del"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["1 registrering"].waitForExistence(timeout: 4))
 
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }

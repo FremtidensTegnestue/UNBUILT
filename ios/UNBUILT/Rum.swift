@@ -6,56 +6,55 @@ private enum RoomSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
+private extension PhotoSelection {
+    init(original job: PhotoJob, number: Int, room: Room, pid: UUID) {
+        let kind = job.photo.partID.map { "Mærkeplade · " + $0 } ?? "Vægfoto"
+        self.init(job: job, pid: pid, caption: kind + " · Foto \(number) i " + room.name)
+    }
+}
+
 private struct CameraScene: View {
     let name: String
     let photo: String?
-    var actionLabel = "Vis dele i rummet"
     let openPhoto: () -> Void
     let rename: () -> Void
-    var deleteRoom: (() -> Void)?
+
     var body: some View {
-        ZStack(alignment: .top) {
-            Button(action: openPhoto) { Color.clear.contentShape(Rectangle()) }
-                .accessibilityLabel(actionLabel)
+        VStack(alignment: .leading, spacing: 12) {
+            Button(action: rename) {
+                Text(name).font(.custom("Georgia", size: 34, relativeTo: .largeTitle))
+                    .multilineTextAlignment(.leading).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }.accessibilityHint("Rediger rumnavn")
             if let photo {
-                VStack {
-                    Spacer()
-                    Text(photo.hasPrefix("originals/") ? "Gemt vægfoto" : "Eksempelfoto")
-                        .font(.caption.weight(.medium)).foregroundStyle(.white)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(.black.opacity(0.65), in: Capsule())
-                        .padding(.bottom, 20)
-                }.allowsHitTesting(false)
-            }
-            BackBar(light: true) {
-                if let deleteRoom {
-                    MoreMenu {
-                        Button("Omdøb rum", action: rename)
-                        Button("Slet rum", systemImage: "trash", role: .destructive, action: deleteRoom)
-                    }.background(.black.opacity(0.65), in: Circle())
+                let local = photo.hasPrefix("originals/")
+                Button(action: openPhoto) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Color.black.aspectRatio(1.6, contentMode: .fit)
+                            .overlay { DocPhoto(name: photo).scaledToFit().id(photo) }
+                            .accessibilityHidden(true)
+                        HStack(spacing: 8) {
+                            Label(local ? "Seneste vægfoto gemt" : "Eksempelfoto",
+                                  systemImage: local ? "checkmark.circle" : "photo")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer(minLength: 0)
+                            Image(systemName: "arrow.up.left.and.arrow.down.right").accessibilityHidden(true)
+                        }.foregroundStyle(Palette.brown)
+                    }.multilineTextAlignment(.leading).contentShape(Rectangle())
                 }
-            }.overlay {
-                Button(action: rename) {
-                    Text(name).font(.headline).multilineTextAlignment(.center)
-                        .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
-                }.frame(maxWidth: 170).accessibilityHint("Rediger rumnavn")
+                .accessibilityLabel(local ? "Åbn seneste gemte vægfoto" : "Åbn eksempelfoto")
+            } else {
+                VStack(spacing: 12) {
+                    Image(systemName: "viewfinder").font(.largeTitle).accessibilityHidden(true)
+                    Text("Tag eller vælg et vægfoto").font(.headline).multilineTextAlignment(.center)
+                }
+                .padding(20).frame(maxWidth: .infinity, minHeight: 160)
+                .foregroundStyle(Palette.secondary)
+                .background(Palette.search, in: RoundedRectangle(cornerRadius: 8))
             }
         }
-        .background {
-            GeometryReader { geo in
-                if let photo {
-                    DocPhoto(name: photo).aspectRatio(contentMode: .fill)
-                        .frame(width: geo.size.width, height: geo.size.height).clipped()
-                } else {
-                    VStack(spacing: 12) {
-                        Image(systemName: "viewfinder").font(.largeTitle)
-                        Text("Tag eller vælg et vægfoto").font(.subheadline)
-                    }.foregroundStyle(.white.opacity(0.75))
-                        .frame(width: geo.size.width, height: geo.size.height)
-                }
-            }.ignoresSafeArea(edges: .top)
-        }
+        .foregroundStyle(Palette.ink)
+        .padding(.top, 6)
     }
 }
 
@@ -65,77 +64,64 @@ struct ScanView: View {
     @Environment(FieldBook.self) private var book
     @Environment(Navigation.self) private var navigation
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var size
     @State private var sheet: RoomSheet?
+    @State private var selected: PhotoSelection?
     @State private var deletion: DeletionRequest?
     @State private var showFinds = false
     @State private var cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video)
+
     var body: some View {
-        let photos = PhotoJob.originals(in: book.photoJobs[room.id] ?? [])
-        let wall = photos.last { $0.task == PhotoAnalysis.detectionTask.task }
-        VStack(spacing: 0) {
-            CameraScene(name: room.name, photo: wall?.photo.assetPath ?? room.parts.first?.photo,
-                        actionLabel: photos.isEmpty ? "Vis dele i rummet" : "Åbn rumfotos", openPhoto: {
-                if photos.isEmpty { showFinds = true } else { sheet = .photos }
-            }, rename: { sheet = .name }, deleteRoom: { deletion = .room(room, in: pid) })
-                .padding(.bottom, -10)
-            VStack(spacing: 10) {
-                HStack {
-                    Text(room.parts.isEmpty ? "Ingen dele registreret" : "\(room.parts.count) mulig\(room.parts.count == 1 ? "" : "e") del\(room.parts.count == 1 ? "" : "e")")
-                        .font(.headline).monospacedDigit()
-                    Spacer()
-                    Button("Tilføj del") { sheet = .manual }.font(.body.weight(.medium))
-                        .padding(.horizontal, 12).frame(minHeight: 44)
-                        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.8), lineWidth: 0.8) }
-                }
-                if RoomScannerSheet.canOpen(supported: RoomScannerSheet.supported, authorization: cameraAuthorization) {
-                    ActionButton("Scan rum med LiDAR", .cameraOutline) { navigation.push(.roomScanner(pid, room.id)) }
-                }
-                if cameraAuthorization == .denied {
-                    Text("Kameraadgang er slået fra. Du kan fortsætte med gemte fotos eller tilføje en del selv.").font(.footnote)
-                    if let settings = URL(string: UIApplication.openSettingsURLString) {
-                        Link("Åbn Indstillinger", destination: settings).underline().frame(minHeight: 44)
-                    }
-                } else if cameraAuthorization == .restricted {
-                    Text("Kameraet er begrænset på denne iPhone. Du kan fortsætte med gemte fotos eller tilføje en del selv.").font(.footnote)
-                }
-                PhotoAcquisition(offersCamera: cameraAuthorization != .denied && cameraAuthorization != .restricted,
-                                 roomID: room.id, takeCameraRequest: {
-                    navigation.takeRoomCameraRequest(projectID: pid, roomID: room.id)
-                }) { photo, ext in
-                    try await book.ingest(photo.bytes, photoID: photo.id, projectID: pid, roomID: room.id,
-                                          fileExtension: ext, metadata: photo.metadata, depthSidecar: photo.depthSidecar)
-                }
-                PendingCaptureWarning(roomID: room.id)
-                if let last = photos.last {
-                    Button { sheet = .photos } label: {
-                        HStack {
-                            Image(systemName: "photo.stack")
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Rumfotos (\(photos.count))").font(.subheadline.weight(.semibold))
-                                if last.task == PhotoAnalysis.detectionTask.task {
-                                    Text(last.latestPhotoSummary(observation: book.photoResults[last.id])).font(.subheadline)
-                                } else {
-                                    Text(last.task == PhotoAnalysis.ocrTask.task ? "Seneste foto · Mærkeplade" : "Seneste foto · Overflade").font(.subheadline)
-                                }
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote)
-                        }.multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(Rectangle())
-                    }
-                }
-                if book.project(pid)?.isExample == true && room.parts.isEmpty && photos.isEmpty {
-                    ActionButton("Registrér eksempel", .cameraOutline) { book.addExamples(pid, room.id) }
-                }
-                ActionButton("Gennemgå rum", .camera) {
-                    if book.updateRoom(pid, room.id, { $0.ongoing = false }) {
-                        navigation.replace(.review(pid, room.id))
-                    }
+        let jobs = book.photoJobs[room.id] ?? []
+        let photos = PhotoJob.originals(in: jobs)
+        let wallIndex = photos.lastIndex { $0.task == PhotoAnalysis.detectionTask.task && $0.photo.partID == nil }
+        let wall = wallIndex.map { photos[$0] }
+        let example = book.project(pid)?.isExample == true
+        let sample = example ? room.parts.first { $0.photo?.hasPrefix("originals/") == false } : nil
+        Page {
+            BackBar {
+                MoreMenu {
+                    Button("Omdøb rum") { sheet = .name }
+                    Button("Slet rum", systemImage: "trash", role: .destructive) { deletion = .room(room, in: pid) }
                 }
             }
-            .foregroundStyle(.white).padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 12)
-            .background(Palette.tray, in: UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12))
-        }.background(Palette.tray.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        } content: {
+            CameraScene(name: room.name, photo: wall?.photo.assetPath ?? sample?.photo, openPhoto: {
+                if let wallIndex {
+                    selected = PhotoSelection(original: photos[wallIndex], number: wallIndex + 1, room: room, pid: pid)
+                } else if let sample, let name = sample.photo {
+                    selected = PhotoSelection(example: name, caption: "Eksempelfoto · " + room.name,
+                                              source: sample, roomID: room.id, pid: pid)
+                }
+            }, rename: { sheet = .name })
+            if let wall {
+                Text(wall.latestPhotoSummary(observation: book.photoResults[wall.id], wallPhoto: true))
+                    .font(.body).padding(.top, 6)
+            }
+            PendingCaptureWarning(roomID: room.id)
+            Divider().padding(.top, 16)
+            if let last = photos.last {
+                photoListButton(last: last, count: photos.count, analysis: DeliveryAnalysis(jobs))
+                Divider()
+            }
+            roomProgress
+            if example && room.parts.isEmpty && photos.isEmpty {
+                Button("Registrér eksempel") { book.addExamples(pid, room.id) }
+                    .foregroundStyle(Palette.brown).frame(minHeight: 48)
+            }
+            cameraAccess
+            if size.isAccessibilitySize { roomActions }
+        } footer: {
+            if !size.isAccessibilitySize { roomActions }
+            PhotoAcquisition(offersCamera: cameraAuthorization != .denied && cameraAuthorization != .restricted,
+                             roomID: room.id, takeCameraRequest: {
+                navigation.takeRoomCameraRequest(projectID: pid, roomID: room.id)
+            }) { photo, ext in
+                try await book.ingest(photo.bytes, photoID: photo.id, projectID: pid, roomID: room.id,
+                                      fileExtension: ext, metadata: photo.metadata, depthSidecar: photo.depthSidecar)
+            }
+        }
+        .fullScreenCover(item: $selected) { photo in PhotoView(photo: photo) }
         .confirmingDeletion($deletion)
         .onAppear { cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video) }
         .onChange(of: scenePhase) { _, phase in
@@ -158,6 +144,90 @@ struct ScanView: View {
             }
         }
     }
+
+    private func photoListButton(last: PhotoJob, count: Int, analysis: DeliveryAnalysis) -> some View {
+        Button { sheet = .photos } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "photo.stack").accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Rumfotos (\(count))").font(.headline)
+                    if last.task != PhotoAnalysis.detectionTask.task {
+                        Text(last.task == PhotoAnalysis.ocrTask.task ? "Seneste foto · Mærkeplade" : "Seneste foto · Overflade")
+                            .foregroundStyle(Palette.secondary)
+                    }
+                    let waiting = analysis.pending + analysis.running
+                    if waiting > 0 {
+                        Text(waiting == 1 ? "1 analyse i gang eller i kø" : "\(waiting) analyser i gang eller i kø")
+                    }
+                    if analysis.retryable > 0 {
+                        Label(analysis.retryable == 1 ? "1 analyse mislykkedes. Prøv igen" :
+                                "\(analysis.retryable) analyser mislykkedes. Prøv igen", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(Palette.brown)
+                    }
+                }.font(.subheadline)
+                Spacer(minLength: 0)
+                Chevron()
+            }
+            .padding(.vertical, 8).frame(minHeight: 54).multilineTextAlignment(.leading).contentShape(Rectangle())
+        }
+    }
+
+    @ViewBuilder private var roomProgress: some View {
+        if room.parts.isEmpty {
+            Text("Ingen dele registreret").foregroundStyle(Palette.secondary).padding(.vertical, 16)
+        } else {
+            let status = book.documentation(for: room)
+            Button { showFinds = true } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "list.bullet").accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(status.totalCount == 1 ? "1 registrering" : "\(status.totalCount) registreringer").font(.headline)
+                        Text("\(status.documentedCount) af \(status.totalCount) dokumenteret")
+                            .font(.subheadline).foregroundStyle(Palette.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Chevron()
+                }
+                .multilineTextAlignment(.leading).monospacedDigit()
+                .padding(.vertical, 12).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("Vis dele i rummet")
+            .accessibilityHint("Vis dele i rummet")
+        }
+    }
+
+    @ViewBuilder private var cameraAccess: some View {
+        if cameraAuthorization == .denied {
+            Text("Kameraadgang er slået fra. Du kan fortsætte med gemte fotos eller tilføje en del selv.").font(.footnote)
+            if let settings = URL(string: UIApplication.openSettingsURLString) {
+                Link("Åbn Indstillinger", destination: settings).underline().frame(minHeight: 44)
+            }
+        } else if cameraAuthorization == .restricted {
+            Text("Kameraet er begrænset på denne iPhone. Du kan fortsætte med gemte fotos eller tilføje en del selv.").font(.footnote)
+        }
+    }
+
+    private var roomActions: some View {
+        VStack(spacing: 10) {
+            ActionGroup {
+                Button { sheet = .manual } label: {
+                    Label("Tilføj del", systemImage: "plus")
+                        .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+                }
+                if RoomScannerSheet.canOpen(supported: RoomScannerSheet.supported, authorization: cameraAuthorization) {
+                    Button { navigation.push(.roomScanner(pid, room.id)) } label: {
+                        Label("Scan rum med LiDAR", systemImage: "viewfinder")
+                            .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+                    }
+                }
+            }.font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+            ActionButton("Gennemgå rum", .outline, systemImage: "checklist") {
+                if book.updateRoom(pid, room.id, { $0.ongoing = false }) {
+                    navigation.replace(.review(pid, room.id))
+                }
+            }
+        }
+    }
 }
 
 private struct PendingCaptureWarning: View {
@@ -169,11 +239,11 @@ private struct PendingCaptureWarning: View {
     var body: some View {
         let count = book.pendingCaptures.filter { $0.roomID == roomID }.count
         if count > 0 {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                ActionGroup {
                     Label(count == 1 ? "Et foto er ikke gemt færdigt." : "\(count) fotos er ikke gemt færdigt.",
                           systemImage: "exclamationmark.triangle")
-                    Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Button("Prøv igen") {
                         retrying = true
                         error = nil
@@ -186,10 +256,10 @@ private struct PendingCaptureWarning: View {
                                 }
                             } catch { self.error = error.localizedDescription }
                         }
-                    }.disabled(retrying).frame(minHeight: 44)
+                    }.fontWeight(.semibold).disabled(retrying).frame(minHeight: 48)
                 }
                 if let error { Text(error).font(.footnote) }
-            }.font(.subheadline)
+            }.font(.subheadline).foregroundStyle(Palette.brown).padding(.top, 8)
         }
     }
 }
@@ -216,19 +286,21 @@ extension PhotoJob {
         task == PhotoAnalysis.detectionTask.task || task == PhotoAnalysis.ocrTask.task
     }
 
-    func latestPhotoSummary(observation: PhotoObservation?) -> String {
+    func latestPhotoSummary(observation: PhotoObservation?, wallPhoto: Bool = false) -> String {
+        let subject = wallPhoto ? "vægfoto" : "foto"
         switch state {
-        case .pending: return "Seneste foto afventer analyse"
-        case .running: return "Analyserer seneste foto …"
+        case .pending: return "Seneste \(subject) afventer analyse"
+        case .running: return "Analyserer seneste \(subject) …"
         case .retryable: return "Analyse afbrudt"
         case .done:
             guard let observation, observation.id == id, observation.job.photo.id == photo.id,
                   observation.result.schema == PhotoAnalysis.detectionsSchema,
                   let detections = try? observation.result.decode([Detection].self) else {
-                return "Resultatet for seneste foto er utilgængeligt"
+                return "Resultatet for seneste \(subject) er utilgængeligt"
             }
-            guard !detections.isEmpty else { return "Ingen fund på seneste foto" }
-            return "Seneste foto · " + Detection.countedNames(detections).joined(separator: " · ")
+            guard !detections.isEmpty else { return "Ingen fund på seneste \(subject)" }
+            let heading = wallPhoto ? "Billedforslag" : "Seneste foto"
+            return heading + " · " + Detection.countedNames(detections).joined(separator: " · ")
         }
     }
 }
@@ -517,6 +589,7 @@ private struct RoomPhotos: View {
     let pid: UUID
     let room: Room
     @Environment(FieldBook.self) private var book
+    @Environment(\.dynamicTypeSize) private var size
     @State private var selected: PhotoSelection?
     private func selection(for job: PhotoJob, number: Int) -> PhotoSelection {
         if job.task == SurfaceModel.task.task,
@@ -525,44 +598,56 @@ private struct RoomPhotos: View {
             return PhotoSelection(example: name, caption: "Eksempelfoto · " + source.id + " · " + room.name,
                                   source: source, roomID: room.id, pid: pid)
         }
-        let kind = job.photo.partID.map { "Mærkeplade · " + $0 } ?? "Vægfoto"
-        return PhotoSelection(job: job, pid: pid, caption: kind + " · Foto \(number) i " + room.name)
+        return PhotoSelection(original: job, number: number, room: room, pid: pid)
     }
 
     var body: some View {
         Page {
             SheetHeading(title: "Rumfotos")
         } content: {
-            let jobs = PhotoJob.originals(in: book.photoJobs[room.id] ?? [])
+            let all = book.photoJobs[room.id] ?? []
+            let jobs = PhotoJob.originals(in: all)
+            let outstanding = Dictionary(grouping: all.filter { $0.state != .done }, by: { $0.photo.id })
             PendingCaptureWarning(roomID: room.id)
             if jobs.isEmpty {
                 Text("Ingen rumfotos").foregroundStyle(Palette.secondary).padding(.vertical, 16)
             }
-            ForEach(Array(jobs.enumerated()), id: \.element.photo.id) { index, job in
-                let photo = selection(for: job, number: index + 1)
-                Button { selected = photo } label: {
-                    HStack {
-                        DocPhoto(name: job.photo.assetPath).aspectRatio(contentMode: .fill)
-                            .frame(width: 92, height: 74).clipped()
-                        VStack(alignment: .leading) {
-                            Text(photo.caption).font(.headline)
-                            if job.state == .done {
-                                if job.task == PhotoAnalysis.ocrTask.task {
-                                    Text(book.lines(for: job).isEmpty ? "Ingen tekst fundet" : "Tekst genkendt")
-                                } else if job.task == SurfaceModel.task.task {
-                                    Text("Undersøgt udsnit")
-                                } else {
-                                    let count = (try? book.photoResults[job.id]?.result.decode([Detection].self).count) ?? 0
-                                    Text(count == 0 ? "Ingen fund" : "\(count) fund")
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(jobs.enumerated()), id: \.element.photo.id) { index, job in
+                    let photo = selection(for: job, number: index + 1)
+                    Button { selected = photo } label: {
+                        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                                                            : AnyLayout(HStackLayout(spacing: 12))
+                        layout {
+                            DocPhoto(name: photo.name).scaledToFit()
+                                .frame(width: 92, height: 74).accessibilityHidden(true)
+                            VStack(alignment: .leading) {
+                                Text(photo.caption).font(.headline)
+                                if job.state == .done {
+                                    if job.task == PhotoAnalysis.ocrTask.task {
+                                        Text(book.lines(for: job).isEmpty ? "Ingen tekst fundet" : "Tekst genkendt")
+                                    } else if job.task == SurfaceModel.task.task {
+                                        Text("Undersøgt udsnit")
+                                    } else {
+                                        if let count = try? book.photoResults[job.id]?.result.decode([Detection].self).count {
+                                            Text(count == 0 ? "Ingen fund" : "\(count) fund")
+                                        } else {
+                                            Text("Analysen er utilgængelig")
+                                        }
+                                    }
                                 }
-                            }
-                        }.font(.subheadline)
-                        Spacer()
-                        Chevron()
-                    }.padding(.vertical, 8).contentShape(Rectangle())
+                            }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                            if !size.isAccessibilitySize { Chevron() }
+                        }.multilineTextAlignment(.leading).padding(.vertical, 12).contentShape(Rectangle())
+                    }
+                    ForEach(outstanding[job.photo.id] ?? []) { analysis in
+                        if analysis.task == SurfaceModel.task.task {
+                            Text("Overflade").font(.subheadline.weight(.semibold))
+                        }
+                        PhotoJobState(job: analysis)
+                    }
+                    Divider()
                 }
-                PhotoJobState(job: job)
-                Divider()
             }
         } footer: { EmptyView() }
         .fullScreenCover(item: $selected) { photo in PhotoView(photo: photo) }
