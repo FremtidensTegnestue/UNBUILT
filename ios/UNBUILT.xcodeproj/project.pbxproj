@@ -12,6 +12,7 @@
 		05A19EFC47AE96AD5C8C7C40 /* LivePartPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9E8F398D03BC6FC99339E9C /* LivePartPreviewTests.swift */; };
 		075ABCCBF45E9E2BD3350E6F /* UNBUILTApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A5ACE965166DF7127E62CFB /* UNBUILTApp.swift */; };
 		0ABDAFBFBD89F900B6577D28 /* SpatialEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68BCCD74660BF5417E766745 /* SpatialEvidence.swift */; };
+		ECCFD6D40224E991D7754003 /* ExportCatalogue.swift in Sources */ = {isa = PBXBuildFile; fileRef = C98BD1910FD838C4837FC0B4 /* ExportCatalogue.swift */; };
 		0F977E05F6458AA3A61044DF /* ExportPackage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95C268F6657168C53D3148DC /* ExportPackage.swift */; };
 		103B2B14EB4CDF6120656E95 /* OpenImagesDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB74B2E34800CECEE41A589B /* OpenImagesDetector.swift */; };
 		1265462359E2E5688B0673FF /* Feltbog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A43BAEFC0154B448276E1503 /* Feltbog.swift */; };
@@ -134,6 +135,7 @@
 		8A38BEB71F4C5C3F9BBDFF96 /* BuildingParts.mlpackage */ = {isa = PBXFileReference; path = BuildingParts.mlpackage; sourceTree = "<group>"; };
 		8DD51C14FED7792D3C57534E /* ExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportTests.swift; sourceTree = "<group>"; };
 		909BFF5C86EB9E9118132B6C /* radiator-door-thumb.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "radiator-door-thumb.jpg"; sourceTree = "<group>"; };
+		C98BD1910FD838C4837FC0B4 /* ExportCatalogue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportCatalogue.swift; sourceTree = "<group>"; };
 		95C268F6657168C53D3148DC /* ExportPackage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportPackage.swift; sourceTree = "<group>"; };
 		9BABE8C18E67697B27B18AFF /* skolestue.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = skolestue.jpg; sourceTree = "<group>"; };
 		9CFEF16F18062255FD991564 /* UNBUILTUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = UNBUILTUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -171,6 +173,7 @@
 				1ABBEF3651865620562BC9EF /* ArchiveNavigation.swift */,
 				4CAB928217F4DA90C349B484 /* Assets.xcassets */,
 				4A8DCB5E9ED0FE7539FE4E78 /* Bygningsdel.swift */,
+				C98BD1910FD838C4837FC0B4 /* ExportCatalogue.swift */,
 				95C268F6657168C53D3148DC /* ExportPackage.swift */,
 				A43BAEFC0154B448276E1503 /* Feltbog.swift */,
 				1B23C7CFE94D0ABAA705D375 /* FeltbogUI.swift */,
@@ -490,6 +493,7 @@
 				2C490EECF811E6D59C35B02B /* BuildingParts.mlpackage in Sources */,
 				859BB8CEAEDF4D6C4ECF03EE /* Bygningsdel.swift in Sources */,
 				7ACF5AA6E7B6BD57796A105F /* DMS46.mlpackage in Sources */,
+				ECCFD6D40224E991D7754003 /* ExportCatalogue.swift in Sources */,
 				0F977E05F6458AA3A61044DF /* ExportPackage.swift in Sources */,
 				1265462359E2E5688B0673FF /* Feltbog.swift in Sources */,
 				BD03F811A322FFC1C1C1CBCA /* FeltbogUI.swift in Sources */,

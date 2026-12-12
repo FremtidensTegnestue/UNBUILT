@@ -77,6 +77,13 @@ final class ExportTests: XCTestCase {
         XCTAssertTrue(reports.html.contains("<dt>Synlig farve</dt><dd>Hvid · Foreslået fra foto</dd>"))
         XCTAssertTrue(reports.html.contains("<summary>Kilderegistrering · " + secondary + "</summary>"))
         XCTAssertTrue(reports.html.contains("<dt>Synlig farve</dt><dd>Grå · Angivet af registrant</dd>"))
+        let grouped = try article(in: reports.html, room: room.id, id: part.part.id)
+        XCTAssertTrue(grouped.contains("data-color=\"Grå\""))
+        XCTAssertTrue(grouped.contains("Forskelle mellem kilder"))
+        XCTAssertTrue(grouped.contains("Tekstforslag · OCR · \(secondary)"))
+        XCTAssertTrue(grouped.contains("<li>Maskinens tekst</li>"))
+        XCTAssertTrue(reports.html.contains("Afviste forslag"))
+        XCTAssertTrue(reports.html.contains("href=\"fotos/skolestue.jpg\""))
         XCTAssertTrue(reports.csv.contains("R-014 · Hvid · Foreslået fra foto | R-015 · Grå · Angivet af registrant"))
         let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/R-014.json") })
         let passport = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
@@ -111,6 +118,7 @@ final class ExportTests: XCTestCase {
         let unresolved = "M-001 · Breddens målemetode er uafklaret"
         XCTAssertTrue(reports.html.contains("<dd>81 cm · Målemetode ikke angivet</dd>"))
         XCTAssertTrue(reports.html.contains(unresolved))
+        XCTAssertTrue(reports.html.contains("data-width=\"method_unverified\" data-cm=\"\""))
         XCTAssertTrue(reports.csv.contains("\"81.0\",\"Målemetode ikke angivet\""))
         XCTAssertTrue(reports.csv.contains(unresolved))
         let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/M-001.json") })
@@ -129,7 +137,18 @@ final class ExportTests: XCTestCase {
         add(attachment)
     }
 
-    private func archivedReports(_ project: Project, roomID: UUID, motor: LocalMotor,
+    private func article(in html: String, room: UUID, id: String) throws -> String {
+        let articles = html.components(separatedBy: "<article ").dropFirst().map {
+            $0.components(separatedBy: "</article>")[0]
+        }
+        let matches = articles.filter {
+            $0.contains("data-room-id=\"\(room.uuidString)\"") && $0.contains("data-id=\"\(id)\"")
+        }
+        XCTAssertEqual(matches.count, 1, id)
+        return try XCTUnwrap(matches.first)
+    }
+
+    private func archivedReports(_ project: Project, roomID: UUID?, motor: LocalMotor,
                                  name: String, registeredBy: String = "") throws -> ExportReports {
         _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
         let staging = directory.appendingPathComponent(name + ".partial")
@@ -144,6 +163,69 @@ final class ExportTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         return reports
+    }
+
+    func testOfflineCatalogueScopesIdenticalIDsAndSeparatesUnverifiedWidths() throws {
+        let motor = try LocalMotor(directory: directory)
+        func door(_ id: String, _ name: String, _ width: Double?, _ method: String = "Målt med målebånd") -> Part {
+            Part(id: id, name: name, wall: "Sydvæg", position: "Ved gangen", kind: "Dør", width: width,
+                 widthSource: method, condition: "Slid ved grebet", colorOverride: "Hvid", requiresControlWidth: true)
+        }
+        let roomID = UUID(), photoID = UUID()
+        let original = try XCTUnwrap(Bundle.main.url(forResource: "skolestue", withExtension: "jpg"))
+        try motor.captureOriginal(Data(contentsOf: original), photoID: photoID, roomID: roomID,
+                                  fileExtension: "jpg", contentType: "public.jpeg", tasks: [PhotoAnalysis.detectionTask])
+        let path = try XCTUnwrap(motor.jobs(roomID: roomID).first?.photo.assetPath)
+        let wood = Part(id: "D-003", name: "Fyldningsdør", wall: "Vestvæg", position: "Til højre for vinduet",
+                        kind: "Dør", width: 89.5, widthSource: "Målt med laser", condition: "Små ridser",
+                        photo: path, colorOverride: "Brun")
+        let marked = DocumentationMark(partID: wood.id, original: DocumentationPhoto(sourceID: wood.id, photoID: photoID),
+                                       controlWidth: nil, plate: nil)
+        let radiator = Part(id: "R-001", name: "Radiator under vinduet", wall: "Vestvæg", position: "Ved fyldningsdøren",
+                            kind: "Radiator", typeSource: "Billedforslag", condition: "Ikke vurderet",
+                            photo: path, needsPlate: true, photoColor: "Hvid")
+        let handle = Part(id: "G-001", name: "Greb ved døren", wall: "Sydvæg", position: "Mod depot",
+                          kind: "Dørgreb", condition: "God", colorOverride: "Hvid")
+        let narrow = door("D-001", "Dør til depot", 79)
+        var exact = door("D-002", "Dør til café", 80)
+        exact.note = "Karm \"A\" & B · </script><img src=x onerror=alert(1)>"
+        let hall = Room(id: roomID, name: "Sal & foyer", parts: [wood, radiator, narrow, exact, handle],
+                        documentationMarks: [marked])
+        let wide = door("D-001", "Dør til møderum", 81, "Målt med laser")
+        let estimate = door("D-002", "Dør til kontor", 94, "Estimat · RoomPlan")
+        let unknown = door("D-003", "Dør ved trappen", nil, Part.unspecifiedWidthMethod)
+        let conflict = door("D-004", "Dør til arkiv", 87)
+        let alias = door("M-401", "Arkivdør", 86, "Målt med laser")
+        let linked = RoomIdentity(groups: [[conflict.id, alias.id]], linkedSources: [alias])
+        let office = Room(name: "Administration", parts: [wide, estimate, unknown, conflict], identity: linked)
+        let project = Project(name: "Kastaniegården · hus B", rooms: [hall, office])
+        let reports = try archivedReports(project, roomID: nil, motor: motor, name: "Kastaniegaarden",
+                                          registeredBy: "Ida Møller")
+        let html = reports.html
+        XCTAssertEqual(html.components(separatedBy: "<article ").count - 1, 9)
+        XCTAssertEqual(html.components(separatedBy: "<script>").count - 1, 1)
+        XCTAssertFalse(html.contains("<img src=x"))
+        XCTAssertTrue(html.contains("Karm &quot;A&quot; &amp; B · &lt;/script&gt;&lt;img src=x onerror=alert(1)&gt;"))
+        XCTAssertTrue(html.contains("Sal &amp; foyer"))
+        XCTAssertTrue(html.contains("Registreret af Ida Møller"))
+        let brown = try article(in: html, room: hall.id, id: wood.id)
+        XCTAssertTrue(brown.contains("data-status=\"documented\""))
+        XCTAssertTrue(brown.contains("href=\"\(path)\""))
+        XCTAssertTrue(brown.contains("src=\"\(path)\""))
+        for (room, part) in [(hall, narrow), (hall, exact), (office, wide)] {
+            let card = try article(in: html, room: room.id, id: part.id)
+            XCTAssertTrue(card.contains("data-kind=\"Dør\" data-color=\"Hvid\""))
+            XCTAssertTrue(card.contains("data-width=\"measured\" data-cm=\"\(try XCTUnwrap(part.width))\""))
+            XCTAssertTrue(card.contains("Intet foto"))
+        }
+        for (part, status) in [(estimate, "estimated"), (unknown, "unknown"), (conflict, "conflicting")] {
+            let card = try article(in: html, room: office.id, id: part.id)
+            XCTAssertTrue(card.contains("data-width=\"\(status)\" data-cm=\"\""))
+        }
+        let grouped = try article(in: html, room: office.id, id: conflict.id)
+        XCTAssertTrue(grouped.components(separatedBy: "<div class=\"frame\">")[0].contains(alias.id))
+        XCTAssertTrue(grouped.contains("M-401 · 86 cm · Målt med laser"))
+        XCTAssertTrue(grouped.contains("D-004 · 87 cm · Målt med målebånd"))
     }
 
     func testLinkedWidthsInDeliveryAndPassportsKeepBothSourcesAndOnlySettleAgreedControls() throws {
@@ -207,11 +289,10 @@ final class ExportTests: XCTestCase {
             XCTAssertEqual(try cell("Åbne spørgsmål"), conflict ? question : "")
             XCTAssertEqual(try cell("Uafklarede felter").contains("Modstridende kontrolmål"), conflict)
             XCTAssertFalse(try cell("Uafklarede felter").contains("Bredde "))
-            let article = try XCTUnwrap(reports.html.components(separatedBy: "<article>").first {
-                $0.hasPrefix("<h3>Dør · \(main.id)</h3>")
-            })
+            let article = try article(in: reports.html, room: room.id, id: main.id)
+            XCTAssertTrue(article.contains("<h3>Dør</h3>"))
             let text = conflict ? "Modstridende kontrolmål" : "81 cm · Målt med laser · \(other.id)"
-            XCTAssertTrue(article.components(separatedBy: "<details>")[0].contains("<dt>Bredde</dt><dd>\(text)</dd>"))
+            XCTAssertTrue(article.components(separatedBy: "<details")[0].contains("<dt>Bredde</dt><dd>\(text)</dd>"))
             XCTAssertTrue(article.contains("<summary>Kilderegistrering · \(main.id)</summary>"))
             XCTAssertTrue(article.contains("<summary>Kilderegistrering · \(other.id)</summary>"))
         }
@@ -322,7 +403,7 @@ final class ExportTests: XCTestCase {
             let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
             let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: room.id)
             let progress = "\(marked ? 1 : 0) af 2 registrerede dele dokumenteret"
-            XCTAssertTrue(reports.html.contains("<h2>Depot</h2><p>\(progress)</p>"))
+            XCTAssertTrue(reports.html.contains("<summary><span>Depot</span> · \(progress)</summary>"))
             let rows = reports.csv.components(separatedBy: "\r\n")
             XCTAssertTrue(rows[0].hasSuffix("\"Bekræftede billedforslag fra rumfoto\",\"Dokumentationsstatus\""))
             let decoded = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
@@ -333,11 +414,12 @@ final class ExportTests: XCTestCase {
                 (handle, .missingPhoto, "Mangler foto", surfaceCopy)
             ]
             for (part, status, label, photo) in expected {
-                let heading = "<h3>\(part.name) · \(part.id)</h3>"
-                let article = try XCTUnwrap(reports.html.components(separatedBy: "<article>").first { $0.hasPrefix(heading) })
+                let article = try article(in: reports.html, room: roomID, id: part.id)
                 let row = try XCTUnwrap(rows.first { $0.hasPrefix("\"Ejendom\",\"Depot\",\"\(part.id)\",") })
                 let record = try XCTUnwrap(records.first { $0.part.id == part.id })
-                XCTAssertTrue(article.hasPrefix(heading + "<p><strong>\(label)</strong></p>"))
+                let summary = article.components(separatedBy: "<details")[0]
+                XCTAssertTrue(summary.contains("<h3>\(part.name)</h3>"))
+                XCTAssertTrue(summary.contains("<code>\(part.id)</code><strong>\(label)</strong>"))
                 XCTAssertTrue(row.hasSuffix(",\"\(label)\""))
                 XCTAssertEqual(record.documentationStatus, status)
                 XCTAssertEqual(record.photos.compactMap(\.photoID), photo.map { [$0.id] } ?? [])
@@ -346,7 +428,7 @@ final class ExportTests: XCTestCase {
                 XCTAssertEqual(passport["canonicalID"] as? String, part.id)
                 XCTAssertEqual(passport["documentationStatus"] as? String, status.rawValue)
                 if let photo {
-                    XCTAssertTrue(article.contains("<a href=\"\(photo.assetPath)\">"))
+                    XCTAssertTrue(summary.contains("<a class=\"photo\" href=\"\(photo.assetPath)\""))
                     XCTAssertTrue(row.contains("\"\(photo.assetPath)\""))
                     let sources = try XCTUnwrap(passport["sources"] as? [[String: Any]])
                     let photos = try XCTUnwrap(sources.first?["photos"] as? [[String: Any]])
@@ -428,6 +510,8 @@ final class ExportTests: XCTestCase {
         let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
         let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: room.id)
         XCTAssertTrue(reports.html.contains("<strong>Afventer markering</strong>"))
+        XCTAssertFalse(reports.html.contains("Registreret af Ikke angivet"))
+        XCTAssertTrue(reports.html.contains("href=\"#sources\">\(room.openQuestions.count) åbne spørgsmål</a>"))
         XCTAssertTrue(reports.csv.contains(",\"Afventer markering\""))
         let files = reports.navigation
         let passports = files.filter { $0.path.contains("/dele/") }

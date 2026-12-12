@@ -115,7 +115,7 @@ enum ExportPackage {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let navigation = try ArchiveNavigation.files(manifest, snapshot: snapshot, roomID: roomID)
-        return ExportReports(html: html(manifest), csv: csv(manifest, rooms: snapshot.project.rooms),
+        return ExportReports(html: html(manifest, rooms: snapshot.project.rooms), csv: csv(manifest, rooms: snapshot.project.rooms),
                              json: String(decoding: try encoder.encode(manifest), as: UTF8.self),
                              navigation: navigation)
     }
@@ -247,7 +247,7 @@ enum ExportPackage {
         return unresolved
     }
 
-    private static func answer(_ value: DuplicateAnswer) -> String {
+    static func answer(_ value: DuplicateAnswer) -> String {
         switch value {
         case .same: "Samme del"
         case .different: "To forskellige dele"
@@ -255,7 +255,7 @@ enum ExportPackage {
         }
     }
 
-    private static func questionsByPart(in room: Room) -> [String: [String]] {
+    static func questionsByPart(in room: Room) -> [String: [String]] {
         var questions: [String: [String]] = [:]
         for source in room.plateQuestions {
             if let id = room.canonicalID(for: source.id) {
@@ -351,7 +351,7 @@ enum ExportPackage {
         return "\u{feff}" + rows.joined(separator: "\r\n")
     }
 
-    private static func sourceValue(_ field: String, _ p: Part) -> String {
+    static func sourceValue(_ field: String, _ p: Part) -> String {
         switch field {
         case "navn": p.name
         case "type": p.kind
@@ -365,100 +365,5 @@ enum ExportPackage {
         case "mærkeplade": p.plateAnswer ?? ""
         default: ""
         }
-    }
-
-    private static func escape(_ value: String) -> String {
-        value.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
-    }
-    private static func href(_ path: String) -> String {
-        let allowed = CharacterSet.alphanumerics.union(.init(charactersIn: "-_./~"))
-        return escape(path.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")
-    }
-    private static func link(_ path: String, _ caption: String) -> String {
-        "<a href=\"\(href(path))\">\(escape(caption))</a>"
-    }
-    private static func list(_ title: String, _ values: [String]) -> String {
-        guard !values.isEmpty else { return "" }
-        return "<h4>\(escape(title))</h4><ul>" + values.map { "<li>\(escape($0))</li>" }.joined() + "</ul>"
-    }
-    private static func sourceDetails(_ p: Part, width: String? = nil) -> String {
-        let fields = [("Navn", p.name), ("Væg", p.wall), ("Placering", p.position), ("Type", p.kind + " · " + p.typeSource),
-                      ("Bredde", width ?? p.widthText + (p.width == nil ? "" : " · " + p.widthSource)), ("Tilstand", p.condition),
-                      ("Synlig farve", p.visibleColor?.description ?? "Ukendt"),
-                      ("Note", p.note), ("Mærkeplade · angivet af registrant", p.plateAnswer ?? ""),
-                      ("Bekræftet billedforslag", p.photoConfirmation?.description ?? "")]
-        return "<dl>" + fields.filter { !$0.1.isEmpty }.map { "<dt>\(escape($0.0))</dt><dd>\(escape($0.1))</dd>" }.joined() + "</dl>"
-    }
-    private static func html(_ manifest: Manifest) -> String {
-        var document = """
-        <!doctype html><html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>\(escape(manifest.project)) · UNBUILT</title>
-        <style>body{font:17px/1.5 system-ui;color:#20211e;background:#fafbf9;max-width:52rem;margin:auto;padding:2rem 1rem}
-        article{border-top:1px solid #ccc;padding:1rem 0}figure{display:inline-block;margin:.5rem}img{max-width:100%;height:13rem;object-fit:contain}
-        figcaption,small{color:#555950}a{color:#765d40}dd{margin:0 0 .4rem}dt{font-weight:bold}li{overflow-wrap:anywhere}</style>
-        <h1>\(escape(manifest.project))</h1><p>UNBUILT by Fremtidens Tegnestue<br>Registreret af: \(escape(manifest.registeredBy))</p>
-        <nav>\(link("dele.csv", "Dele (CSV)")) · \(link("dele.json", "Dele (JSON)")) · \(link("evidens.json", "Kildedata og analysejob (JSON)"))</nav>
-        """
-        for room in manifest.rooms {
-            document += "<h2>\(escape(room.name))</h2><p>\(room.documentationProgress)</p>"
-            document += list("Åbne spørgsmål", room.openQuestions)
-            document += list("Dubletvurdering", room.decisions.map { $0.pair.display + " · " + answer($0.answer) })
-            for record in room.parts {
-                let p = record.part
-                document += "<article><h3>\(escape(p.name)) · \(escape(p.id))</h3>"
-                let width = record.resolvedWidth?.detail(includeSource: record.sources.count > 1)
-                document += "<p><strong>\(escape(record.documentationLabel))</strong></p>" + sourceDetails(p, width: width)
-                if let assessment = record.identityAssessment { document += "<p>" + escape(assessment) + "</p>" }
-                document += list("Forskelle mellem kilder", record.differingFields.map { field in
-                    field + ": " + record.sources.map { $0.id + " = " + sourceValue(field, $0) }.joined(separator: " / ")
-                })
-                document += list("Uafklarede felter", record.uncheckedFields)
-                for source in record.sources where record.sources.count > 1 {
-                    document += "<details><summary>Kilderegistrering · \(escape(source.id))</summary>\(sourceDetails(source))</details>"
-                }
-                for source in record.sources {
-                    if let ref = source.detection, let estimate = ref.detection.lidarFrontEstimate,
-                       let photo = record.photos.first(where: { $0.photoID == ref.photoID }) {
-                        document += "<p><strong>LiDAR-estimat · bredde × højde</strong><br>" + escape(estimate.dimensions)
-                            + " · " + escape(source.id) + " · " + link(photo.path, ref.photoSource) + "</p>"
-                    }
-                }
-                for photo in record.photos {
-                    let caption = escape(photo.caption)
-                    let image = ["jpg", "jpeg", "png", "gif", "webp"].contains((photo.path as NSString).pathExtension.lowercased())
-                        ? "<img loading=\"lazy\" src=\"\(href(photo.path))\" alt=\"\(caption)\">" : caption
-                    document += "<figure><a href=\"\(href(photo.path))\">\(image)</a><figcaption>\(caption)</figcaption></figure>"
-                }
-                for surface in record.surfaces ?? [] {
-                    document += "<h4>Synlig overflade · " + escape(surface.sourceID) + "</h4><p>" + escape(surface.summary) + "</p><small>" + escape(surface.status) + "</small>"
-                    for observation in surface.suggestions {
-                        let status = observation.id == surface.confirmedJobID ? "Bekræftet forslag" : "Billedforslag"
-                        let crop = observation.crop
-                        document += """
-                        <figure><svg role="img" aria-label="Analyseret udsnit" width="160" height="160" viewBox="\(crop.x) \(crop.y) \(crop.side) \(crop.side)">
-                        <image href="\(href(observation.path))" width="\(crop.imageWidth)" height="\(crop.imageHeight)" /></svg>
-                        <figcaption>\(escape(status + " · " + observation.revision + " · " + observation.description))<br>
-                        \(link(observation.path, observation.photoID.uuidString)) · \(escape(crop.description))</figcaption></figure>
-                        """
-                    }
-                }
-                for ocr in record.ocr {
-                    document += list("Tekstforslag · OCR · " + ocr.sourceID, ocr.lines.map(\.text))
-                }
-                document += "</article>"
-            }
-            if !room.excludedSources.isEmpty {
-                document += list("Afviste forslag", room.excludedSources.map { $0.id + " · " + $0.name })
-                document += room.excludedPhotos.map { "<p>" + link($0.path, $0.caption) + "</p>" }.joined()
-            }
-            let files = room.originals.map(\.assetPath) + room.spatialFiles
-            if !files.isEmpty {
-                document += "<details><summary>Alle rumfiler (\(files.count))</summary><ul>"
-                document += files.map { "<li>" + link($0, $0) + "</li>" }.joined()
-                document += "</ul></details>"
-            }
-        }
-        return document + "</html>"
     }
 }
