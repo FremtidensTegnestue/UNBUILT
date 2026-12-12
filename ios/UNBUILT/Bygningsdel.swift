@@ -309,15 +309,10 @@ struct PartView: View {
         }
         let owner = visibleSources.count > 1 ? source.id : nil
         ForEach(jobs) { job in
-            NameplateResult(job: job, owner: owner, open: {
+            NameplateResult(job: job, source: source, owner: owner, open: {
                 photo = PhotoSelection(job: job, pid: pid, caption: "Mærkeplade · " + source.id)
-            }, confirm: { text in
-                book.updateRoom(pid, room.id) { stored in
-                    stored.changeSource(source.id) {
-                        $0.plateAnswer = text
-                        $0.plateConfirmationPhotoID = job.photo.id
-                    }
-                }
+            }, save: { answer in
+                book.savePlate(answer, for: job, projectID: pid)
             })
         }
         if source.platePhoto {
@@ -326,7 +321,8 @@ struct PartView: View {
             }
         }
         if let answer = source.plateAnswer {
-            let origin = source.plateConfirmationPhotoID == nil ? "Angivet af registrant" : "Bekræftet af registrant"
+            let confirmed = jobs.contains { source.confirmsPlate(photoID: $0.photo.id, lines: book.lines(for: $0)) }
+            let origin = confirmed ? "Bekræftet tekstforslag" : "Angivet af registrant"
             LineRow(title: "Mærkeplade", value: answer, bold: true,
                     source: [origin, owner].compactMap { $0 }.joined(separator: " · ")) { editField = "Mærkeplade"; edit = source }
         }
@@ -406,6 +402,7 @@ struct PartEditor: View {
     @State private var draft: Part
     @State private var width: String
     @State private var saveError: String?
+    @State private var replacingPlate = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
     @FocusState private var focused: String?
@@ -467,11 +464,16 @@ struct PartEditor: View {
             if let saveError { Text(saveError).font(.footnote).foregroundStyle(Palette.brown) }
             ActionGroup {
                 ActionButton("Annuller", .outline) { dismiss() }
-                ActionButton("Gem", action: commit).disabled(!valid)
+                ActionButton("Gem") {
+                    if original.plateAnswer != nil && original.plateAnswer != draft.plateAnswer {
+                        replacingPlate = true
+                    } else { commit() }
+                }.disabled(!valid)
             }.padding(.top, 12)
         }
         .presentationBackground(Palette.paper)
         .onAppear { focused = creating ? "Navn" : focusOn }
+        .confirmingPlateChange($replacingPlate, source: original, replacement: draft.plateAnswer, save: commit)
     }
 
     @ViewBuilder private var photoChoices: some View {
@@ -570,7 +572,8 @@ struct PartEditor: View {
             Text(label).font(.subheadline.weight(.semibold))
             TextField(label, text: value, prompt: Text(prompt).foregroundStyle(Palette.secondary), axis: axis)
                 .focused($focused, equals: label)
-                .textInputAutocapitalization(.sentences).submitLabel(next == nil ? .done : .next)
+                .textInputAutocapitalization(label == "Mærkeplade" ? .never : .sentences)
+                .autocorrectionDisabled(label == "Mærkeplade").submitLabel(next == nil ? .done : .next)
                 .onSubmit { focused = next }
                 .padding(.horizontal, 12).padding(.vertical, 9)
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
@@ -611,12 +614,44 @@ struct PartEditor: View {
     }
 }
 
+extension FieldBook {
+    func savePlate(_ answer: String, for job: PhotoJob, projectID: UUID) -> Bool {
+        guard let id = job.photo.partID, !answer.isEmpty,
+              case let .lines(lines) = photoResults[job.id]?.analysis else { return false }
+        let suggestion = lines.map(\.text).joined(separator: "\n")
+        return updateRoom(projectID, job.photo.roomID) { room in
+            room.changeSource(id) {
+                $0.plateAnswer = answer
+                $0.plateConfirmationPhotoID = answer == suggestion ? job.photo.id : nil
+            }
+        }
+    }
+}
+
+private extension View {
+    func confirmingPlateChange(_ presented: Binding<Bool>, source: Part, replacement: String?,
+                               save: @escaping () -> Void) -> some View {
+        alert("Erstat mærkepladens svar · " + source.id + "?", isPresented: presented) {
+            Button("Erstat svar", role: .destructive, action: save)
+            Button("Annuller", role: .cancel) {}
+        } message: {
+            Text("Gemt svar\n" + (source.plateAnswer ?? "") + "\n\nNyt svar\n" + (replacement ?? "Intet svar"))
+        }
+    }
+}
+
 private struct NameplateResult: View {
     let job: PhotoJob
+    let source: Part
     let owner: String?
     let open: () -> Void
-    let confirm: (String) -> Void
+    let save: (String) -> Bool
     @Environment(FieldBook.self) private var book
+    @State private var draft = ""
+    @State private var editing = false
+    @State private var replacing = false
+    @State private var replacingDraft = false
+
     var body: some View {
         LineRow(title: "Nærfoto", value: "Mærkeplade", bold: true, source: owner) { open() }
         if job.state == .done, case let .lines(lines) = book.photoResults[job.id]?.analysis {
@@ -624,15 +659,56 @@ private struct NameplateResult: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Tekstforslag · Apple Vision").font(.caption).foregroundStyle(Palette.secondary)
                 Text(text.isEmpty ? "Ingen tekst fundet" : text)
-                if !text.isEmpty {
-                    Button("Brug tekstforslag") { confirm(text) }
-                        .foregroundStyle(Palette.brown).frame(minHeight: 44)
-                }
+                ActionGroup {
+                    if !text.isEmpty && !source.confirmsPlate(photoID: job.photo.id, lines: lines) {
+                        Button("Brug tekstforslag") {
+                            if source.plateAnswer != nil { replacing = true }
+                            else { _ = save(text) }
+                        }.frame(minHeight: 44)
+                    }
+                    Button(text.isEmpty ? "Skriv tekst" : "Ret tekstforslag") {
+                        draft = text
+                        editing = true
+                    }.frame(minHeight: 44)
+                }.foregroundStyle(Palette.brown)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+            .confirmingPlateChange($replacing, source: source, replacement: text) { _ = save(text) }
+            .sheet(isPresented: $editing) { editor() }
             Divider()
         } else {
             PhotoJobState(job: job)
         }
+    }
+
+    private func editor() -> some View {
+        let answer = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        func commit() {
+            if save(answer) { editing = false }
+        }
+        return Page { EmptyView() } content: {
+            ReviewHeading(title: "Mærkeplade · " + source.id).padding(.top, 12)
+            ZoomPhoto(name: job.photo.assetPath, marks: []) { _ in }
+                .frame(height: 190).accessibilityLabel("Nærfoto · " + source.id)
+            Text("Dobbelttryk på fotoet for at zoome.").font(.footnote).foregroundStyle(Palette.secondary)
+                .padding(.vertical, 8)
+            Text("Tekst fra mærkepladen").font(.subheadline.weight(.semibold))
+            TextField("Tekst fra mærkepladen", text: $draft, axis: .vertical)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .lineLimit(1...8).padding(12).background(Palette.search, in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityIdentifier("plate-draft")
+            if let previous = source.plateAnswer {
+                Text("Gemt svar · " + previous).font(.subheadline).foregroundStyle(Palette.secondary).padding(.top, 10)
+            }
+        } footer: {
+            ActionGroup {
+                ActionButton("Annuller", .outline) { editing = false }
+                ActionButton("Gem") {
+                    if source.plateAnswer != nil { replacingDraft = true }
+                    else { commit() }
+                }.disabled(answer.isEmpty || answer == source.plateAnswer)
+            }
+        }
+        .confirmingPlateChange($replacingDraft, source: source, replacement: answer, save: commit)
     }
 }
 
@@ -651,6 +727,7 @@ struct CloseupView: View {
     }
     @State private var selected: SelectedPhoto?
     @State private var saving = false
+    @State private var replacingPlate = false
     @State private var error: String?
     private var canRequestPlateCheck: Bool {
         guard let room = book.room(pid, rid) else { return false }
@@ -688,10 +765,16 @@ struct CloseupView: View {
                         }
                     }
                 }
-                ActionButton(Part.unreadablePlateAnswer, .cameraOutline) { Task { await finish(unreadable: true) } }
+                ActionButton(Part.unreadablePlateAnswer, .cameraOutline) {
+                    if part.plateAnswer != nil { replacingPlate = true }
+                    else { Task { await finish(unreadable: true) } }
+                }
             }.disabled(saving).padding(.horizontal, 18).padding(.vertical, 12)
         }.foregroundStyle(.white).background(Palette.tray.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .confirmingPlateChange($replacingPlate, source: part, replacement: Part.unreadablePlateAnswer) {
+            Task { await finish(unreadable: true) }
+        }
     }
 
     @MainActor private func finish(unreadable: Bool = false) async {

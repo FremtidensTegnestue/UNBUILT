@@ -1,6 +1,12 @@
 import CryptoKit
 import Foundation
 
+extension Part {
+    func hasConfirmedPlate(in ocr: [ExportPackage.OCR]) -> Bool {
+        ocr.contains { $0.sourceID == id && confirmsPlate(photoID: $0.photoID, lines: $0.lines) }
+    }
+}
+
 /// A small reading layer over the frozen reports. Every JSON path starts at the archive root.
 enum ArchiveNavigation {
     struct File: Encodable {
@@ -112,6 +118,7 @@ enum ArchiveNavigation {
         }
         let condition = part.condition == "Ikke vurderet" || part.condition.isEmpty ? nil : part.condition
         let type = part.typeStatus
+        let confirmed = part.hasConfirmedPlate(in: ocr)
         return Source(id: part.id, name: part.name, wall: part.wall.isEmpty ? nil : part.wall,
                       position: part.position.isEmpty ? nil : part.position,
                       type: Field(value: type == .unknown ? nil : part.kind, status: type.rawValue, method: part.typeSource),
@@ -119,8 +126,9 @@ enum ArchiveNavigation {
                                    method: part.width == nil ? nil : part.widthSource, unit: "cm",
                                    photoID: part.widthSource == Part.lidarWidthMethod ? part.detection?.photoID : nil),
                       condition: Field(value: condition, status: condition == nil ? "unknown" : "recorded"),
-                      nameplate: Field(value: part.plateAnswer, status: part.plateAnswer == nil ? "unknown" : "human_reported",
-                                       photoID: part.plateConfirmationPhotoID),
+                      nameplate: Field(value: part.plateAnswer,
+                                       status: part.plateAnswer == nil ? "unknown" : confirmed ? "human_confirmed" : "human_reported",
+                                       photoID: confirmed ? part.plateConfirmationPhotoID : nil),
                       visibleColor: Field(value: part.visibleColor?.value, status: part.visibleColor?.origin.rawValue ?? "unknown",
                                           method: part.visibleColor?.origin.label),
                       visibleSurface: surface, note: part.note.isEmpty ? nil : part.note,

@@ -629,21 +629,7 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertTrue(app.buttons["Find flere dele"].exists)
     }
 
-    @MainActor func testImportFindsObjectsReadsIndependentLabelAndReopensOriginals() throws {
-        continueAfterFailure = false
-        app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
-        app.launch()
-        let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
-        try addTestPhoto(Data(contentsOf: wall))
-        tap("Stationshuset")
-        tap("Nyt rum")
-        importLatest()
-        let count = try musicRoomSuggestionCount()
-        tap("Gennemgå rum")
-        tap("part-F-001")
-        tap("Åbn vægfoto")
-        tap("Luk")
-
+    @MainActor private func readNameplate() throws {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let label = UIGraphicsImageRenderer(size: CGSize(width: 940, height: 255), format: format).pngData { context in
@@ -654,17 +640,99 @@ final class PhotoImportTests: XCTestCase {
             ])
         }
         try addTestPhoto(label)
-        tap("more")
-        tap("Tag nærfoto")
+        menu("Tag nærfoto")
         importLatest()
         tap("Brug foto")
         XCTAssertTrue(app.staticTexts["TYPE ZB 9137"].waitForExistence(timeout: 20), app.debugDescription)
+    }
+
+    @MainActor func testSecondaryPlateCorrectionSurvivesBothCancelledReplacementsAndRelaunch() throws {
+        launchDeletionTest()
+        openGroupedPart()
+        if !app.buttons["Vis registrering"].isHittable { app.swipeUp() }
+        tap("Vis registrering")
+        try readNameplate()
+        tap("back")
+        let use = app.buttons["Brug tekstforslag"]
+        for _ in 0..<3 where !use.isHittable { app.swipeUp() }
+        tap("Brug tekstforslag")
+        XCTAssertTrue(app.staticTexts["Bekræftet tekstforslag · R-015"].waitForExistence(timeout: 5))
+        tap("Ret tekstforslag")
+        let field = app.descendants(matching: .any)["plate-draft"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "TYPE ZB 9137")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        field.typeText(XCUIKeyboardKey.delete.rawValue + "8")
+        captureComparison("01 · Ret ét ciffer ved nærfotoet på R-015")
+        tap("Gem")
+        confirm("Erstat svar")
+        XCTAssertTrue(app.staticTexts["TYPE ZB 9138"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Angivet af registrant · R-015"].exists)
+        XCTAssertFalse(app.staticTexts["Bekræftet tekstforslag · R-015"].exists)
+        tap("Brug tekstforslag")
+        XCTAssertTrue(app.alerts.buttons["Erstat svar"].waitForExistence(timeout: 5))
+        captureComparison("02 · Tidligere svar og nyt forslag")
+        confirm("Annuller")
+        if !app.buttons["Vis registrering"].isHittable { app.swipeDown() }
+        tap("Vis registrering")
+        menu("Tag nærfoto")
+        importLatest()
+        tap("Kan ikke aflæses")
+        confirm("Annuller")
+        XCTAssertTrue(app.buttons["Brug foto"].exists)
+        tap("back")
+        XCTAssertTrue(app.staticTexts["TYPE ZB 9138"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launch()
+        tap("Skovvang Skole")
+        tap("Søg i dele")
+        let query = app.textFields["Søg i dele"]
+        query.tap()
+        query.typeText("9137\n")
+        XCTAssertTrue(app.staticTexts["Ingen dele fundet"].waitForExistence(timeout: 5))
+        tap("Ryd søgning")
+        query.typeText("9138\n")
+        let result = app.buttons["part-R-014"]
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        XCTAssertTrue(result.label.contains("Mærkeplade · R-015 · TYPE ZB 9138"), result.label)
+        XCTAssertFalse(result.label.contains("Kilde-ID · R-015"), result.label)
+        captureComparison("03 · Genfind R-014 på rettelsen fra R-015")
+        result.tap()
+        for _ in 0..<3 where !app.staticTexts["TYPE ZB 9138"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["TYPE ZB 9137"].exists)
+        XCTAssertTrue(app.staticTexts["Angivet af registrant · R-015"].exists)
+        XCTAssertFalse(app.staticTexts["Angivet af registrant · R-014"].exists)
+        captureComparison("04 · Tekstforslag og rettet svar efter genstart")
+    }
+
+    @MainActor func testImportFindsObjectsReadsIndependentLabelAndReopensOriginals() throws {
+        launchDeletionTest()
+        let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
+        try addTestPhoto(Data(contentsOf: wall))
+        tap("Stationshuset")
+        tap("Nyt rum")
+        importLatest()
+        let count = try musicRoomSuggestionCount()
+        tap("Gennemgå rum")
+        tap("part-F-001")
+        tap("Åbn vægfoto")
+        tap("Luk")
+        try readNameplate()
         app.swipeUp()
         tap("Brug tekstforslag")
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
         tap("Stationshuset")
+        tap("Søg i dele")
+        let query = app.textFields["Søg i dele"]
+        query.tap()
+        query.typeText("9137\n")
+        XCTAssertTrue(app.buttons["part-F-001"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["part-F-001"].label.contains("TYPE ZB 9137"))
+        tap("back")
         let room = app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch
         XCTAssertTrue(room.waitForExistence(timeout: 5))
         room.tap()

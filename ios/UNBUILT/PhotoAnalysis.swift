@@ -108,6 +108,14 @@ struct RecognizedLine: Codable, Equatable {
     let box: CGRect
 }
 
+extension Part {
+    // A close-up can also document an unreadable plate. Its ID alone does not confirm OCR.
+    func confirmsPlate(photoID: UUID, lines: [RecognizedLine]) -> Bool {
+        plateConfirmationPhotoID == photoID && plateAnswer != Part.unreadablePlateAnswer &&
+            !lines.isEmpty && plateAnswer == lines.map(\.text).joined(separator: "\n")
+    }
+}
+
 enum OriginalImage {
     static func type(_ data: Data) throws -> UTType {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),

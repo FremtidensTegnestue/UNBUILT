@@ -323,6 +323,7 @@ final class ExportTests: XCTestCase {
         var rejected = sources[0]
         rejected.id = "X-001"
         rejected.photo = "skolestue"
+        rejected.plateAnswer = "AFVIST-729"
         var formerSecondary = sources[1]
         formerSecondary.photoColor = "Hvid"
         formerSecondary.colorOverride = "Grå"
@@ -375,12 +376,22 @@ final class ExportTests: XCTestCase {
         XCTAssertTrue(grouped.contains("Forskelle mellem kilder"))
         XCTAssertTrue(grouped.contains("Tekstforslag · OCR · \(secondary)"))
         XCTAssertTrue(grouped.contains("<li>Maskinens tekst</li>"))
+        let search = try XCTUnwrap(grouped.components(separatedBy: "data-search=\"").last?.components(separatedBy: "\"").first)
+        XCTAssertTrue(search.contains("Registranten har rettet teksten"))
+        XCTAssertFalse(search.contains("Maskinens tekst"))
+        XCTAssertFalse(search.contains("AFVIST-729"))
+        XCTAssertTrue(grouped.contains("Mærkeplade · angivet af registrant"))
+        XCTAssertFalse(grouped.contains("Mærkeplade · bekræftet tekstforslag"))
         XCTAssertTrue(reports.html.contains("Afviste forslag"))
         XCTAssertTrue(reports.html.contains("href=\"fotos/skolestue.jpg\""))
         XCTAssertTrue(reports.csv.contains("R-014 · Hvid · Foreslået fra foto | R-015 · Grå · Angivet af registrant"))
         let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/R-014.json") })
         let passport = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
         let records = try XCTUnwrap(passport["sources"] as? [[String: Any]])
+        // Older edits can still carry the ID of the photo they disagree with.
+        let answer = try XCTUnwrap(records.last?["nameplate"] as? [String: String])
+        XCTAssertEqual(answer["status"], "human_reported")
+        XCTAssertNil(answer["photoID"])
         for (id, value, status) in [("R-014", "Hvid", "machine_proposal"), (secondary, "Grå", "human_reported")] {
             let source = try XCTUnwrap(records.first { $0["id"] as? String == id })
             let color = try XCTUnwrap(source["visibleColor"] as? [String: String])

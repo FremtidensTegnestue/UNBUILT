@@ -132,6 +132,78 @@ final class PhotoAnalysisTests: XCTestCase {
     }
 
     @MainActor
+    func testSecondaryPlateSearchAndArchiveKeepTheOriginalVisionReading() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func open() -> FieldBook {
+            FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
+        }
+        let photo = image(text: "TYPE ZB 9137"), photoID = UUID()
+        var sources = Fixtures.radiators()
+        sources[0].plateAnswer = "V-4210"
+        let room = Room(name: "Vest", parts: sources, pair: sources.map(\.id), duplicateAnswer: .same)
+        let project = Project(name: "Mærkeplader", rooms: [room])
+        let raw = "TYPE ZB 9137", corrected = "TYPE ZB 9138"
+        func check(_ book: FieldBook, answer: String?, name: String) throws {
+            let saved = try XCTUnwrap(book.project(project.id))
+            let catalogue = SearchCatalogue(project: saved)
+            let hit = try XCTUnwrap(catalogue.parts.first)
+            XCTAssertEqual(catalogue.parts.count, 1)
+            XCTAssertTrue(SearchFilters("V-4210").matches(hit))
+            XCTAssertEqual(SearchFilters("9137").matches(hit), answer == raw)
+            XCTAssertEqual(SearchFilters("9138").matches(hit), answer == corrected)
+            XCTAssertEqual(hit.details.contains("Kilde-ID · R-015"), answer == nil)
+            let motor = try XCTUnwrap(book.motor)
+            let staging = directory.appendingPathComponent(name + ".partial")
+            let snapshot = try motor.beginExport(projectID: project.id, roomID: nil, staging: staging)
+            var fixtures: [String: ExportFixture] = [:]
+            let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
+            let record = try XCTUnwrap(manifest.rooms.first?.parts.first)
+            XCTAssertEqual(record.sources.map(\.plateAnswer), ["V-4210", answer])
+            XCTAssertEqual(record.sources.map(\.plateConfirmationPhotoID), [nil, answer == raw ? photoID : nil])
+            XCTAssertEqual(record.ocr.map(\.sourceID), ["R-015"])
+            XCTAssertEqual(record.ocr.first?.lines.map(\.text), [raw])
+            let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: nil)
+            XCTAssertTrue(reports.html.lowercased().contains("data-search=\"\(hit.text)\""))
+            XCTAssertTrue(reports.html.contains("<li>\(raw)</li>"))
+            XCTAssertEqual(reports.html.contains("Mærkeplade · bekræftet tekstforslag"), answer == raw)
+            if answer == corrected {
+                XCTAssertTrue(reports.html.contains("<dt>Mærkeplade · angivet af registrant</dt><dd>\(corrected)</dd>"))
+                XCTAssertTrue(reports.csv.contains("R-015 · " + corrected))
+            }
+            let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/R-014.json") })
+            let passport = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
+            let members = try XCTUnwrap(passport["sources"] as? [[String: Any]])
+            let plate = try XCTUnwrap(members.last?["nameplate"] as? [String: String])
+            XCTAssertEqual(plate["value"], answer)
+            XCTAssertEqual(plate["status"], answer == nil ? "unknown" : answer == raw ? "human_confirmed" : "human_reported")
+            XCTAssertEqual(plate["photoID"], answer == raw ? photoID.uuidString : nil)
+            let zip = directory.appendingPathComponent(name + ".zip")
+            try motor.finishExport(staging: staging, destination: zip, reports: reports, fixtures: Array(fixtures.values))
+            let archive = try Data(contentsOf: zip)
+            XCTAssertNotNil(archive.range(of: photo))
+            XCTAssertNotNil(archive.range(of: Data(file.content.utf8)))
+            let attachment = XCTAttachment(contentsOfFile: zip)
+            attachment.name = zip.lastPathComponent
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        do {
+            let motor = try LocalMotor(directory: directory)
+            _ = try motor.saveCatalogue([project], imagePackReady: true, expectedRevision: 0)
+            let book = FieldBook(openMotor: { motor }, legacyDefaults: nil)
+            try await book.ingest(photo, photoID: photoID, projectID: project.id, roomID: room.id, partID: "R-015",
+                                  metadata: PhotoCaptureMetadata(source: "Fotos"))
+            let job = try XCTUnwrap(book.photoJobs[room.id]?.first)
+            try check(book, answer: nil, name: "01-forslag")
+            XCTAssertTrue(book.savePlate(raw, for: job, projectID: project.id))
+            try check(book, answer: raw, name: "02-bekraeftet")
+            XCTAssertTrue(book.savePlate(corrected, for: job, projectID: project.id))
+        }
+        try check(open(), answer: corrected, name: "03-rettet")
+    }
+
+    @MainActor
     func testRealDetectorOCRAndIdempotentRecovery() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

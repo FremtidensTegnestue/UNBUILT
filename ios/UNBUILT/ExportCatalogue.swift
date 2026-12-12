@@ -18,12 +18,13 @@ extension ExportPackage {
         guard !values.isEmpty else { return "" }
         return "<h4>\(escape(title))</h4><ul>" + values.map { "<li>\(escape($0))</li>" }.joined() + "</ul>"
     }
-    private static func sourceDetails(_ p: Part) -> String {
+    private static func sourceDetails(_ p: Part, ocr: [OCR]) -> String {
         let type = p.typeStatus == .unknown ? "Ukendt" : p.kind + " · " + p.typeSource
+        let plate = p.hasConfirmedPlate(in: ocr) ? "Mærkeplade · bekræftet tekstforslag" : "Mærkeplade · angivet af registrant"
         let fields = [("Navn", p.name), ("Væg", p.wall), ("Placering", p.position), ("Type", type),
                       ("Bredde", p.widthText + (p.width == nil ? "" : " · " + p.widthSource)), ("Tilstand", p.condition),
                       ("Synlig farve", p.visibleColor?.description ?? "Ukendt"),
-                      ("Note", p.note), ("Mærkeplade · angivet af registrant", p.plateAnswer ?? ""),
+                      ("Note", p.note), (plate, p.plateAnswer ?? ""),
                       ("Bekræftet billedforslag", p.photoConfirmation?.description ?? "")]
         return "<dl>" + fields.filter { !$0.1.isEmpty }.map { "<dt>\(escape($0.0))</dt><dd>\(escape($0.1))</dd>" }.joined() + "</dl>"
     }
@@ -46,10 +47,11 @@ extension ExportPackage {
         document += list("Uafklarede felter", record.uncheckedFields) + "</div>"
         for source in record.sources {
             let title = "Kilderegistrering · " + escape(source.id)
+            let details = sourceDetails(source, ocr: record.ocr)
             if record.sources.count > 1 {
-                document += "<details><summary>\(title)</summary>\(sourceDetails(source))</details>"
+                document += "<details><summary>\(title)</summary>\(details)</details>"
             } else {
-                document += "<h4>\(title)</h4>" + sourceDetails(source)
+                document += "<h4>\(title)</h4>" + details
             }
             if let ref = source.detection, let estimate = ref.detection.lidarFrontEstimate,
                let photo = record.photos.first(where: { $0.photoID == ref.photoID }) {
@@ -106,6 +108,7 @@ extension ExportPackage {
               <dt>Tilstand</dt><dd>\(escape(part.condition.isEmpty ? "Ikke vurderet" : part.condition))</dd>
               <dt>Farve</dt><dd>\(escape(facets.color.detail))</dd>
             </dl>
+            \(terms.nameplates.map { "<p>Mærkeplade · <span class=\"plate\">" + escape($0.detail) + "</span></p>" }.joined())
           </div>
           <details class="record">
             <summary>Detaljer og kilder</summary>
@@ -139,7 +142,7 @@ extension ExportPackage {
         if !room.excludedSources.isEmpty {
             document += "<h4>Afviste forslag</h4>"
             for source in room.excludedSources {
-                document += "<details><summary>\(escape(source.id + " · " + source.name))</summary>" + sourceDetails(source)
+                document += "<details><summary>\(escape(source.id + " · " + source.name))</summary>" + sourceDetails(source, ocr: [])
                 for photo in room.excludedPhotos where photo.observationID == source.id {
                     document += "<p>" + link(photo.path, photo.caption) + "</p>"
                 }
@@ -203,7 +206,7 @@ extension ExportPackage {
           data-reserved="\(escape(PartSearchTerms.reserved.sorted().joined(separator: " ")))"
           data-id-pattern="\(escape(PartSearchTerms.idPattern))"
           data-prepositions="\(escape(PartSearchTerms.prepositions.sorted().joined(separator: " ")))">
-          <label>Søg i dele<input type="search" id="query" placeholder="Navn eller ID"></label>
+          <label>Søg i dele<input type="search" id="query" placeholder="Navn, ID eller mærkeplade"></label>
           <label>Rum<select id="room"><option value="">Alle rum</option>\(roomOptions)</select></label>
           <label>Type<select id="kind"><option value="">Alle typer</option></select></label>
           <label>Farve<select id="color"><option value="">Alle farver</option></select></label>
@@ -360,6 +363,7 @@ extension ExportPackage {
     (() => {
       const byId = id => document.getElementById(id);
       const lower = text => text.normalize().toLocaleLowerCase('da');
+      const plates = node => [...node.querySelectorAll('.plate')].map(item => item.textContent);
       const cards = [...document.querySelectorAll('article')].map(node => ({
         node, data:node.dataset, check:node.querySelector('input'), text:lower(node.dataset.search),
         keywords:node.dataset.keywords.split(' ')
@@ -459,6 +463,9 @@ extension ExportPackage {
         items[0].node.querySelectorAll('.facts dt').forEach((label,index) => {
           row(label.textContent, node => node.querySelectorAll('.facts dd')[index].textContent);
         });
+        if (items.some(card => card.node.querySelector('.plate'))) {
+          row('Mærkeplade', node => plates(node).join(' · ') || 'Ikke angivet');
+        }
         if (items.some(card => card.node.querySelector('.controls'))) {
           row('Kontrolmål', node => node.querySelector('.controls ul')?.cloneNode(true) || 'Se bredde');
         }
@@ -483,7 +490,7 @@ extension ExportPackage {
           const [type,width,condition,color] = [...node.querySelectorAll('.facts dd')].map(field => field.textContent);
           return {roomID:data.roomId, room:data.room, id:data.id, name:node.querySelector('h3').textContent,
                   location:node.querySelector('.location').textContent, type, width, widthStatus:data.width,
-                  condition, color, documentationStatus:data.status};
+                  condition, color, nameplates:plates(node), documentationStatus:data.status};
         });
         const list = {projectID:document.body.dataset.projectId, project:document.querySelector('h1').textContent,
                       revision:document.body.dataset.revision, parts};

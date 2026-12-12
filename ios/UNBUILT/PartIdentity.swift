@@ -193,10 +193,17 @@ struct PartSearchTerms {
 
     let text: String
     let keywords: [String]
+    let nameplates: [(sourceID: String, detail: String)]
 
     init(sources: [Part], room: String, facets: PartFacets) {
         let fields = sources.flatMap { [$0.id, $0.name, $0.wall, $0.position, $0.note, $0.surface?.value ?? ""] }
-        text = (fields + [room, facets.kind.value, facets.color.value]).joined(separator: " ")
+        // Only a registrant's answer is searchable. The raw OCR stays with its photo.
+        let plates = sources.compactMap { source -> (id: String, answer: String)? in
+            guard let answer = source.plateAnswer, answer != Part.unreadablePlateAnswer else { return nil }
+            return (source.id, answer)
+        }
+        nameplates = plates.map { ($0.id, sources.count > 1 ? $0.id + " · " + $0.answer : $0.answer) }
+        text = (fields + plates.map(\.answer) + [room, facets.kind.value, facets.color.value]).joined(separator: " ")
         var terms = Self.colors[facets.color.value.lowercased()] ?? []
         // For an unspecified type, look at the subject of the name, never a location like “ved døren”.
         let subjects = facets.kind.value == "Ukendt" ? sources.map(\.name) : [facets.kind.value]
@@ -210,7 +217,9 @@ struct PartSearchTerms {
             return nil
         })
         if categories.count == 1, let category = categories.first { terms += Self.types[category] ?? [] }
-        let ids = sources.map { $0.id.lowercased() }
+        // A plate code can have the same shape as a local ID, e.g. V-1234.
+        let codes = plates.flatMap { $0.answer.lowercased().split(whereSeparator: \.isWhitespace).map(String.init) }
+        let ids = sources.map { $0.id.lowercased() } + codes
         keywords = terms + ids.filter { $0.range(of: Self.idPattern, options: .regularExpression) != nil }
     }
 }

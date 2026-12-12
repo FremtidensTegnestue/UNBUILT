@@ -53,6 +53,7 @@ struct SearchFilters {
         let sourceIDs: [String]
         let text: String
         let keywords: [String]
+        private let nameplates: [(sourceID: String, detail: String)]
 
         init(_ part: Part, roomID: UUID, roomLabel: String, sources: [Part]) {
             self.part = part
@@ -65,6 +66,7 @@ struct SearchFilters {
             let terms = PartSearchTerms(sources: sources, room: roomLabel, facets: facets)
             text = terms.text.lowercased()
             keywords = terms.keywords
+            nameplates = terms.nameplates
         }
 
         var id: String { roomID.uuidString + "/" + part.id }
@@ -81,7 +83,9 @@ struct SearchFilters {
             }
             lines.append(widthDetail)
             if let colorDetail { lines.append(colorDetail) }
+            lines += nameplates.map { "Mærkeplade · " + $0.detail }
             let shown = [width.sourceID, facets.kind.sourceID, colorDetail == nil ? nil : facets.color.sourceID]
+                + nameplates.map(\.sourceID)
             let aliases = sourceIDs.dropFirst().filter { !shown.contains($0) }
             if !aliases.isEmpty { lines.append("Kilde-ID · " + aliases.joined(separator: ", ")) }
             return lines
