@@ -93,14 +93,7 @@ struct Room: Identifiable, Codable {
     var photoPartReviews: [PhotoPartReview]?
     var documentationMarks: [DocumentationMark]?
     var previousTypes: [String: FormerType] = [:]
-    var openQuestions: [String] {
-        var result = plateQuestions.map { "Kan mærkepladen aflæses? · " + $0.id }
-        result += widthQuestions.map(\.question)
-        for question in identity?.reviews ?? [] {
-            result.append("Samme del? · " + question.display)
-        }
-        return result
-    }
+    var openQuestions: [String] { RoomSourceIndex(self).openQuestions }
     var countText: String { parts.count == 1 ? "1 del" : "\(parts.count) dele" }
 
     mutating func applyType(_ kind: String, to selection: Set<String>) {
@@ -284,12 +277,26 @@ enum Fixtures {
         _ = save(projects, imagePackReady: ready)
     }
     func nextPartID(prefix: String) -> String {
-        let rooms = projects.flatMap(\.rooms)
-        let active = rooms.flatMap(\.allSources).map(\.id).filter { $0.hasPrefix(prefix + "-") }
-        let maxID = max(active.compactMap { Int($0.dropFirst(prefix.count + 1)) }.max() ?? 0,
-                        rooms.compactMap { $0.retiredPartNumbers?[prefix] }.max() ?? 0,
-                        projects.compactMap { $0.retiredPartNumbers?[prefix] }.max() ?? 0)
-        return String(format: "%@-%03d", prefix, maxID + 1)
+        String(format: "%@-%03d", prefix, nextPartNumber(prefix: prefix))
+    }
+    private func nextPartNumber(prefix: String) -> Int {
+        let series = prefix + "-"
+        var maxID = 0
+        func include(_ id: String) {
+            if id.hasPrefix(series), let number = Int(id.dropFirst(series.count)) {
+                maxID = max(maxID, number)
+            }
+        }
+        for project in projects {
+            maxID = max(maxID, project.retiredPartNumbers?[prefix] ?? 0)
+            for room in project.rooms {
+                maxID = max(maxID, room.retiredPartNumbers?[prefix] ?? 0)
+                for part in room.parts { include(part.id) }
+                for source in room.identity?.linkedSources ?? [] { include(source.id) }
+                if let merged = room.mergedPart { include(merged.id) }
+            }
+        }
+        return maxID + 1
     }
     func addExamples(_ pid: UUID, _ rid: UUID) {
         guard project(pid)?.isExample == true, room(pid, rid)?.parts.isEmpty == true else { return }
@@ -553,25 +560,37 @@ extension FieldBook {
     }
 
     private func projectDetections(_ observations: [PhotoObservation], jobs: [PhotoJob], room: Room, projectID: UUID, motor: LocalMotor) throws {
+        struct Box: Hashable {
+            let photoID: UUID
+            let index: Int
+        }
         var sources = room.allSources
-        let existingIDs = Set(sources.map(\.id))
-        var next = Int(nextPartID(prefix: "F").dropFirst(2)) ?? 1
+        let existingCount = sources.count
+        var candidates: [Box: [Int]] = [:]
+        for index in sources.indices {
+            if let ref = sources[index].detection {
+                candidates[Box(photoID: ref.photoID, index: ref.detection.index), default: []].append(index)
+            }
+        }
+        var next: Int?
         for observation in observations {
             guard case let .detections(detections) = observation.analysis else { continue }
             let photo = observation.job.photo
             for item in detections {
                 // Older catalogues identify a box by photo and index. Adopt its original job once.
-                let index = sources.firstIndex { part in
-                    guard let ref = part.detection, ref.photoID == photo.id, ref.detection.index == item.index else { return false }
+                let key = Box(photoID: photo.id, index: item.index)
+                let index = candidates[key]?.first { index in
+                    guard let ref = sources[index].detection else { return false }
                     return ref.jobID == observation.id || (ref.jobID == nil && ref.detection.matchesLegacyBox(item))
                 }
-                var ref = index.flatMap { sources[$0].detection } ?? DetectionReference(photoID: photo.id, detection: item)
-                ref.jobID = observation.id
                 if let index {
-                    sources[index].detection = ref
+                    if sources[index].detection?.jobID == nil { sources[index].detection?.jobID = observation.id }
                 } else {
-                    sources.append(.suggestion(id: String(format: "F-%03d", next), reference: ref, photo: photo))
-                    next += 1
+                    let number = next ?? nextPartNumber(prefix: "F")
+                    let ref = DetectionReference(photoID: photo.id, detection: item, jobID: observation.id)
+                    candidates[key, default: []].append(sources.count)
+                    sources.append(.suggestion(id: String(format: "F-%03d", number), reference: ref, photo: photo))
+                    next = number + 1
                 }
             }
         }
@@ -592,7 +611,7 @@ extension FieldBook {
                 guard var ref = sources[index].detection else { continue }
                 ref.detection = projector.calibrated(ref.detection)
                 sources[index].detection = ref
-                if !existingIDs.contains(sources[index].id), sources[index].wall.isEmpty {
+                if index >= existingCount, sources[index].wall.isEmpty {
                     sources[index].wall = ref.detection.spatial?.wallLabel ?? ""
                 }
             }

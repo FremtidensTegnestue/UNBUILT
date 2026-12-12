@@ -137,39 +137,48 @@ private struct DocumentationEvidence {
 
     var outstandingPlate: Part? { plateEvidence.isEmpty ? plateRequest : nil }
 
-    func status(marks: [DocumentationMark]) -> PartDocumentationStatus {
+    func status(marks: [String: [DocumentationMark]]) -> PartDocumentationStatus {
         if width.status == .conflicting { return .conflictingControlWidth }
         if originals.isEmpty { return .missingPhoto }
         if requiresWidth && width.status != .measured { return .missingControlWidth }
         if outstandingPlate != nil { return .missingCloseup }
-        let marked = marks.contains { mark in
-            sourceIDs.contains(mark.partID) && originals.contains(mark.original) &&
-                (mark.controlWidth.map(controls.contains) ?? !requiresWidth) &&
-                (mark.plate.map(plateEvidence.contains) ?? (plateRequest == nil))
+        let marked = sourceIDs.contains { id in
+            marks[id]?.contains { mark in
+                originals.contains(mark.original) &&
+                    (mark.controlWidth.map(controls.contains) ?? !requiresWidth) &&
+                    (mark.plate.map(plateEvidence.contains) ?? (plateRequest == nil))
+            } == true
         }
         return marked ? .documented : .readyToMark
     }
 
     func mark(partID: String) -> DocumentationMark? {
-        guard status(marks: []) == .readyToMark, let original = originals.first else { return nil }
+        guard status(marks: [:]) == .readyToMark, let original = originals.first else { return nil }
         return DocumentationMark(partID: partID, original: original,
                                  controlWidth: requiresWidth ? controls.first : nil,
                                  plate: plateRequest != nil ? plateEvidence.first : nil)
     }
 }
 
-extension Room {
+extension RoomSourceIndex {
     /// Evaluate saved photo originals and confirmed catalogue identity for review, the scanner, or an export snapshot.
     func documentation(in photos: [MotorPhoto]) -> RoomDocumentation {
-        let photos = DocumentationPhotos(photos, roomID: id)
+        let photos = DocumentationPhotos(photos, roomID: room.id)
+        let marks = Dictionary(grouping: room.documentationMarks ?? [], by: \.partID)
         var statuses: [String: PartDocumentationStatus] = [:]
         var outstandingPlateChecks: [Part] = []
-        for part in parts {
+        for part in room.parts {
             let evidence = DocumentationEvidence(sources: sources(for: part.id), photos: photos)
-            statuses[part.id] = evidence.status(marks: documentationMarks ?? [])
+            statuses[part.id] = evidence.status(marks: marks)
             if let question = evidence.outstandingPlate { outstandingPlateChecks.append(question) }
         }
         return RoomDocumentation(statuses: statuses, outstandingPlateChecks: outstandingPlateChecks)
+    }
+}
+
+extension Room {
+    func documentation(in photos: [MotorPhoto]) -> RoomDocumentation {
+        RoomSourceIndex(self).documentation(in: photos)
     }
 
     fileprivate mutating func setDocumented(_ documented: Bool, partID: String, photos: [MotorPhoto]) {
@@ -191,7 +200,11 @@ extension PhotoJob {
 
 extension FieldBook {
     func documentation(for room: Room) -> RoomDocumentation {
-        room.documentation(in: documentationPhotos(roomID: room.id))
+        documentation(for: RoomSourceIndex(room))
+    }
+
+    func documentation(for index: RoomSourceIndex) -> RoomDocumentation {
+        index.documentation(in: documentationPhotos(roomID: index.room.id))
     }
 
     @discardableResult

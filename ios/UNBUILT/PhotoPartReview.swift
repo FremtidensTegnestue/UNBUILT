@@ -140,16 +140,32 @@ struct PhotoPartLink: Identifiable {
     }
 }
 
+extension RoomSourceIndex {
+    /// Walk registrations in source order once, even when listing all wall photos.
+    func photoLinks(on photos: [MotorPhoto]) -> [UUID: [PhotoPartLink]] {
+        let walls = photos.filter { $0.roomID == room.id && $0.partID == nil }
+        let ids = Set(walls.map(\.id))
+        let byPath = Dictionary(grouping: walls, by: \.assetPath)
+        var links: [UUID: [PhotoPartLink]] = [:]
+        for source in allSources {
+            var matches = Set<UUID>()
+            if let id = source.detection?.photoID, ids.contains(id) { matches.insert(id) }
+            if let id = source.photoConfirmation?.photoID, ids.contains(id) { matches.insert(id) }
+            if let path = source.photo, let photos = byPath[path] { matches.formUnion(photos.map(\.id)) }
+            guard !matches.isEmpty, let partID = canonicalID(for: source.id), visibleIDs.contains(partID) else { continue }
+            let name = facets(for: partID).name
+            for id in matches {
+                let detection = source.detection.flatMap { $0.photoID == id ? $0 : nil }
+                links[id, default: []].append(PhotoPartLink(id: source.id, partID: partID, name: name, detection: detection))
+            }
+        }
+        return links
+    }
+}
+
 extension Room {
     func photoLinks(on photo: MotorPhoto) -> [PhotoPartLink] {
-        guard photo.roomID == id, photo.partID == nil else { return [] }
-        return allSources.compactMap { source in
-            let detection = source.detection.flatMap { $0.photoID == photo.id ? $0 : nil }
-            guard detection != nil || source.photo == photo.assetPath || source.photoConfirmation?.photoID == photo.id,
-                  let partID = canonicalID(for: source.id),
-                  parts.contains(where: { $0.id == partID }) else { return nil }
-            return PhotoPartLink(id: source.id, partID: partID, name: facets(for: partID).name, detection: detection)
-        }
+        RoomSourceIndex(self).photoLinks(on: [photo])[photo.id] ?? []
     }
 
     fileprivate func knownPartNames(on photo: MotorPhoto) -> [String] {

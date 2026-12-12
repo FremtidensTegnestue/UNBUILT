@@ -255,13 +255,85 @@ struct IdentitySource: Encodable {
     }
 }
 
+/// A read-only index for one pass over a room. Keep source order in the arrays,
+/// including a legacy merged registration, and never cache across room edits.
+struct RoomSourceIndex {
+    let room: Room
+    let allSources: [Part]
+    private let offsets: [String: Int]
+    let visibleIDs: Set<String>
+    private let excluded: Set<String>
+    private var groups: [String: [String]] = [:]
+
+    init(_ room: Room) {
+        self.room = room
+        let all = room.allSources
+        allSources = all
+        offsets = Dictionary(all.indices.lazy.map { (all[$0].id, $0) }, uniquingKeysWith: { first, _ in first })
+        visibleIDs = Set(room.parts.lazy.map(\.id))
+        excluded = Set(room.identity?.excludedIDs ?? [])
+        for group in room.identity?.groups ?? [] {
+            for id in group where groups[id] == nil { groups[id] = group }
+        }
+    }
+
+    func source(_ id: String) -> Part? { offsets[id].map { allSources[$0] } }
+
+    func canonicalID(for sourceID: String) -> String? {
+        guard !excluded.contains(sourceID) else { return nil }
+        return groups[sourceID]?.first ?? (visibleIDs.contains(sourceID) ? sourceID : nil)
+    }
+
+    func sources(for partID: String) -> [Part] {
+        if let group = groups[partID] { return group.compactMap(source) }
+        guard let offset = offsets[partID] else { return [] }
+        return [allSources[offset]]
+    }
+
+    func facets(for partID: String) -> PartFacets {
+        PartFacets(sources: sources(for: partID))
+    }
+
+    func title(for partID: String) -> String {
+        facets(for: partID).name + " · " + partID
+    }
+
+    var plateQuestions: [Part] {
+        room.parts.compactMap { part in
+            let members = sources(for: part.id)
+            guard members.allSatisfy({ $0.plateAnswer == nil }) else { return nil }
+            return members.first(where: \.asksForPlate)
+        }
+    }
+
+    var widthQuestions: [(partID: String, question: String)] {
+        room.parts.compactMap { part in
+            let members = sources(for: part.id)
+            let width = ResolvedWidth(sources: members)
+            if width.status == .conflicting { return (part.id, ResolvedWidth.conflictLabel + " · " + part.id) }
+            guard width.status != .measured, members.contains(where: { $0.requiresControlWidth == true }) else { return nil }
+            return (part.id, "Mangler kontrolmål · " + part.id)
+        }
+    }
+
+    var openQuestions: [String] {
+        var result = plateQuestions.map { "Kan mærkepladen aflæses? · " + $0.id }
+        result += widthQuestions.map(\.question)
+        for question in room.identity?.reviews ?? [] {
+            result.append("Samme del? · " + question.display)
+        }
+        return result
+    }
+}
+
 extension Room {
     func facets(for partID: String) -> PartFacets {
         PartFacets(sources: sources(for: partID))
     }
 
     var allSources: [Part] {
-        var result = parts + (identity?.linkedSources ?? [])
+        var result = parts
+        if let linked = identity?.linkedSources, !linked.isEmpty { result.append(contentsOf: linked) }
         if let mergedPart, !result.contains(where: { $0.id == mergedPart.id }) {
             result.insert(mergedPart, at: max(0, min(mergedIndex ?? result.count, result.count)))
         }
@@ -273,33 +345,21 @@ extension Room {
         return identity?.groups.first { $0.contains(sourceID) }?.first ?? parts.first { $0.id == sourceID }?.id
     }
 
+    // A single card needs no room-wide index or concatenation of the two collections.
     func sources(for partID: String) -> [Part] {
         let ids = identity?.groups.first { $0.contains(partID) } ?? [partID]
-        let all = allSources
-        return ids.compactMap { id in all.first { $0.id == id } }
-    }
-
-    var plateQuestions: [Part] {
-        parts.compactMap { part in
-            let members = sources(for: part.id)
-            guard members.allSatisfy({ $0.plateAnswer == nil }) else { return nil }
-            return members.first(where: \.asksForPlate)
+        return ids.compactMap { id in
+            parts.first { $0.id == id } ?? identity?.linkedSources.first { $0.id == id }
+                ?? (mergedPart?.id == id ? mergedPart : nil)
         }
     }
 
-    var widthQuestions: [(partID: String, question: String)] {
-        parts.compactMap { part in
-            let members = sources(for: part.id)
-            let width = ResolvedWidth(sources: members)
-            if width.status == .conflicting { return (part.id, ResolvedWidth.conflictLabel + " · " + part.id) }
-            guard width.status != .measured, members.contains(where: { $0.requiresControlWidth == true }) else { return nil }
-            return (part.id, "Mangler kontrolmål · " + part.id)
-        }
+    func differingFields(for partID: String) -> [String] {
+        Self.differingFields(in: sources(for: partID))
     }
 
     /// Keep each value with its own source. A difference is reported without choosing a winner.
-    func differingFields(for partID: String) -> [String] {
-        let members = sources(for: partID)
+    static func differingFields(in members: [Part]) -> [String] {
         guard members.count > 1 else { return [] }
         var fields: [String] = []
         func check(_ name: String, _ values: [String]) {
@@ -372,13 +432,13 @@ extension Room {
             state.decisions.append(PartDecision(pair: legacy, answer: duplicateAnswer))
         }
         let excluded = Set(state.excludedIDs)
-        let active = all.filter { !excluded.contains($0.id) }
+        let active = excluded.isEmpty ? all : all.filter { !excluded.contains($0.id) }
         let matches = try motor.match(active.map(IdentitySource.init), decisions: state.decisions, suggestions: suggested, previousGroups: state.groups)
         state.groups = matches.groups.sorted { $0[0] < $1[0] }
         state.reviews = matches.reviews
         let hidden = Set(matches.groups.flatMap { $0.dropFirst() }).union(excluded)
-        state.linkedSources = all.filter { hidden.contains($0.id) }
-        parts = all.filter { !hidden.contains($0.id) }
+        state.linkedSources = hidden.isEmpty ? [] : all.filter { hidden.contains($0.id) }
+        parts = hidden.isEmpty ? all : all.filter { !hidden.contains($0.id) }
         identity = state
         mergedPart = nil
         mergedIndex = nil

@@ -62,10 +62,10 @@ struct DeliveryView: View {
     @State private var expanded: String?
     private var rooms: [Room] { book.project(project.id)?.rooms.filter { roomID == nil || $0.id == roomID } ?? [] }
     private var version: DeliveryVersion { DeliveryVersion(book: book, projectID: project.id, roomID: roomID) }
-    private var count: Int { rooms.reduce(0) { $0 + $1.parts.count } }
-    private var questions: [String] { rooms.flatMap(\.openQuestions) }
     var body: some View {
         let current = version
+        let count = rooms.reduce(0) { $0 + $1.parts.count }
+        let questions = rooms.flatMap(\.openQuestions)
         let scrollNotices = typeSize.isAccessibilitySize || height == .compact
         Page { EmptyView() } content: {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -87,7 +87,10 @@ struct DeliveryView: View {
                 }
             }
             expansion(count == 1 ? "1 del" : "\(count) dele", key: "parts",
-                      details: rooms.flatMap { $0.parts.map { $0.name + " · " + $0.id } }.joined(separator: "\n"))
+                      details: rooms.flatMap { room in
+                          let index = RoomSourceIndex(room)
+                          return room.parts.map { index.title(for: $0.id) }
+                      }.joined(separator: "\n"))
             expansion(questions.count == 1 ? "1 åbent spørgsmål" : "\(questions.count) åbne spørgsmål",
                       key: "questions", details: questions.isEmpty ? "Ingen åbne spørgsmål" : questions.joined(separator: "\n"))
             expansion("Oversigt, CSV, JSON og originalfotos", key: "files",
@@ -153,11 +156,12 @@ struct DeliveryView: View {
         }
     }
 
-    private func expansion(_ title: String, key: String, details: String, bold: Bool = false) -> some View {
+    private func expansion(_ title: String, key: String, details: @autoclosure () -> String, bold: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             LineRow(title: title, bold: bold, height: 57) { expanded = expanded == key ? nil : key }
             if expanded == key {
-                Text(details.isEmpty ? "Ingen dele registreret" : details)
+                let text = details()
+                Text(text.isEmpty ? "Ingen dele registreret" : text)
                     .font(.subheadline).foregroundStyle(Palette.secondary).padding(.vertical, 10)
             }
         }

@@ -293,12 +293,13 @@ enum ExportPackage {
 
     private static func export(_ room: Room, evidence: ExportSnapshot.Evidence,
                                fixtures: inout [String: ExportFixture]) throws -> ExportRoom {
-        let documentation = room.documentation(in: PhotoJob.documentationPhotos(in: evidence.jobs))
+        let index = RoomSourceIndex(room)
+        let documentation = index.documentation(in: PhotoJob.documentationPhotos(in: evidence.jobs))
         let originals = Dictionary(uniqueKeysWithValues: evidence.photos.map { ($0.assetPath, $0) })
         let originalsByID = Dictionary(uniqueKeysWithValues: evidence.photos.map { ($0.id, $0) })
         let closeups = Dictionary(grouping: evidence.photos, by: \.partID)
         var sourcePhotos: [String: [Photo]] = [:]
-        for source in room.allSources {
+        for source in index.allSources {
             var photos: [Photo] = []
             if let path = source.photo {
                 let native = originals[path]
@@ -331,21 +332,24 @@ enum ExportPackage {
                                                                      caption: "Overflade · " + surface.sourceID, photoID: photo.id))
         }
         let decisions = room.identity?.decisions ?? []
+        let confirmed = Dictionary(grouping: decisions.filter { $0.answer == .same }) { index.canonicalID(for: $0.pair.first) }
+        let surfacesBySource = Dictionary(grouping: surfaces, by: \.sourceID)
+        var ocrByPart: [String: [OCR]] = [:]
+        for observation in evidence.observations {
+            let photo = observation.job.photo
+            guard case let .lines(lines) = observation.analysis, let id = photo.partID,
+                  let partID = index.canonicalID(for: id) else { continue }
+            ocrByPart[partID, default: []].append(OCR(jobID: observation.id, sourceID: id, photoID: photo.id,
+                                                     path: photo.assetPath, revision: observation.job.revision, lines: lines))
+        }
         let records = try room.parts.map { part in
             guard let status = documentation.statuses[part.id] else {
                 throw MotorError("Dokumentationsstatus mangler for " + part.id)
             }
-            let sources = room.sources(for: part.id)
+            let sources = index.sources(for: part.id)
             let photos = sources.flatMap { sourcePhotos[$0.id] ?? [] }
-            let ocr: [OCR] = evidence.observations.compactMap { observation in
-                let photo = observation.job.photo
-                guard case let .lines(lines) = observation.analysis, let id = photo.partID,
-                      room.canonicalID(for: id) == part.id else { return nil }
-                return OCR(jobID: observation.id, sourceID: id, photoID: photo.id, path: photo.assetPath,
-                           revision: observation.job.revision, lines: lines)
-            }
             let ids = Set(sources.map(\.id))
-            let confirmations = decisions.filter { $0.answer == .same && ids.contains($0.pair.first) && ids.contains($0.pair.second) }
+            let confirmations = (confirmed[part.id] ?? []).filter { ids.contains($0.pair.first) && ids.contains($0.pair.second) }
             let assessment: String?
             if sources.count < 2 { assessment = nil }
             else if confirmations.isEmpty { assessment = "Automatisk rumligt genfund" }
@@ -365,14 +369,14 @@ enum ExportPackage {
             summary.width = width.value
             summary.widthSource = width.method ?? Part.unspecifiedWidthMethod
             return Record(part: summary, resolvedType: facets.kind.resolved, resolvedColor: facets.color.resolved, resolvedWidth: width,
-                          mergedObservation: sources.dropFirst().first, sources: sources, photos: photos, ocr: ocr,
-                          surfaces: sources.map { SurfacePassport(source: $0, evidence: surfaces) },
-                          differingFields: room.differingFields(for: part.id), uncheckedFields: unchecked(sources, width: width),
+                          mergedObservation: sources.dropFirst().first, sources: sources, photos: photos, ocr: ocrByPart[part.id] ?? [],
+                          surfaces: sources.map { SurfacePassport(source: $0, evidence: surfacesBySource[$0.id] ?? []) },
+                          differingFields: Room.differingFields(in: sources), uncheckedFields: unchecked(sources, width: width),
                           identityAssessment: assessment, documentationStatus: status)
         }
         let pair = room.pair.count == 2 ? PartPair(room.pair[0], room.pair[1]) : nil
-        let excluded = room.allSources.filter { room.canonicalID(for: $0.id) == nil }
-        return ExportRoom(name: room.name, id: room.id, parts: records, openQuestions: room.openQuestions,
+        let excluded = index.allSources.filter { index.canonicalID(for: $0.id) == nil }
+        return ExportRoom(name: room.name, id: room.id, parts: records, openQuestions: index.openQuestions,
                           duplicateAnswer: decisions.first { $0.pair == pair }?.answer ?? room.duplicateAnswer,
                           duplicateIDs: room.pair, reviews: room.identity?.reviews ?? [], decisions: decisions,
                           excludedSources: excluded, excludedPhotos: excluded.flatMap { sourcePhotos[$0.id] ?? [] },
@@ -414,17 +418,18 @@ enum ExportPackage {
     }
 
     static func questionsByPart(in room: Room) -> [String: [String]] {
+        let index = RoomSourceIndex(room)
         var questions: [String: [String]] = [:]
-        for source in room.plateQuestions {
-            if let id = room.canonicalID(for: source.id) {
+        for source in index.plateQuestions {
+            if let id = index.canonicalID(for: source.id) {
                 questions[id, default: []].append("Kan mærkepladen aflæses? · " + source.id)
             }
         }
-        for item in room.widthQuestions {
+        for item in index.widthQuestions {
             questions[item.partID, default: []].append(item.question)
         }
         for review in room.identity?.reviews ?? [] {
-            let ids = Set([review.first, review.second].compactMap { room.canonicalID(for: $0) })
+            let ids = Set([review.first, review.second].compactMap { index.canonicalID(for: $0) })
             for id in ids {
                 questions[id, default: []].append("Samme del? · " + review.display)
             }

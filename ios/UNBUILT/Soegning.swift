@@ -122,15 +122,12 @@ struct SearchCatalogue {
         rooms = project.rooms.enumerated().map { index, room in
             (room.id, names[room.name]?.count == 1 ? room.name : "\(room.name) · rum \(index + 1)")
         }
-        let hits = zip(project.rooms, rooms).flatMap { room, option in
-            let sources = Dictionary(room.allSources.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            var groups: [String: [String]] = [:]
-            for group in room.identity?.groups ?? [] {
-                if let first = group.first { groups[first] = group }
-            }
-            return room.parts.map { part in
-                let members = groups[part.id]?.compactMap { sources[$0] } ?? [part]
-                return SearchFilters.Hit(part, roomID: room.id, roomLabel: option.1, sources: members)
+        var hits: [SearchFilters.Hit] = []
+        hits.reserveCapacity(project.rooms.reduce(0) { $0 + $1.parts.count })
+        for (room, option) in zip(project.rooms, rooms) {
+            let index = RoomSourceIndex(room)
+            for part in room.parts {
+                hits.append(SearchFilters.Hit(part, roomID: room.id, roomLabel: option.1, sources: index.sources(for: part.id)))
             }
         }
         func options(_ values: [String]) -> [String] {

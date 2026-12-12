@@ -16,6 +16,95 @@ final class PartIdentityTests: XCTestCase {
         FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
     }
 
+    // Saved, independent catalogue with 120 wall photos, 9 closeups and 120 corrected pairs.
+    // Time only the user operations. Compare the median of the three runs on the same simulator.
+    func testLargeFieldBookReopensSearchesAndChecksDocumentation() throws {
+        let projectID = UUID()
+        do {
+            let motor = try LocalMotor(directory: directory)
+            let wall = try Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "radiator-door-thumb", withExtension: "jpg")))
+            let plate = try Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "plate", withExtension: "jpg")))
+            var project = Project(id: projectID, name: "Rådhuset")
+            var number = 0
+            for (floor, count) in ([56] + Array(repeating: 8, count: 8)).enumerated() {
+                var room = Room(name: floor == 0 ? "Rådhushallen" : "Etage \(floor)", documentationMarks: [])
+                for photo in 0..<count {
+                    try motor.captureOriginal(wall, photoID: UUID(), roomID: room.id, fileExtension: "jpg",
+                                              contentType: "public.jpeg", tasks: [PhotoAnalysis.detectionTask])
+                    let job = try XCTUnwrap(motor.claim(task: PhotoAnalysis.detectionTask.task))
+                    let boxes = ["radiator", "radiator", "door", "window", "window"].enumerated().map { index, label in
+                        Detection(index: index, label: label, confidence: 0.9,
+                                  box: CGRect(x: Double(index) * 0.2, y: 0.1, width: 0.15, height: 0.3),
+                                  projectionVersion: SpatialProjector.version, photoColor: "Grå")
+                    }
+                    try motor.complete(job, result: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: boxes))
+                    for box in boxes {
+                        number += 1
+                        let id = String(format: "F-%03d", number)
+                        let ref = DetectionReference(photoID: job.photo.id, detection: box, jobID: job.id)
+                        var source = Part.suggestion(id: id, reference: ref, photo: job.photo)
+                        let manual = Part(id: String(format: "M-%03d", number), name: "Fag \(number)", wall: "Vest",
+                                          position: "Ved vinduet", kind: box.index == 0 ? "Panelradiator" : "Ventil",
+                                          width: 90, widthSource: "Målt med laser", condition: "God")
+                        if box.index == 0 {
+                            room.decide(PartPair(manual.id, id), .same)
+                            source.colorOverride = "Hvid"
+                        }
+                        if box.index == 0 || box.index == 3 {
+                            let original = DocumentationPhoto(sourceID: id, photoID: job.photo.id)
+                            room.documentationMarks?.append(DocumentationMark(partID: id, original: original,
+                                                                             controlWidth: nil, plate: nil))
+                        }
+                        source.needsPlate = box.index == 1
+                        source.requiresControlWidth = box.index == 2
+                        if source.needsPlate && photo == 0 {
+                            try motor.captureOriginal(plate, photoID: UUID(), roomID: room.id, partID: id,
+                                                      fileExtension: "jpg", contentType: "public.jpeg", tasks: [PhotoAnalysis.ocrTask])
+                        }
+                        room.parts += [manual, source]
+                    }
+                }
+                try room.reconcile(using: motor)
+                project.rooms.append(room)
+            }
+            _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
+        }
+
+        func timed<T>(_ operation: String, _ body: () -> T) -> T {
+            let start = DispatchTime.now().uptimeNanoseconds
+            let value = body()
+            let ms = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
+            print("LargeFieldBook \(operation) \(ms) ms")
+            return value
+        }
+        for _ in 0..<3 {
+            let book = timed("reopen", open)
+            XCTAssertNil(book.storageError)
+            XCTAssertEqual(book.revision, 1)
+            let project = try XCTUnwrap(book.project(projectID))
+            XCTAssertEqual(project.rooms.first?.allSources.count, 560)
+            XCTAssertEqual(project.rooms.reduce(0) { $0 + $1.allSources.count }, 1_200)
+            XCTAssertEqual(timed("nextID") { book.nextPartID(prefix: "F") }, "F-601")
+            let hits = timed("search") {
+                SearchCatalogue(project: project).parts.filter(SearchFilters("hvide radiatorer over 80 cm").matches)
+            }
+            XCTAssertEqual(hits.count, 120)
+            XCTAssertEqual(hits.first?.sourceIDs, ["M-001", "F-001"])
+            XCTAssertEqual(hits.last?.facets.color.sourceID, "F-596")
+            let results = timed("documentation") { project.rooms.map(book.documentation(for:)) }
+            XCTAssertEqual(results.reduce(0) { $0 + $1.totalCount }, 1_080)
+            XCTAssertEqual(results.reduce(0) { $0 + $1.documentedCount }, 240)
+            XCTAssertEqual(results.reduce(0) { $0 + $1.outstandingPlateChecks.count }, 111)
+            XCTAssertEqual(results.first?.statuses["M-001"], .documented)
+            XCTAssertEqual(results.first?.statuses["F-002"], .readyToMark)
+            XCTAssertEqual(results.first?.statuses["F-003"], .missingControlWidth)
+            XCTAssertEqual(results.first?.statuses["M-002"], .missingPhoto)
+            let questions = timed("questions") { project.rooms.flatMap(\.openQuestions) }
+            XCTAssertEqual(questions.count, 240)
+            XCTAssertEqual(questions.first, "Kan mærkepladen aflæses? · F-002")
+        }
+    }
+
     func testWhiteDoorSearchSeparatesColorOriginsAndUnverifiedWidths() throws {
         let query = SearchFilters("hvide døre over 80 cm")
         var door = try XCTUnwrap(Fixtures.projects.first?.rooms.last?.parts.first)
@@ -214,6 +303,7 @@ final class PartIdentityTests: XCTestCase {
         XCTAssertEqual(title(), suggestion.name)
     }
 
+    @MainActor
     func testCorrectedPhotoTitleInRoomSearchAndPhotoLinksSurvivesReopeningAndUndo() throws {
         let pid: UUID, rid: UUID, id: String
         do {
@@ -236,10 +326,16 @@ final class PartIdentityTests: XCTestCase {
             XCTAssertEqual(hits.map(\.facets.name), ["Søjleradiator"])
             XCTAssertEqual(hits.first?.part.name, "Radiator")
             XCTAssertEqual(room.facets(for: id).name, "Søjleradiator")
+            XCTAssertEqual(RoomSourceIndex(room).title(for: id), "Søjleradiator · " + id)
+            let checklist = RoomScanChecklist(book: book, projectID: pid, roomID: rid, epochID: epoch)
+            XCTAssertTrue(checklist.refreshCatalogue())
+            XCTAssertEqual(checklist.physicalItems.map(\.name), ["Søjleradiator"])
             XCTAssertEqual(room.photoLinks(on: photo).first?.title, "Søjleradiator · " + id)
             XCTAssertEqual(room.photoLinks(on: photo).first?.detection?.detection.label, "radiator")
             XCTAssertTrue(book.updateRoom(pid, rid) { $0.undoType() })
             XCTAssertEqual(book.room(pid, rid)?.facets(for: id).name, "Radiator")
+            XCTAssertTrue(checklist.refreshCatalogue())
+            XCTAssertEqual(checklist.physicalItems.map(\.name), ["Radiator"])
             XCTAssertTrue(book.updateRoom(pid, rid) { room in
                 room.changeSource(id) { $0.name = "Ved trappen" }
                 room.applyType("Panelradiator", to: [id])
@@ -405,7 +501,7 @@ final class PartIdentityTests: XCTestCase {
             try capture(motor, roomID: rid, xs: [], photoID: nextPhotoID)
             try capture(motor, roomID: rid, xs: [1.4], photoID: photoID, revision: "fixture/2")
         }
-        for _ in 0..<2 {
+        for replay in 0..<2 {
             let book = open()
             let room = try XCTUnwrap(book.room(pid, rid))
             let refs = room.allSources.compactMap(\.detection)
@@ -416,6 +512,18 @@ final class PartIdentityTests: XCTestCase {
             let originals = PhotoJob.originals(in: book.photoJobs[rid] ?? [])
             XCTAssertEqual(originals.map(\.photo.id), [photoID, nextPhotoID])
             XCTAssertEqual(originals.first?.revision, "fixture/2")
+            let links = RoomSourceIndex(room).photoLinks(on: originals.map(\.photo))
+            XCTAssertEqual(links[photoID]?.map(\.id), room.parts.map(\.id))
+            XCTAssertNil(links[nextPhotoID])
+            if replay == 0 {
+                // Earlier versions stored an edited box without the detector job ID.
+                XCTAssertTrue(book.updateRoom(pid, rid) {
+                    $0.parts[0].detection?.jobID = nil
+                    $0.parts[0].note = "Rettet i hallen"
+                })
+            } else {
+                XCTAssertEqual(room.parts.first?.note, "Rettet i hallen")
+            }
         }
     }
 
@@ -428,6 +536,9 @@ final class PartIdentityTests: XCTestCase {
                      Room(name: "To", parts: fixtures, pair: ids, duplicateAnswer: .different),
                      Room(name: "Åben", parts: fixtures, pair: ids, duplicateAnswer: .unknown)]
         let project = Project(name: "Tidligere svar", rooms: rooms)
+        let legacy = RoomSourceIndex(rooms[0])
+        XCTAssertEqual(legacy.allSources, [fixtures[0], hidden])
+        XCTAssertEqual(legacy.sources(for: hidden.id), [hidden])
         do {
             let motor = try LocalMotor(directory: directory)
             _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
@@ -440,6 +551,9 @@ final class PartIdentityTests: XCTestCase {
                 XCTAssertEqual(room.identity?.decisions.first?.answer, answer)
             }
             XCTAssertEqual(book.projects[0].rooms[0].sources(for: ids[0]).last?.note, hidden.note)
+            let index = RoomSourceIndex(book.projects[0].rooms[0])
+            XCTAssertEqual(index.sources(for: hidden.id), [fixtures[0], hidden])
+            XCTAssertEqual(index.canonicalID(for: hidden.id), ids[0])
         }
     }
 }

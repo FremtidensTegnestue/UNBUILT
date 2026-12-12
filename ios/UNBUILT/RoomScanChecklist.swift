@@ -83,16 +83,18 @@ final class RoomScanChecklist: ObservableObject {
         guard version != loadedVersion else { return false }
         loadedVersion = version
         if let room = book.room(projectID, roomID) {
-            let documentation = book.documentation(for: room)
+            let index = RoomSourceIndex(room)
+            let documentation = book.documentation(for: index)
             catalogueItems = room.parts.compactMap { part in
                 guard let status = documentation.statuses[part.id] else { return nil }
                 let detail = [part.wall, part.position, part.id].filter { !$0.isEmpty }.joined(separator: " · ")
-                return RoomScanChecklistItem(id: part.id, partID: part.id, name: part.name, detail: detail, status: status)
+                return RoomScanChecklistItem(id: part.id, partID: part.id, name: index.facets(for: part.id).name,
+                                             detail: detail, status: status)
             }
             canonicalIDs = [:]
-            savedSources = room.allSources.compactMap { part in
+            savedSources = index.allSources.compactMap { part in
                 let source = IdentitySource(part)
-                guard source.epochID == epochID, let canonical = room.canonicalID(for: part.id),
+                guard source.epochID == epochID, let canonical = index.canonicalID(for: part.id),
                       documentation.statuses[canonical] != nil else { return nil }
                 canonicalIDs[source.id] = canonical
                 return source

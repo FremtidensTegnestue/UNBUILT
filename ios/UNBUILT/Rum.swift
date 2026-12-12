@@ -142,8 +142,9 @@ struct ScanView: View {
             if phase == .active { cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video) }
         }
         .confirmationDialog("Dele i " + room.name, isPresented: $showFinds, titleVisibility: .visible) {
+            let index = RoomSourceIndex(room)
             ForEach(room.parts) { part in
-                Button(room.facets(for: part.id).name + " · " + part.id) { navigation.push(.part(pid, room.id, part.id)) }
+                Button(index.title(for: part.id)) { navigation.push(.part(pid, room.id, part.id)) }
             }
             Button("Tilføj del") { sheet = .manual }
             Button("Annuller", role: .cancel) {}
@@ -357,7 +358,8 @@ struct ReviewView: View {
     @State private var showAll = false
 
     var body: some View {
-        let documentation = book.documentation(for: room)
+        let index = RoomSourceIndex(room)
+        let documentation = book.documentation(for: index)
         let jobs = book.photoJobs[room.id] ?? []
         let photos = PhotoJob.originals(in: jobs)
         Page {
@@ -385,7 +387,7 @@ struct ReviewView: View {
                     sheet = .photos
                 }
             }
-            questions(issues(for: documentation))
+            questions(issues(for: documentation, index: index))
             ActionGroup {
                 Button(action: resumeRegistration) {
                     Label("Fortsæt registrering", systemImage: "camera")
@@ -403,14 +405,14 @@ struct ReviewView: View {
             }
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(room.parts) { part in
-                    let sources = room.sources(for: part.id)
+                    let sources = index.sources(for: part.id)
                     PartRow(part: part, displayName: PartFacets(sources: sources).name, photoSource: sources.first { $0.photo != nil },
                             documentationStatus: documentation.statuses[part.id], width: ResolvedWidth(sources: sources)) {
                         navigation.push(.part(pid, room.id, part.id))
                     }
                 }
             }
-            changes
+            changes(index)
         } footer: {
             ActionButton("Del rumoversigt", room.parts.isEmpty ? .outline : .primary, systemImage: "square.and.arrow.up") {
                 sheet = .delivery
@@ -442,19 +444,19 @@ struct ReviewView: View {
         let target: Route
     }
 
-    private func issues(for documentation: RoomDocumentation) -> [Issue] {
-        let widths = Set(room.widthQuestions.map(\.partID))
+    private func issues(for documentation: RoomDocumentation, index: RoomSourceIndex) -> [Issue] {
+        let widths = Set(index.widthQuestions.map(\.partID))
         var links = (room.identity?.reviews ?? []).map { pair in
             Issue(id: "review-duplicate-" + pair.first + "-" + pair.second, title: "Mulig dublet",
                   context: pair.display, icon: "square.on.square", target: .duplicate(pid, room.id, pair))
         }
         // A plate can be both an unanswered question and missing evidence for the same physical part.
         var plates = Set<String>()
-        for (questions, title) in [(room.plateQuestions, "Kan mærkepladen aflæses?"),
+        for (questions, title) in [(index.plateQuestions, "Kan mærkepladen aflæses?"),
                                    (documentation.outstandingPlateChecks, "Mangler nærfoto af mærkepladen")] {
             for source in questions {
-                guard let id = room.canonicalID(for: source.id), plates.insert(id).inserted else { continue }
-                let name = source.id == id ? room.facets(for: id).name : source.name
+                guard let id = index.canonicalID(for: source.id), plates.insert(id).inserted else { continue }
+                let name = source.id == id ? index.facets(for: id).name : source.name
                 links.append(Issue(id: "review-plate-" + id, title: title, context: name + " · " + source.id,
                                    icon: "text.viewfinder", target: .closeup(pid, room.id, source.id)))
             }
@@ -467,7 +469,7 @@ struct ReviewView: View {
                 else if photo { PartDocumentationStatus.missingPhoto.label }
                 else if documentation.statuses[part.id] == .conflictingControlWidth { ResolvedWidth.conflictLabel }
                 else { PartDocumentationStatus.missingControlWidth.label }
-            links.append(Issue(id: "review-part-" + part.id, title: title, context: room.facets(for: part.id).name + " · " + part.id,
+            links.append(Issue(id: "review-part-" + part.id, title: title, context: index.title(for: part.id),
                                icon: photo ? "photo" : "ruler", target: .part(pid, room.id, part.id)))
         }
         return links
@@ -522,13 +524,13 @@ struct ReviewView: View {
         }
     }
 
-    @ViewBuilder private var changes: some View {
+    @ViewBuilder private func changes(_ index: RoomSourceIndex) -> some View {
         if !room.previousTypes.isEmpty {
             undoRow("Fælles type gemt", id: "undo-type") { book.updateRoom(pid, room.id) { $0.undoType() } }
         }
         ForEach(room.identity?.decisions ?? [], id: \.pair) { decision in
             let text = switch decision.answer {
-            case .same: room.sources(for: decision.pair.first).contains { $0.id == decision.pair.second }
+            case .same: index.sources(for: decision.pair.first).contains { $0.id == decision.pair.second }
                 ? "Observationerne er samlet" : "Registreret som samme · delene står adskilt"
             case .different: "Registreret som to dele"
             case .unknown: "Dubletspørgsmålet står åbent"
@@ -539,7 +541,7 @@ struct ReviewView: View {
             }
         }
         ForEach(room.identity?.excludedIDs ?? [], id: \.self) { id in
-            let source = room.allSources.first { $0.id == id }
+            let source = index.source(id)
             undoRow("Afvist forslag · " + id, id: "undo-reject-" + id, rejected: source) {
                 book.updateRoom(pid, room.id) { $0.excludeSource(id, excluded: false) }
             }
@@ -578,9 +580,10 @@ struct ComparePartsView: View {
     private var first: Part? { room.parts.first { $0.id == firstID } }
 
     var body: some View {
+        let index = RoomSourceIndex(room)
         Page { BackBar("Annuller") } content: {
             ReviewHeading(title: first == nil ? "Vælg første del" : "Vælg den anden del")
-            Text(first.map { room.facets(for: $0.id).name + " · " + $0.id } ?? room.name).foregroundStyle(Palette.secondary)
+            Text(first.map { index.title(for: $0.id) } ?? room.name).foregroundStyle(Palette.secondary)
                 .padding(.bottom, 8)
             if first != nil {
                 Button { firstID = nil } label: {
@@ -590,7 +593,7 @@ struct ComparePartsView: View {
             Divider()
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(room.parts.filter { $0.id != firstID }) { part in
-                    let sources = room.sources(for: part.id)
+                    let sources = index.sources(for: part.id)
                     PartRow(part: part, displayName: PartFacets(sources: sources).name,
                             photoSource: sources.first { $0.photo != nil }, width: ResolvedWidth(sources: sources)) {
                         if let first {
@@ -720,6 +723,8 @@ struct DuplicateView: View {
 struct CommonTypeView: View {
     let pid: UUID
     let room: Room
+    private let index: RoomSourceIndex
+    private let types: [String]
     @Environment(FieldBook.self) private var book
     @Environment(\.dismiss) private var dismiss
     @State private var selection = Set<String>()
@@ -727,6 +732,14 @@ struct CommonTypeView: View {
     @State private var saveError: String?
     @FocusState private var typing: Bool
     private var cleanType: String { kind.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    init(pid: UUID, room: Room) {
+        self.pid = pid
+        self.room = room
+        let index = RoomSourceIndex(room)
+        self.index = index
+        types = Set(room.parts.compactMap { index.facets(for: $0.id).kind.resolved.value }).sorted()
+    }
 
     var body: some View {
         Page {
@@ -742,10 +755,9 @@ struct CommonTypeView: View {
                 .textInputAutocapitalization(.sentences).autocorrectionDisabled().padding(12)
                 .background(Palette.search, in: RoundedRectangle(cornerRadius: 8))
                 .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.secondary, lineWidth: 0.8) }
-            let types = Set(room.parts.compactMap { room.facets(for: $0.id).kind.resolved.value })
             if !types.isEmpty {
                 Menu {
-                    ForEach(types.sorted(), id: \.self) { type in
+                    ForEach(types, id: \.self) { type in
                         Button(type) { kind = type; typing = false }
                     }
                 } label: {
@@ -758,7 +770,7 @@ struct CommonTypeView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(room.parts) { part in
                     let chosen = selection.contains(part.id)
-                    let facets = room.facets(for: part.id)
+                    let facets = index.facets(for: part.id)
                     Button {
                         typing = false
                         if chosen { selection.remove(part.id) } else { selection.insert(part.id) }
@@ -802,9 +814,9 @@ private struct RoomPhotos: View {
     @Environment(FieldBook.self) private var book
     @Environment(\.dynamicTypeSize) private var size
     @State private var selected: PhotoSelection?
-    private func selection(for job: PhotoJob, number: Int) -> PhotoSelection {
+    private func selection(for job: PhotoJob, number: Int, sources: RoomSourceIndex?) -> PhotoSelection {
         if job.task == SurfaceModel.task.task,
-           let source = book.room(pid, room.id)?.allSources.first(where: { $0.id == job.surfaceSourceID }),
+           let id = job.surfaceSourceID, let source = sources?.source(id),
            let name = source.photo, SurfacePhoto.fixtureID(room: room.id, name: name) == job.photo.id {
             return PhotoSelection(example: name, caption: "Eksempelfoto · " + source.id + " · " + room.name,
                                   source: source, roomID: room.id, pid: pid)
@@ -818,6 +830,8 @@ private struct RoomPhotos: View {
         } content: {
             let all = book.photoJobs[room.id] ?? []
             let jobs = PhotoJob.originals(in: all)
+            let sources = book.room(pid, room.id).map(RoomSourceIndex.init)
+            let links = sources?.photoLinks(on: jobs.map(\.photo))
             let outstanding = Dictionary(grouping: all.filter {
                 $0.state != .done || book.photoResults[$0.id]?.unreadable != nil
             }, by: { $0.photo.id })
@@ -827,7 +841,7 @@ private struct RoomPhotos: View {
             }
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(jobs.enumerated()), id: \.element.photo.id) { index, job in
-                    let photo = selection(for: job, number: index + 1)
+                    let photo = selection(for: job, number: index + 1, sources: sources)
                     Button { selected = photo } label: {
                         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                                                             : AnyLayout(HStackLayout(spacing: 12))
@@ -841,8 +855,8 @@ private struct RoomPhotos: View {
                                     case .lines(let lines): Text(lines.isEmpty ? "Ingen tekst fundet" : "Tekst genkendt")
                                     case .surface: Text("Undersøgt udsnit")
                                     case .detections:
-                                        if let current = book.room(pid, room.id) {
-                                            let count = PhotoPartLink.distinctParts(current.photoLinks(on: job.photo)).count
+                                        if let links {
+                                            let count = PhotoPartLink.distinctParts(links[job.photo.id] ?? []).count
                                             Text(count == 0 ? "Ingen fund" : "\(count) fund")
                                         }
                                     case .unreadable: EmptyView() // Shown below with any other issues for this original.
