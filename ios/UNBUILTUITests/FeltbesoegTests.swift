@@ -119,6 +119,11 @@ final class FeltbesoegTests: XCTestCase {
         let status = app.staticTexts["part-documentation-status"]
         XCTAssertEqual(status.label, "Modstridende kontrolmål")
         XCTAssertFalse(app.buttons["Markér dokumenteret"].exists)
+        XCTAssertTrue(app.staticTexts["Eksempelfoto · R-014"].isHittable)
+        XCTAssertTrue(app.staticTexts["R-014 · 81 cm · Målt med målebånd"].isHittable)
+        XCTAssertTrue(app.staticTexts["R-015 · 120 cm · Målt med målebånd"].isHittable)
+        XCTAssertLessThan(app.buttons["Ret kontrolmål"].frame.maxY, app.staticTexts["Observationer (2)"].frame.minY)
+        capture("Delkort med modstridende mål")
         tap("Ret kontrolmål")
         XCTAssertTrue(app.buttons["R-015 · 120 cm · Målt med målebånd"].waitForExistence(timeout: 4))
         capture("Kontrolmål fra begge observationer")
@@ -144,6 +149,22 @@ final class FeltbesoegTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Målt med laser · R-015"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["81 cm · Anslået af registrant"].exists)
         capture("Kontrolmål fra den anden observation")
+    }
+
+    func testRetNoteBevarerTypeOgKontrolmaal() {
+        openReview()
+        tap("part-R-014")
+        partMenu("Ret note", for: "Radiator ved døren")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
+        app.typeText("Kontrollér beslag")
+        tap("Gem")
+        tap("back")
+        tap("part-R-014")
+        for label in ["Kontrollér beslag", "Panelradiator", "Bekræftet af registrant", "81 cm",
+                      "Målt med målebånd", "Lille bule", "Eksempelfoto"] {
+            XCTAssertTrue(app.staticTexts[label].exists, label)
+        }
+        XCTAssertEqual(app.staticTexts["part-documentation-status"].label, "Mangler nærfoto")
     }
 
     func testVisAlleManglerOgAabnFotoregistrering() {
@@ -298,7 +319,21 @@ final class FeltbesoegTests: XCTestCase {
         XCTAssertTrue(partRow.label.contains("81 cm") && partRow.label.contains("Lille bule"))
         capture("04-rumgennemgang")
         tap("part-R-014")
+        XCTAssertTrue(app.buttons["Åbn vægfoto"].wait(for: \.isHittable, toEqual: true, timeout: 4))
+        for label in ["Radiator ved døren", "R-014", "Musiklokale · Vestvæg · Ved døren",
+                      "81 cm", "Målt med målebånd", "Lille bule"] {
+            XCTAssertTrue(app.staticTexts[label].isHittable, label)
+        }
+        XCTAssertEqual(app.staticTexts["part-documentation-status"].label, "Mangler nærfoto")
+        XCTAssertTrue(app.buttons["Tag nærfoto"].isHittable)
+        XCTAssertTrue(app.buttons["Ret"].isHittable)
         capture("05-bygningsdel")
+        tap("Ret")
+        XCTAssertTrue(app.buttons["Gem"].wait(for: \.isHittable, toEqual: true, timeout: 4))
+        XCTAssertEqual(app.textFields["Navn"].value as? String, "Radiator ved døren")
+        XCTAssertEqual(app.textFields["Bredde i cm"].value as? String, "81")
+        capture("05b-ret-bygningsdel")
+        tap("Annuller")
         tap("Åbn vægfoto")
         XCTAssertTrue(app.buttons["Luk"].waitForExistence(timeout: 3))
         capture("06-fotovisning")
@@ -632,14 +667,23 @@ final class FeltbesoegTests: XCTestCase {
         startRoomForRegistration()
         tap("Tilføj del")
         let name = app.textFields["Navn"]
-        name.tap()
+        XCTAssertTrue(name.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        XCTAssertFalse(app.buttons["Gem"].isEnabled)
+        capture("Opret del med navnefelt i fokus")
         name.typeText("Indgang til gården")
+        XCTAssertTrue(app.buttons["Gem"].isEnabled)
         let width = app.textFields["Bredde i cm"]
         width.tap()
+        width.typeText("0")
+        XCTAssertTrue(app.staticTexts["width-error"].isHittable)
+        XCTAssertFalse(app.buttons["Gem"].isEnabled)
+        width.typeText(XCUIKeyboardKey.delete.rawValue)
         width.typeText("81")
+        XCTAssertFalse(app.staticTexts["width-error"].exists)
         let kind = app.textFields["Type"]
-        kind.doubleTap()
+        kind.tap()
         kind.typeText("Dør")
+        XCTAssertEqual(kind.value as? String, "Dør")
         let color = app.textFields["Synlig farve"]
         color.tap()
         color.typeText("Hvid")

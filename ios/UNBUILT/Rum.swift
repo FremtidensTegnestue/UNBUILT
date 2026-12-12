@@ -265,8 +265,14 @@ private struct PendingCaptureWarning: View {
 }
 
 extension PhotoJob {
-    static func wallPhotos(in jobs: [PhotoJob]) -> [MotorPhoto] {
-        originals(in: jobs).filter { $0.task == PhotoAnalysis.detectionTask.task }.map(\.photo)
+    typealias WallPhoto = (number: Int, photo: MotorPhoto)
+
+    // Keep room photo numbers even when a close-up sits between two wall photos.
+    static func wallPhotos(in jobs: [PhotoJob]) -> [WallPhoto] {
+        originals(in: jobs).enumerated().compactMap { index, job in
+            guard job.task == PhotoAnalysis.detectionTask.task else { return nil }
+            return (index + 1, job.photo)
+        }
     }
 
     /// Keep acquisition order, with the most recent capture analysis representing each original.

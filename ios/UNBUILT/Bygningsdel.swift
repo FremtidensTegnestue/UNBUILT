@@ -35,7 +35,9 @@ struct PartView: View {
     @Environment(FieldBook.self) private var book
     @Environment(Navigation.self) private var navigation
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     @State private var edit: Part?
+    @State private var editField: String?
     @State private var chooseWidthSource = false
     @State private var surface = false
     @State private var photo: PhotoSelection?
@@ -43,9 +45,10 @@ struct PartView: View {
     @State private var documentationError: String?
     private var sources: [Part] { room.sources(for: part.id) }
     private var isRepresentative: Bool { room.canonicalID(for: part.id) == part.id }
+    private var visibleSources: [Part] { isRepresentative ? sources : [part] }
     private var cover: Part { part.photo == nil && isRepresentative ? sources.first { $0.photo != nil } ?? part : part }
     private var coverIsExample: Bool { cover.photo.map { !$0.hasPrefix("originals/") } == true }
-    private func editableWallPhotos(for part: Part) -> [MotorPhoto] {
+    private func editableWallPhotos(for part: Part) -> [PhotoJob.WallPhoto] {
         guard part.detection == nil, part.photoConfirmation == nil,
               part.photo?.hasPrefix("originals/") != false else { return [] }
         return PhotoJob.wallPhotos(in: book.photoJobs[room.id] ?? [])
@@ -53,12 +56,17 @@ struct PartView: View {
 
     var body: some View {
         let documentation = book.documentation(for: room)
+        let width = ResolvedWidth(sources: visibleSources)
         Page {
             BackBar {
+                Button { edit = part } label: {
+                    Text("Ret").font(.headline).foregroundStyle(Palette.brown)
+                        .frame(minWidth: 52, minHeight: 44).contentShape(Rectangle())
+                }
                 MoreMenu {
                     Button("Tag nærfoto") { navigation.push(.closeup(pid, room.id, part.id)) }
                     if cover.photo != nil { Button("Vis vægfoto") { openWallPhoto(cover) } }
-                    Button("Ret note") { edit = part }
+                    Button("Ret note") { editField = "Note"; edit = part }
                     if part.detection != nil || part.geometry != nil {
                         Button("Afvis forslag · " + part.id) {
                             if book.updateRoom(pid, room.id, { $0.excludeSource(part.id, excluded: true) }) { dismiss() }
@@ -76,130 +84,53 @@ struct PartView: View {
                 }
             }
         } content: {
-            PageTitle(title: part.name, subtitle: room.name + " · " + part.shortLocation)
+            ReviewHeading(title: part.name)
+            let location = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                                   : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+            location {
+                Text(part.id).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.brown)
+                Text([room.name, part.wall, part.position].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.subheadline).foregroundStyle(Palette.secondary)
+            }.padding(.bottom, 14)
+            if cover.photo != nil { coverPhoto }
             if let status = documentation.statuses[part.id] {
-                documentationControls(status, plateChecks: documentation.outstandingPlateChecks)
+                documentationControls(status, width: width, plateChecks: documentation.outstandingPlateChecks)
             }
-            if let documentationError { Text(documentationError).font(.footnote).foregroundStyle(Palette.secondary) }
-            Button {
-                openWallPhoto(cover)
-            } label: {
-                Color.clear.aspectRatio(1.25, contentMode: .fit)
-                    .overlay {
-                        DocPhoto(name: cover.detailPhoto, box: cover.detection?.detection.box)
-                            .aspectRatio(contentMode: .fill).allowsHitTesting(false)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 9))
-                    .contentShape(Rectangle())
-            }.disabled(cover.photo == nil).accessibilityLabel("Åbn vægfoto")
-                .padding(.top, 12).padding(.bottom, coverIsExample ? 4 : 16)
-            if coverIsExample {
-                Text("Eksempelfoto").font(.subheadline).foregroundStyle(Palette.secondary).padding(.bottom, 16)
-            }
-            let visibleSources = isRepresentative ? sources : [part]
-            let surfaces = book.surfaceEvidence(roomID: room.id, sources: visibleSources)
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Synlig overflade").font(.headline)
-                ForEach(visibleSources) { source in
-                    let passport = SurfacePassport(source: source, evidence: surfaces)
-                    Text((visibleSources.count > 1 ? source.id + " · " : "") + passport.summary)
-                    if let suggestion = passport.reference {
-                        Text("Billedforslag · DMS46 · " + suggestion.description).font(.footnote)
-                        Text("Fotoudsnit · " + suggestion.crop.description).font(.caption).foregroundStyle(Palette.secondary)
-                    }
-                }
-                Button("Undersøg overflade") { surface = true }
-                    .frame(minHeight: 44).foregroundStyle(Palette.brown).accessibilityIdentifier("examine-surface")
-            }.frame(maxWidth: .infinity, alignment: .leading)
+            if let documentationError { Text(documentationError).font(.footnote).foregroundStyle(Palette.brown) }
+            readings(width)
             Divider()
-            if isRepresentative && sources.count > 1 {
-                Text("Observationer (\(sources.count))").font(.headline)
-                let differences = room.differingFields(for: part.id)
-                if !differences.isEmpty {
-                    Text("Forskel i " + differences.joined(separator: ", "))
-                        .font(.subheadline).foregroundStyle(Palette.secondary)
-                }
-                ForEach(sources) { source in
-                    HStack {
-                        if let image = source.photo {
-                            Button { openWallPhoto(source) } label: {
-                                DocPhoto(name: image, box: source.detection?.detection.box).aspectRatio(contentMode: .fill)
-                                    .frame(width: 92, height: 72).clipped()
-                            }.accessibilityLabel("Åbn foto · " + source.id)
-                        }
-                        VStack(alignment: .leading) {
-                            Text(source.id + " · " + source.name)
-                            Text(source.typeSource).font(.caption)
-                            Text(ResolvedWidth(sources: [source]).detail(includeSource: false)).font(.caption)
-                            if let color = source.visibleColor { Text(color.description).font(.caption) }
-                            if source.id != part.id {
-                                Button("Vis registrering") { navigation.push(.part(pid, room.id, source.id)) }
-                                Button("Registrér som en anden del") {
-                                    book.updateRoom(pid, room.id) { $0.splitSource(source.id) }
-                                }
-                            }
-                        }
-                        Spacer()
-                        TrashButton(label: "Slet observation · " + source.id) {
-                            deletion = .observation(source, room: room, pid: pid)
-                        }
-                    }.padding(.vertical, 5)
-                }
-                Divider()
+            if visibleSources.count > 1 { observations }
+            LineRow(title: "Type", value: part.kind, bold: true, source: part.typeSource, height: 68) {
+                editField = "Type"; edit = part
             }
-            VStack(spacing: 0) {
-                widthRow(visibleSources)
-                ForEach(visibleSources) { source in
-                    if let ref = source.detection, let estimate = ref.detection.lidarFrontEstimate {
-                        LineRow(title: "LiDAR-estimat", value: estimate.dimensions, bold: true,
-                                source: "Bredde × højde · vis foto " + source.id) {
-                            if let job = book.photoJobs[room.id]?.first(where: { $0.photo.id == ref.photoID }) {
-                                photo = PhotoSelection(job: job, pid: pid, caption: "LiDAR-estimat · " + source.id)
-                            }
+            if let confirmation = part.photoConfirmation {
+                Text(confirmation.description).font(.footnote).foregroundStyle(Palette.secondary).padding(.vertical, 8)
+            }
+            if !part.note.isEmpty { LineRow(title: "Note", value: part.note, bold: true) { editField = "Note"; edit = part } }
+            ForEach(visibleSources) { source in
+                plateDetails(source)
+                if let ref = source.detection, let estimate = ref.detection.lidarFrontEstimate {
+                    LineRow(title: "LiDAR-estimat", value: estimate.dimensions, bold: true,
+                            source: "Bredde × højde · vis foto " + source.id) {
+                        if let job = book.photoJobs[room.id]?.first(where: { $0.photo.id == ref.photoID }) {
+                            photo = PhotoSelection(job: job, pid: pid, caption: "LiDAR-estimat · " + source.id)
                         }
                     }
                 }
-                LineRow(title: "Type", value: part.kind, bold: true, source: part.typeSource, height: 71) { edit = part }
-                if let confirmation = part.photoConfirmation {
-                    Text(confirmation.description).font(.footnote).foregroundStyle(Palette.secondary)
-                }
-                LineRow(title: "Synlig farve", value: part.visibleColor?.value ?? "Ukendt", bold: true,
-                        source: part.visibleColor?.origin.label) { edit = part }
-                LineRow(title: "Tilstand", value: part.condition, bold: true, height: 50) { edit = part }
-                if !part.note.isEmpty { LineRow(title: "Note", value: part.note, bold: true) { edit = part } }
-                ForEach((book.photoJobs[room.id] ?? []).filter { job in
-                    guard let owner = job.photo.partID else { return false }
-                    return job.task == PhotoAnalysis.ocrTask.task && (owner == part.id || (isRepresentative && room.canonicalID(for: owner) == part.id))
-                }) { job in
-                    NameplateResult(job: job, open: {
-                        photo = PhotoSelection(job: job, pid: pid, caption: "Mærkeplade · " + (job.photo.partID ?? part.id))
-                    }, confirm: { text in
-                        book.updateRoom(pid, room.id) { stored in
-                            stored.changeSource(job.photo.partID ?? part.id) {
-                                $0.plateAnswer = text
-                                $0.plateConfirmationPhotoID = job.photo.id
-                            }
-                        }
-                    })
-                }
-                if part.platePhoto {
-                    LineRow(title: "Nærfoto", value: "Mærkeplade", bold: true) {
-                        openPhoto("plate", caption: "Mærkeplade · " + part.id, from: part)
-                    }
-                }
-                if let answer = part.plateAnswer {
-                    LineRow(title: "Mærkeplade", value: answer, bold: true, source: "Angivet af registrant") { edit = part }
-                }
-            }.padding(.horizontal, 6)
-        } footer: { ActionButton("Ret") { edit = part } }
+            }
+            LineRow(title: "Synlig farve", value: part.visibleColor?.value ?? "Ukendt", bold: true,
+                    source: part.visibleColor?.origin.label) { editField = "Synlig farve"; edit = part }
+            surfaceDetails
+        } footer: { EmptyView() }
         .sheet(isPresented: $surface) { SurfaceSheet(pid: pid, room: room, part: part) }
         .confirmationDialog("Vælg det kontrolmål, du vil rette", isPresented: $chooseWidthSource, titleVisibility: .visible) {
             ForEach(sources.filter { $0.widthState == .measured }) { source in
                 Button(source.id + " · " + source.widthText + " · " + source.widthSource) { edit = source }
             }
         }
-        .sheet(item: $edit) { source in
-            PartEditor(room: room.name, part: source, creating: false, wallPhotos: editableWallPhotos(for: source)) { updated in
+        .sheet(item: $edit, onDismiss: { editField = nil }) { source in
+            PartEditor(room: room.name, part: source, creating: false, wallPhotos: editableWallPhotos(for: source),
+                       focusOn: editField) { updated in
                 let saved = book.updateRoom(pid, room.id) { stored in
                     if updated.kind != source.kind { stored.previousTypes.removeValue(forKey: updated.id) }
                     stored.changeSource(updated.id) { previous in
@@ -215,44 +146,200 @@ struct PartView: View {
         .fullScreenCover(item: $photo) { selection in PhotoView(photo: selection) }
     }
 
-    private func widthRow(_ visibleSources: [Part]) -> some View {
-        let width = ResolvedWidth(sources: visibleSources)
-        let source = visibleSources.first { $0.id == width.sourceID }
-        let origin = [width.method, visibleSources.count > 1 ? width.sourceID : nil].compactMap { $0 }
-        let hint = width.status == .conflicting ? "Vælg observation" : "Ikke målt"
-        return LineRow(title: "Bredde", value: width.label, bold: true,
-                       source: origin.isEmpty ? hint : origin.joined(separator: " · "), height: 71) {
-            if width.status == .conflicting { chooseWidthSource = true }
-            else { edit = source ?? part }
+    private var coverPhoto: some View {
+        let source = cover
+        return Button {
+            openWallPhoto(source)
+        } label: {
+            Palette.search.aspectRatio(1.6, contentMode: .fit)
+                .overlay {
+                    DocPhoto(name: source.detailPhoto, box: source.detection?.detection.box)
+                        .aspectRatio(contentMode: source.detection == nil ? .fill : .fit)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.body.weight(.medium))
+                        .foregroundStyle(.white).padding(10).background(Palette.tray.opacity(0.9), in: Circle()).padding(8)
+                }
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain).accessibilityLabel("Åbn vægfoto")
+        .overlay(alignment: .bottomLeading) {
+            let photoName = coverIsExample ? "Eksempelfoto" : "Vægfoto"
+            if coverIsExample || visibleSources.count > 1 {
+                Text(photoName + (visibleSources.count > 1 ? " · " + source.id : ""))
+                    .font(.footnote.weight(.medium)).foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 6)
+                    .background(Palette.tray.opacity(0.9), in: RoundedRectangle(cornerRadius: 5))
+                    .padding(10).padding(.trailing, 56).allowsHitTesting(false)
+            }
+        }
+        .padding(.bottom, 14)
     }
 
-    private func documentationControls(_ status: PartDocumentationStatus, plateChecks: [Part]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(status.label).font(.headline).accessibilityLabel(status.accessibilityLabel)
+    private func documentationControls(_ status: PartDocumentationStatus, width: ResolvedWidth,
+                                       plateChecks: [Part]) -> some View {
+        let requestedWidth = visibleSources.first { $0.requiresControlWidth == true }
+        let missingBoth = status == .missingPhoto && requestedWidth != nil && width.status != .measured
+        return VStack(alignment: .leading, spacing: 9) {
+            Text(missingBoth ? "Mangler foto og kontrolmål" : status.label)
+                .font(.headline)
+                .accessibilityLabel(missingBoth ? "Mangler foto og kontrolmål" : status.accessibilityLabel)
                 .accessibilityIdentifier("part-documentation-status")
             switch status {
             case .missingPhoto:
-                if editableWallPhotos(for: part).isEmpty {
-                    ActionButton("Åbn rumregistrering", .outline) { navigation.push(.scan(pid, room.id)) }
-                } else {
-                    ActionButton("Tilknyt vægfoto", .outline) { edit = part }
+                photoAction(.primary)
+                if let requestedWidth, missingBoth {
+                    ActionButton("Angiv kontrolmål", .outline, systemImage: "ruler") { edit = requestedWidth }
                 }
             case .missingControlWidth:
-                ActionButton("Angiv kontrolmål", .outline) { edit = part }
+                ActionButton("Angiv kontrolmål", systemImage: "ruler") { edit = requestedWidth ?? part }
             case .conflictingControlWidth:
-                ActionButton("Ret kontrolmål", .outline) { chooseWidthSource = true }
+                ForEach(visibleSources.filter { $0.widthState == .measured }) { source in
+                    Text(source.id + " · " + source.widthText + " · " + source.widthSource)
+                        .font(.subheadline.monospacedDigit())
+                }
+                ActionButton("Ret kontrolmål", systemImage: "ruler") { chooseWidthSource = true }
+                if cover.photo == nil { photoAction(.outline) }
             case .missingCloseup:
-                ActionButton("Tag nærfoto", .outline) {
-                    let requested = plateChecks.first { question in sources.contains { $0.id == question.id } }
-                    navigation.push(.closeup(pid, room.id, requested?.id ?? part.id))
+                let requested = plateChecks.first { question in sources.contains { $0.id == question.id } } ?? part
+                if visibleSources.count > 1 {
+                    Text("Mærkeplade · " + requested.id).font(.subheadline).foregroundStyle(Palette.secondary)
+                }
+                ActionButton("Tag nærfoto", systemImage: "text.viewfinder") {
+                    navigation.push(.closeup(pid, room.id, requested.id))
                 }
             case .readyToMark:
-                ActionButton("Markér dokumenteret", .outline) { setDocumented(true) }
+                ActionButton("Markér dokumenteret", systemImage: "checkmark") { setDocumented(true) }
             case .documented:
                 ActionButton("Fjern markering", .outline) { setDocumented(false) }
             }
+        }.padding(.bottom, 5)
+    }
+
+    @ViewBuilder private func photoAction(_ style: ActionButton.Style) -> some View {
+        if let source = visibleSources.first(where: { !editableWallPhotos(for: $0).isEmpty }) {
+            ActionButton("Tilknyt vægfoto", style, systemImage: "photo") { edit = source }
+        } else {
+            ActionButton("Åbn rumregistrering", style, systemImage: "camera") { navigation.push(.scan(pid, room.id)) }
         }
+    }
+
+    private func readings(_ width: ResolvedWidth) -> some View {
+        let layout = size >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+                                      : AnyLayout(HStackLayout(alignment: .top, spacing: 18))
+        return layout {
+            if width.status != .conflicting {
+                let origin = [width.method, visibleSources.count > 1 ? width.sourceID : nil].compactMap { $0 }
+                reading("Bredde", value: width.status == .unknown ? "Ikke målt" : width.label,
+                        source: origin.joined(separator: " · ")) {
+                    edit = visibleSources.first { $0.id == width.sourceID } ?? part
+                }
+            }
+            reading("Tilstand", value: part.condition.isEmpty ? "Ikke vurderet" : part.condition,
+                    source: visibleSources.count > 1 ? part.id : "") { editField = "Tilstand"; edit = part }
+        }.padding(.vertical, 14)
+    }
+
+    private func reading(_ title: String, value: String, source: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(title).font(.subheadline).foregroundStyle(Palette.secondary)
+                    Spacer(minLength: 4)
+                    Chevron()
+                }
+                Text(value).font(.title3.weight(.semibold).monospacedDigit())
+                if !source.isEmpty { Text(source).font(.subheadline).foregroundStyle(Palette.secondary) }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
+    private var observations: some View {
+        let differences = room.differingFields(for: part.id)
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                              : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Observationer (\(sources.count))").font(.headline).accessibilityAddTraits(.isHeader)
+            if !differences.isEmpty {
+                Text("Forskel i " + differences.joined(separator: ", ")).font(.subheadline).foregroundStyle(Palette.brown)
+            }
+            ForEach(sources) { source in
+                layout {
+                    if let image = source.photo {
+                        Button { openWallPhoto(source) } label: {
+                            Palette.search.frame(width: 84, height: 74).overlay {
+                                DocPhoto(name: image, box: source.detection?.detection.box).scaledToFill()
+                            }.clipShape(RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
+                        }.accessibilityLabel("Åbn foto · " + source.id)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(source.id + " · " + source.name).font(.headline)
+                        Text(source.typeSource).foregroundStyle(Palette.secondary)
+                        Text(ResolvedWidth(sources: [source]).detail(includeSource: false))
+                        if let color = source.visibleColor { Text(color.description) }
+                    }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                    TrashButton(label: "Slet observation · " + source.id) {
+                        deletion = .observation(source, room: room, pid: pid)
+                    }
+                }
+                if source.id != part.id {
+                    Button("Vis registrering") { navigation.push(.part(pid, room.id, source.id)) }
+                        .frame(minHeight: 44).foregroundStyle(Palette.brown)
+                    Button("Registrér som en anden del") { book.updateRoom(pid, room.id) { $0.splitSource(source.id) } }
+                        .frame(minHeight: 44).foregroundStyle(Palette.brown)
+                }
+                Divider()
+            }
+        }.padding(.top, 14)
+    }
+
+    @ViewBuilder private func plateDetails(_ source: Part) -> some View {
+        let jobs = (book.photoJobs[room.id] ?? []).filter {
+            $0.task == PhotoAnalysis.ocrTask.task && $0.photo.partID == source.id
+        }
+        let owner = visibleSources.count > 1 ? source.id : nil
+        ForEach(jobs) { job in
+            NameplateResult(job: job, owner: owner, open: {
+                photo = PhotoSelection(job: job, pid: pid, caption: "Mærkeplade · " + source.id)
+            }, confirm: { text in
+                book.updateRoom(pid, room.id) { stored in
+                    stored.changeSource(source.id) {
+                        $0.plateAnswer = text
+                        $0.plateConfirmationPhotoID = job.photo.id
+                    }
+                }
+            })
+        }
+        if source.platePhoto {
+            LineRow(title: "Nærfoto", value: "Mærkeplade", bold: true, source: owner) {
+                openPhoto("plate", caption: "Mærkeplade · " + source.id, from: source)
+            }
+        }
+        if let answer = source.plateAnswer {
+            let origin = source.plateConfirmationPhotoID == nil ? "Angivet af registrant" : "Bekræftet af registrant"
+            LineRow(title: "Mærkeplade", value: answer, bold: true,
+                    source: [origin, owner].compactMap { $0 }.joined(separator: " · ")) { editField = "Mærkeplade"; edit = source }
+        }
+    }
+
+    private var surfaceDetails: some View {
+        let surfaces = book.surfaceEvidence(roomID: room.id, sources: visibleSources)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Synlig overflade").font(.headline).accessibilityAddTraits(.isHeader)
+            ForEach(visibleSources) { source in
+                let passport = SurfacePassport(source: source, evidence: surfaces)
+                Text((visibleSources.count > 1 ? source.id + " · " : "") + passport.summary)
+                if let suggestion = passport.reference {
+                    let origin = suggestion.id == passport.confirmedJobID ? "Bekræftet forslag" : "Billedforslag"
+                    Text(origin + " · DMS46 · " + suggestion.description).font(.footnote)
+                    Text("Fotoudsnit · " + suggestion.crop.description).font(.caption).foregroundStyle(Palette.secondary)
+                }
+            }
+            Button("Undersøg overflade") { surface = true }
+                .frame(minHeight: 44).foregroundStyle(Palette.brown).accessibilityIdentifier("examine-surface")
+        }.padding(.top, 14)
     }
 
     private func setDocumented(_ documented: Bool) {
@@ -301,120 +388,227 @@ struct ManualPartSheet: View {
 struct PartEditor: View {
     let room: String
     let creating: Bool
-    let wallPhotos: [MotorPhoto]
-    let initialPhoto: String?
-    let originalEstimate: (width: Double, method: String)?
+    let wallPhotos: [PhotoJob.WallPhoto]
+    let original: Part
+    let focusOn: String?
     let save: (Part) throws -> Void
     @State private var draft: Part
     @State private var width: String
     @State private var saveError: String?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     @FocusState private var focused: String?
-    init(room: String, part: Part, creating: Bool, wallPhotos: [MotorPhoto] = [], save: @escaping (Part) throws -> Void) {
+
+    init(room: String, part: Part, creating: Bool, wallPhotos: [PhotoJob.WallPhoto] = [],
+         focusOn: String? = nil, save: @escaping (Part) throws -> Void) {
         self.room = room
         self.creating = creating
         self.wallPhotos = wallPhotos
-        initialPhoto = part.photo
-        originalEstimate = ["Estimat · RoomPlan", Part.lidarWidthMethod].contains(part.widthSource)
-            ? part.width.map { ($0, part.widthSource) } : nil
+        self.original = part
+        self.focusOn = focusOn
         self.save = save
         var initial = part
-        if part.width == nil { initial.widthSource = Part.unspecifiedWidthMethod }
+        if initial.kind == "Ukendt" { initial.kind = "" }
+        if initial.condition == "Ikke vurderet" { initial.condition = "" }
         _draft = State(initialValue: initial)
-        _width = State(initialValue: part.width.map { $0.formatted(.number.locale(Locale(identifier: "da_DK")).grouping(.never)) } ?? "")
+        _width = State(initialValue: part.width.map {
+            $0.formatted(.number.locale(Locale(identifier: "da_DK")).grouping(.never).precision(.fractionLength(0...15)))
+        } ?? "")
     }
+
     var body: some View {
+        let pair = size >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                                    : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         Page { EmptyView() } content: {
-            PageTitle(title: creating ? "Tilføj del" : "Ret bygningsdel", subtitle: room + " · " + draft.id).padding(.top, 18)
+            ReviewHeading(title: creating ? "Tilføj del" : "Ret bygningsdel").padding(.top, 12)
+            Text([room, draft.id, creating ? "Kun navnet er påkrævet." : nil].compactMap { $0 }.joined(separator: " · "))
+                .font(.subheadline).foregroundStyle(Palette.secondary)
             VStack(alignment: .leading, spacing: 14) {
-                field("Navn", $draft.name)
-                field("Væg", $draft.wall)
-                field("Placering", $draft.position)
-                if !wallPhotos.isEmpty {
-                    Picker("Vægfoto", selection: $draft.photo) {
-                        Text("Intet foto").tag(nil as String?)
-                        if let initialPhoto, !wallPhotos.contains(where: { $0.assetPath == initialPhoto }) {
-                            Text("Tidligere vægfoto").tag(Optional(initialPhoto))
-                        }
-                        ForEach(Array(wallPhotos.enumerated()), id: \.element.id) { index, photo in
-                            Text("Vægfoto \(index + 1)").tag(Optional(photo.assetPath))
-                        }
-                    }
+                field("Navn", $draft.name, prompt: "Fx ventil ved døren", next: "Væg")
+                photoChoices
+                pair {
+                    field("Væg", $draft.wall, prompt: "Fx nordvæg", next: "Placering")
+                    field("Placering", $draft.position, prompt: "Fx ved døren", next: "Bredde i cm")
                 }
-                field("Bredde i cm", Binding(get: { width }, set: { value in
-                    if parseWidth(value) != parsedWidth || value.isEmpty { draft.widthSource = Part.unspecifiedWidthMethod }
-                    width = value
-                })).keyboardType(.decimalPad)
-                if !width.isEmpty {
-                    Picker("Målemetode", selection: $draft.widthSource) {
-                        Text(Part.unspecifiedWidthMethod).tag(Part.unspecifiedWidthMethod)
-                        if let originalEstimate, parsedWidth == originalEstimate.width {
-                            Text(originalEstimate.method).tag(originalEstimate.method)
-                        }
-                        ForEach(["Målt med målebånd", "Målt med laser", "Anslået af registrant"], id: \.self) { Text($0) }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("width-method")
+                measurement
+                Divider()
+                Text("Beskrivelse").font(.custom("Georgia", size: 24, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+                pair {
+                    field("Type", $draft.kind, prompt: "Ukendt", next: "Synlig farve")
+                    field("Synlig farve", Binding(get: { draft.colorOverride ?? draft.photoColor ?? "" },
+                                                  set: { draft.colorOverride = $0 }), prompt: "Ukendt", next: "Synligt materiale")
                 }
-                Toggle("Kræv kontrolmål", isOn: Binding(get: { draft.requiresControlWidth == true },
-                                                         set: { draft.requiresControlWidth = $0 ? true : nil }))
-                    .tint(Palette.brown)
-                field("Type", $draft.kind)
-                field("Synlig farve", Binding(get: { draft.colorOverride ?? draft.photoColor ?? "" },
-                                             set: { draft.colorOverride = $0 }))
-                field("Synligt materiale", Binding(get: { draft.surface?.value ?? "" }, set: { draft.surface = .init(value: $0) }))
-                field("Tilstand", $draft.condition)
-                field("Note", $draft.note, axis: .vertical)
+                if let color = draft.visibleColor, color.origin == .photo {
+                    Text(color.description).font(.footnote).foregroundStyle(Palette.secondary)
+                }
+                field("Synligt materiale", Binding(get: { draft.surface?.value ?? "" },
+                                                      set: { draft.surface = .init(value: $0) }), prompt: "Ukendt", next: "Tilstand")
+                field("Tilstand", $draft.condition, prompt: "Ikke vurderet", next: "Note")
+                field("Note", $draft.note, prompt: "", axis: .vertical)
                 if !creating || draft.needsPlate {
-                    field("Mærkeplade", Binding(get: { draft.plateAnswer ?? "" }, set: { draft.plateAnswer = $0.isEmpty ? nil : $0 }))
+                    field("Mærkeplade", Binding(get: { draft.plateAnswer ?? "" },
+                                                 set: { draft.plateAnswer = $0.isEmpty ? nil : $0 }), prompt: "Tekst fra mærkepladen")
                     Button(Part.unreadablePlateAnswer) { draft.plateAnswer = Part.unreadablePlateAnswer }
                         .foregroundStyle(Palette.brown).frame(minHeight: 44)
                 }
-            }
+            }.padding(.top, 16)
         } footer: {
-            if let saveError { Text(saveError).font(.footnote) }
+            if let saveError { Text(saveError).font(.footnote).foregroundStyle(Palette.brown) }
             ActionGroup {
                 ActionButton("Annuller", .outline) { dismiss() }
-                ActionButton("Gem") {
-                    draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                    draft.colorOverride = draft.colorOverride?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if let surface = draft.surface, surface.jobID == nil { draft.surface = .manual(surface.value ?? "") }
-                    draft.width = parsedWidth
-                    do { try save(draft); dismiss() }
-                    catch { saveError = error.localizedDescription }
-                }.disabled(!valid)
-            }
+                ActionButton("Gem", action: commit).disabled(!valid)
+            }.padding(.top, 12)
         }
         .presentationBackground(Palette.paper)
-        .onChange(of: draft.kind) { _, _ in draft.typeSource = "Bekræftet af registrant" }
+        .onAppear { focused = creating ? "Navn" : focusOn }
     }
 
-    private func field(_ label: String, _ value: Binding<String>, axis: Axis = .horizontal) -> some View {
+    @ViewBuilder private var photoChoices: some View {
+        if !wallPhotos.isEmpty {
+            Text("Vægfoto").font(.subheadline.weight(.semibold))
+            ScrollViewReader { reader in
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 10) {
+                        photoChoice("Intet foto", path: nil)
+                        if let path = original.photo, !wallPhotos.contains(where: { $0.photo.assetPath == path }) {
+                            photoChoice("Tidligere vægfoto", path: path)
+                        }
+                        ForEach(wallPhotos, id: \.photo.id) { number, photo in
+                            photoChoice("Vægfoto \(number)", path: photo.assetPath)
+                        }
+                    }
+                }
+                .onAppear { if let path = draft.photo { reader.scrollTo(path, anchor: .center) } }
+            }.padding(.top, -8)
+        } else if let path = draft.photo {
+            HStack(spacing: 10) {
+                FieldPhoto(name: path).frame(width: 68, height: 50)
+                Text(path.hasPrefix("originals/") ? "Vægfoto tilknyttet" : "Eksempelfoto").font(.subheadline)
+            }
+        }
+    }
+
+    private func photoChoice(_ title: String, path: String?) -> some View {
+        let selected = path == draft.photo
+        return Button {
+            focused = nil
+            draft.photo = path
+        } label: {
+            VStack(spacing: 5) {
+                ZStack {
+                    if let path {
+                        FieldPhoto(name: path)
+                    } else {
+                        Palette.search
+                        Image(systemName: "nosign").font(.title2).foregroundStyle(Palette.secondary)
+                    }
+                }
+                .frame(width: 94, height: 64)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? Palette.brown : .clear, lineWidth: 3) }
+                .overlay(alignment: .topTrailing) {
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill").font(.body)
+                            .foregroundStyle(Palette.buttonText, Palette.brown).padding(5)
+                    }
+                }
+                Text(title).font(.footnote.weight(selected ? .semibold : .regular))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title).accessibilityAddTraits(selected ? .isSelected : [])
+        .id(path ?? "")
+    }
+
+    private var measurement: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            field("Bredde i cm", Binding(get: { width }, set: { value in
+                let parsed = Double(value.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+                if parsed != draft.width || value.isEmpty { draft.widthSource = Part.unspecifiedWidthMethod }
+                draft.width = parsed
+                width = value
+            }), prompt: "Fx 81,5").keyboardType(.decimalPad)
+            if invalidWidth {
+                Text("Angiv en bredde over 0 cm, eller lad feltet stå tomt.").font(.subheadline).foregroundStyle(Palette.brown)
+                    .accessibilityIdentifier("width-error")
+            } else if draft.width != nil {
+                Picker("Målemetode", selection: $draft.widthSource) {
+                    Text(Part.unspecifiedWidthMethod).tag(Part.unspecifiedWidthMethod)
+                    if ["Estimat · RoomPlan", Part.lidarWidthMethod].contains(original.widthSource), draft.width == original.width {
+                        Text(original.widthSource).tag(original.widthSource)
+                    }
+                    ForEach(["Målt med målebånd", "Målt med laser", "Anslået af registrant"], id: \.self) { Text($0) }
+                }
+                .tint(Palette.brown).frame(minHeight: 44)
+                .accessibilityIdentifier("width-method")
+            }
+            Toggle("Kræv kontrolmål", isOn: Binding(get: { draft.requiresControlWidth == true },
+                                                     set: { draft.requiresControlWidth = $0 ? true : nil }))
+                .tint(Palette.brown).frame(minHeight: 44)
+            if draft.requiresControlWidth == true && draft.widthState != .measured && !invalidWidth {
+                Text("Et kontrolmål kræver en bredde målt med målebånd eller laser.")
+                    .font(.footnote).foregroundStyle(Palette.secondary)
+            }
+        }
+    }
+
+    private func field(_ label: String, _ value: Binding<String>, prompt: String, next: String? = nil,
+                       axis: Axis = .horizontal) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(label).font(.subheadline.weight(.semibold))
-            TextField(label, text: value, axis: axis).focused($focused, equals: label)
-                .textInputAutocapitalization(.sentences).padding(10)
-                .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(Palette.secondary.opacity(0.7), lineWidth: 0.8) }
+            TextField(label, text: value, prompt: Text(prompt).foregroundStyle(Palette.secondary), axis: axis)
+                .focused($focused, equals: label)
+                .textInputAutocapitalization(.sentences).submitLabel(next == nil ? .done : .next)
+                .onSubmit { focused = next }
+                .padding(.horizontal, 12).padding(.vertical, 9)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .background(Palette.search, in: RoundedRectangle(cornerRadius: 8))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(focused == label ? Palette.brown : Palette.secondary.opacity(0.5), lineWidth: focused == label ? 2 : 1)
+                }
                 .accessibilityLabel(label)
         }
     }
-    private func parseWidth(_ text: String) -> Double? {
-        Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+
+    private var invalidWidth: Bool {
+        !width.isEmpty && (draft.width == nil || draft.widthState == .invalid)
     }
-    private var parsedWidth: Double? { parseWidth(width) }
+
     private var valid: Bool {
-        !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-            (width.isEmpty || parsedWidth.map { $0 > 0 && $0.isFinite } == true)
+        !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !invalidWidth
+    }
+
+    private func commit() {
+        guard valid else { return }
+        var updated = draft
+        if creating || draft.name != original.name {
+            updated.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if updated.kind.isEmpty && !original.kind.isEmpty { updated.kind = "Ukendt" }
+        if updated.condition.isEmpty && !original.condition.isEmpty { updated.condition = "Ikke vurderet" }
+        if updated.kind != original.kind { updated.typeSource = "Bekræftet af registrant" }
+        if updated.colorOverride != original.colorOverride {
+            updated.colorOverride = updated.colorOverride?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if updated.surface != original.surface {
+            updated.surface = .manual(updated.surface?.value ?? "")
+        }
+        do { try save(updated); dismiss() }
+        catch { saveError = error.localizedDescription }
     }
 }
 
 private struct NameplateResult: View {
     let job: PhotoJob
+    let owner: String?
     let open: () -> Void
     let confirm: (String) -> Void
     @Environment(FieldBook.self) private var book
     var body: some View {
         let text = book.lines(for: job).map(\.text).joined(separator: "\n")
-        LineRow(title: "Nærfoto", value: "Mærkeplade", bold: true) { open() }
+        LineRow(title: "Nærfoto", value: "Mærkeplade", bold: true, source: owner) { open() }
         if job.state == .done {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Tekstforslag · Apple Vision").font(.caption).foregroundStyle(Palette.secondary)

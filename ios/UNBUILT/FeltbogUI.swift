@@ -49,11 +49,11 @@ struct ActionButton: View {
                 }
         }
         .buttonStyle(.plain)
-        .opacity(enabled ? 1 : 0.45)
+        .opacity(enabled || style == .primary ? 1 : 0.45)
     }
     private var foreground: Color {
         switch style {
-        case .primary: Palette.buttonText
+        case .primary: enabled ? Palette.buttonText : Palette.ink
         case .outline: Palette.ink
         case .camera: .black
         case .cameraOutline: .white
@@ -61,7 +61,7 @@ struct ActionButton: View {
     }
     private var background: Color {
         switch style {
-        case .primary: Palette.brown
+        case .primary: enabled ? Palette.brown : Palette.search
         case .camera: Color(white: 0.97)
         default: .clear
         }
@@ -244,19 +244,25 @@ struct LineRow: View {
     var action: () -> Void
     @ScaledMetric(relativeTo: .body) private var rowSize: CGFloat = 18.5
     @ScaledMetric(relativeTo: .subheadline) private var valueSize: CGFloat = 16.5
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
+        let stack = size.isAccessibilitySize
+        let layout = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(title).font(.system(size: rowSize, weight: bold ? .semibold : .regular)).multilineTextAlignment(.leading)
-                        .layoutPriority(1)
-                    Spacer(minLength: 0)
-                    if !value.isEmpty {
-                        Text(value).font(.system(size: valueSize)).foregroundStyle(Palette.secondary).multilineTextAlignment(.trailing)
-                    }
+                    layout {
+                        Text(title).font(.system(size: rowSize, weight: bold ? .semibold : .regular))
+                            .multilineTextAlignment(.leading).layoutPriority(1)
+                        if !stack { Spacer(minLength: 0) }
+                        if !value.isEmpty {
+                            Text(value).font(.system(size: valueSize)).foregroundStyle(Palette.secondary)
+                                .multilineTextAlignment(stack ? .leading : .trailing)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
                     Chevron()
                 }
-                if let source { Text(source).font(.subheadline).foregroundStyle(Palette.secondary) }
+                if let source { Text(source).font(.subheadline).foregroundStyle(Palette.secondary).multilineTextAlignment(.leading) }
             }
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
