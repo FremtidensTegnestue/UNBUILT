@@ -1,4 +1,6 @@
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 /// Scoped and read together in Rust; the staging ZIP holds these files at the time of this snapshot.
 struct ExportSnapshot: Decodable {
@@ -87,6 +89,12 @@ enum ExportPackage {
         let rooms: [ExportRoom]
     }
 
+    /// Only the visual report uses these paths. Every evidence record keeps its original.
+    struct Previews {
+        var full: [String: String] = [:]
+        var crops: [Photo: String] = [:]
+    }
+
     static func create(motor: LocalMotor, projectID: UUID, roomID: UUID?, registeredBy: String = "") throws -> URL {
         let fm = FileManager.default
         let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -96,7 +104,10 @@ enum ExportPackage {
             let snapshot = try motor.beginExport(projectID: projectID, roomID: roomID, staging: staging, registeredBy: registeredBy)
             var fixtures: [String: ExportFixture] = [:]
             let manifest = try manifest(from: snapshot, registeredBy: registeredBy, fixtures: &fixtures)
-            let reports = try reports(manifest, snapshot: snapshot, roomID: roomID)
+            let scratch = folder.appendingPathComponent("visninger", isDirectory: true)
+            defer { try? fm.removeItem(at: scratch) }
+            let images = previews(manifest, motor: motor, folder: scratch, fixtures: &fixtures)
+            let reports = try reports(manifest, snapshot: snapshot, roomID: roomID, previews: images)
             let name = (roomID == nil ? snapshot.project.name : manifest.rooms.first?.name) ?? "Oversigt"
             let allowed = CharacterSet.alphanumerics.union(.init(charactersIn: "-_ "))
             let stem = String(name.components(separatedBy: allowed.inverted).joined(separator: "-").prefix(50))
@@ -111,11 +122,87 @@ enum ExportPackage {
         }
     }
 
-    static func reports(_ manifest: Manifest, snapshot: ExportSnapshot, roomID: UUID?) throws -> ExportReports {
+    static func previews(_ manifest: Manifest, motor: LocalMotor, folder: URL,
+                         fixtures: inout [String: ExportFixture]) -> Previews {
+        var result = Previews()
+        var originals = Set<String>()
+        var requests: [String: [(photo: Photo, box: CGRect)]] = [:]
+        for room in manifest.rooms {
+            for record in room.parts {
+                for photo in record.photos where photo.photoID != nil { originals.insert(photo.path) }
+                // A merged part can have several sources, each with a different wall or close-up.
+                for source in record.sources {
+                    guard let ref = source.detection, !ref.detection.box.isEmpty,
+                          let photo = record.photos.first(where: { $0.observationID == source.id && $0.photoID == ref.photoID })
+                    else { continue }
+                    let box = ref.detection.box.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+                    guard !box.isEmpty else { continue }
+                    requests[photo.path, default: []].append((photo, box))
+                    break
+                }
+            }
+        }
+        guard !originals.isEmpty,
+              (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)) != nil else { return result }
+
+        let previewSize = 768
+        func save(_ image: CGImage, rect: CGRect) -> String? {
+            // Draw the upright pixels directly. Cropping a lazily rotated HEIC before
+            // JPEG encoding can crop the stored (sideways) pixels on some devices.
+            guard !rect.isEmpty else { return nil }
+            let scale = min(1, CGFloat(previewSize) / max(rect.width, rect.height))
+            let width = max(1, Int((rect.width * scale).rounded()))
+            let height = max(1, Int((rect.height * scale).rounded()))
+            guard let color = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: 0, space: color, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            else { return nil }
+            context.interpolationQuality = .high
+            context.scaleBy(x: CGFloat(width) / rect.width, y: CGFloat(height) / rect.height)
+            // Detection boxes start at top left. The bitmap context starts at bottom left.
+            context.translateBy(x: -rect.minX, y: rect.maxY - CGFloat(image.height))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            let name = "visning-\(UUID().uuidString).jpg"
+            let url = folder.appendingPathComponent(name)
+            guard let output = context.makeImage(),
+                  let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
+            else { return nil }
+            CGImageDestinationAddImage(destination, output, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
+            guard CGImageDestinationFinalize(destination) else { return nil }
+            fixtures[name] = ExportFixture(name: name, source: url.path)
+            return "fotos/" + name
+        }
+
+        // Decode one upright sample per photo. Release it and its crops before the next original.
+        for path in originals {
+            autoreleasepool {
+                let crops = requests[path] ?? []
+                let limit = crops.isEmpty ? previewSize : 2560
+                guard let url = try? motor.assetURL(for: path),
+                      (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+                      let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                      let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                      let w = info[kCGImagePropertyPixelWidth] as? Int, let h = info[kCGImagePropertyPixelHeight] as? Int,
+                      let image = try? OriginalImage.thumbnail(url, maxSize: min(max(w, h), limit)) else { return }
+                let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+                result.full[path] = save(image, rect: bounds)
+                for (photo, box) in crops {
+                    let rect = box.applying(CGAffineTransform(scaleX: bounds.width, y: bounds.height))
+                    let padded = rect.insetBy(dx: -0.10 * rect.width, dy: -0.10 * rect.height)
+                    result.crops[photo] = autoreleasepool { save(image, rect: padded.integral.intersection(bounds)) }
+                }
+            }
+        }
+        return result
+    }
+
+    static func reports(_ manifest: Manifest, snapshot: ExportSnapshot, roomID: UUID?,
+                        previews: Previews = Previews()) throws -> ExportReports {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let navigation = try ArchiveNavigation.files(manifest, snapshot: snapshot, roomID: roomID)
-        return ExportReports(html: html(manifest, rooms: snapshot.project.rooms), csv: csv(manifest, rooms: snapshot.project.rooms),
+        return ExportReports(html: html(manifest, rooms: snapshot.project.rooms, previews: previews),
+                             csv: csv(manifest, rooms: snapshot.project.rooms),
                              json: String(decoding: try encoder.encode(manifest), as: UTF8.self),
                              navigation: navigation)
     }

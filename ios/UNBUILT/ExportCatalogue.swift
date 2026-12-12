@@ -27,15 +27,15 @@ extension ExportPackage {
         return "<dl>" + fields.filter { !$0.1.isEmpty }.map { "<dt>\(escape($0.0))</dt><dd>\(escape($0.1))</dd>" }.joined() + "</dl>"
     }
 
-    private static func preview(_ photo: Photo?) -> String {
+    private static func preview(_ photo: Photo?, previews: Previews, cropped: Bool = false) -> String {
         guard let photo else { return "<span class=\"photo empty\">Intet foto</span>" }
-        let url = href(photo.path)
-        let supported = ["jpg", "jpeg", "png", "gif", "webp"].contains((photo.path as NSString).pathExtension.lowercased())
-        let content = supported ? "<img loading=\"lazy\" src=\"\(url)\" alt=\"\(escape(photo.caption))\">" : "Åbn originalfoto"
-        return "<a class=\"photo\" href=\"\(url)\" target=\"_blank\" rel=\"noopener\">\(content)</a>"
+        let path = (cropped ? previews.crops[photo] : nil) ?? previews.full[photo.path] ?? photo.path
+        let supported = ["jpg", "jpeg", "png", "gif", "webp"].contains((path as NSString).pathExtension.lowercased())
+        let content = supported ? "<img loading=\"lazy\" src=\"\(href(path))\" alt=\"\(escape(photo.caption))\">" : "Åbn originalfoto"
+        return "<a class=\"photo\" href=\"\(href(photo.path))\" target=\"_blank\" rel=\"noopener\">\(content)</a>"
     }
 
-    private static func evidence(_ record: Record, questions: [String]) -> String {
+    private static func evidence(_ record: Record, questions: [String], previews: Previews) -> String {
         var document = "<div class=\"doubts\">"
         if let assessment = record.identityAssessment { document += "<p>" + escape(assessment) + "</p>" }
         document += list("Åbne spørgsmål", questions)
@@ -57,7 +57,7 @@ extension ExportPackage {
             }
         }
         for photo in record.photos {
-            document += "<figure>\(preview(photo))<figcaption>\(escape(photo.caption))</figcaption></figure>"
+            document += "<figure>\(preview(photo, previews: previews))<figcaption>\(escape(photo.caption))</figcaption></figure>"
         }
         for surface in record.surfaces ?? [] {
             document += "<h4>Synlig overflade · " + escape(surface.sourceID) + "</h4><p>" + escape(surface.summary) + "</p><small>" + escape(surface.status) + "</small>"
@@ -66,7 +66,7 @@ extension ExportPackage {
                 let crop = observation.crop
                 document += """
                 <figure><svg role="img" aria-label="Analyseret udsnit" width="160" height="160" viewBox="\(crop.x) \(crop.y) \(crop.side) \(crop.side)">
-                <image href="\(href(observation.path))" width="\(crop.imageWidth)" height="\(crop.imageHeight)" /></svg>
+                <image href="\(href(previews.full[observation.path] ?? observation.path))" width="\(crop.imageWidth)" height="\(crop.imageHeight)" /></svg>
                 <figcaption>\(escape(status + " · " + observation.revision + " · " + observation.description))<br>
                 \(link(observation.path, observation.photoID.uuidString)) · \(escape(crop.description))</figcaption></figure>
                 """
@@ -89,8 +89,9 @@ extension ExportPackage {
         return (first.value, first.description)
     }
 
-    private static func card(_ record: Record, room: ExportRoom, roomLabel: String, questions: [String]) -> String {
+    private static func card(_ record: Record, room: ExportRoom, roomLabel: String, questions: [String], previews: Previews) -> String {
         let part = record.part
+        let cover = record.photos.first { previews.crops[$0] != nil } ?? record.photos.first
         let width = record.resolvedWidth ?? ResolvedWidth(sources: record.sources)
         let measured = width.status == .measured ? width.value.map { String($0) } ?? "" : ""
         let visible = color(record.sources)
@@ -105,7 +106,7 @@ extension ExportPackage {
           data-kind="\(escape(kind))" data-color="\(escape(visible.value))" data-status="\(record.documentationStatus.rawValue)"
           data-width="\(width.status.rawValue)" data-cm="\(measured)" data-search="\(escape(terms.joined(separator: " ")))">
           <div class="frame">
-            \(preview(record.photos.first))
+            \(preview(cover, previews: previews, cropped: true))
             <label class="choose"><input type="checkbox" aria-label="Vælg \(escape(part.name)) · \(escape(part.id)) · \(escape(roomLabel))">Vælg</label>
           </div>
           <div class="summary">
@@ -122,7 +123,7 @@ extension ExportPackage {
           <details class="record">
             <summary>Detaljer og kilder</summary>
             \(controls.count > 1 ? "<div class=\"controls\">" + list("Kontrolmål", controls) + "</div>" : "")
-            \(evidence(record, questions: questions))
+            \(evidence(record, questions: questions, previews: previews))
           </details>
         </article>
         """
@@ -153,7 +154,7 @@ extension ExportPackage {
         return document + "</details>"
     }
 
-    static func html(_ manifest: Manifest, rooms: [Room]) -> String {
+    static func html(_ manifest: Manifest, rooms: [Room], previews: Previews) -> String {
         let roomCounts = Dictionary(grouping: manifest.rooms, by: \.name)
         var cards = "", files = "", roomOptions = ""
         for (index, pair) in zip(manifest.rooms, rooms).enumerated() {
@@ -161,7 +162,7 @@ extension ExportPackage {
             let label = roomCounts[room.name]?.count == 1 ? room.name : "\(room.name) · rum \(index + 1)"
             let questions = questionsByPart(in: rawRoom)
             for record in room.parts {
-                cards += card(record, room: room, roomLabel: label, questions: questions[record.part.id] ?? [])
+                cards += card(record, room: room, roomLabel: label, questions: questions[record.part.id] ?? [], previews: previews)
             }
             files += roomFiles(room, label: label)
             roomOptions += "<option value=\"\(room.id.uuidString)\">\(escape(label))</option>"
@@ -271,7 +272,7 @@ extension ExportPackage {
     .photo { display:grid; place-items:center; background:#e9e5db; font-size:.9rem }
     .frame .photo { position:absolute; inset:0 }
     .empty { color:var(--mute); background:linear-gradient(to top right,transparent 49.8%,#dcd6c8 50%,transparent 50.2%),#efebe2 }
-    img { display:block; width:100%; height:100%; object-fit:cover; min-height:0; min-width:0 }
+    img { display:block; width:100%; height:100%; object-fit:contain; min-height:0; min-width:0 }
     .choose { display:none; position:absolute; top:.6rem; left:.6rem; background:var(--paper); padding:.42rem .65rem; border-radius:.2rem; cursor:pointer }
     .interactive .choose { display:flex; gap:.45rem; align-items:center }
     .choose input { margin:0; width:1rem; height:1rem; cursor:pointer }
@@ -296,7 +297,7 @@ extension ExportPackage {
     details details { border-top:1px solid var(--line); margin-top:.75rem }
     figure { display:inline-block; max-width:100%; margin:1rem .75rem 0 0; vertical-align:top; width:11rem }
     figure .photo { min-height:4rem }
-    figure img { object-fit:contain; height:auto }
+    figure img { height:auto }
     figcaption { margin-top:.4rem }
     footer { margin:2.5rem 0; font-size:.92rem }
     footer h2 { font-size:1.6rem; margin-bottom:.75rem }
@@ -311,7 +312,6 @@ extension ExportPackage {
     td,th { vertical-align:top; padding:.65rem; border-bottom:1px solid var(--line); min-width:16rem; max-width:20rem }
     th:first-child { position:sticky; left:0; min-width:6.25rem; background:var(--paper); color:var(--mute) }
     th .photo { height:10rem; margin-bottom:.7rem }
-    th img { object-fit:contain }
     td h4 { margin-top:.3rem }
     @media(max-width:66rem) {
       #filters { grid-template-columns:repeat(3,minmax(0,1fr)) }

@@ -1,4 +1,5 @@
 import XCTest
+import CoreImage
 import ImageIO
 import UniformTypeIdentifiers
 @testable import UNBUILT
@@ -13,9 +14,13 @@ final class ExportTests: XCTestCase {
     private func imageBytes(_ type: UTType) throws -> Data {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "radiator-door", withExtension: "jpg"))
         let image = try OriginalImage.thumbnail(url, maxSize: 64)
+        return try encode(image, as: type)
+    }
+
+    private func encode(_ image: CGImage, as type: UTType, orientation: CGImagePropertyOrientation = .up) throws -> Data {
         let bytes = NSMutableData()
         let destination = try XCTUnwrap(CGImageDestinationCreateWithData(bytes, type.identifier as CFString, 1, nil))
-        CGImageDestinationAddImage(destination, image, nil)
+        CGImageDestinationAddImage(destination, image, [kCGImagePropertyOrientation: orientation.rawValue] as CFDictionary)
         XCTAssertTrue(CGImageDestinationFinalize(destination))
         XCTAssertEqual(try OriginalImage.type(bytes as Data), type)
         return bytes as Data
@@ -98,6 +103,8 @@ final class ExportTests: XCTestCase {
         let zip = try ExportPackage.create(motor: motor, projectID: project.id, roomID: room.id)
         defer { try? FileManager.default.removeItem(at: zip.deletingLastPathComponent()) }
         XCTAssertEqual(zip.lastPathComponent, "Vest - øst.zip")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: zip.deletingLastPathComponent().path), [zip.lastPathComponent])
+        XCTAssertNotNil(try Data(contentsOf: zip).range(of: Data("fotos/visning-".utf8)))
         try FileManager.default.removeItem(at: motor.assetURL(for: zero.photo.assetPath))
         XCTAssertThrowsError(try ExportPackage.create(motor: motor, projectID: project.id, roomID: room.id)) {
             XCTAssertTrue($0.localizedDescription.contains(zero.photo.assetPath), $0.localizedDescription)
@@ -155,7 +162,9 @@ final class ExportTests: XCTestCase {
         let snapshot = try motor.beginExport(projectID: project.id, roomID: roomID, staging: staging, registeredBy: registeredBy)
         var fixtures: [String: ExportFixture] = [:]
         let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: registeredBy, fixtures: &fixtures)
-        let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: roomID)
+        let previews = ExportPackage.previews(manifest, motor: motor, folder: directory.appendingPathComponent(name + "-visninger"),
+                                              fixtures: &fixtures)
+        let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: roomID, previews: previews)
         let zip = staging.deletingPathExtension().appendingPathExtension("zip")
         try motor.finishExport(staging: staging, destination: zip, reports: reports, fixtures: Array(fixtures.values))
         let attachment = XCTAttachment(contentsOfFile: zip)
@@ -163,6 +172,97 @@ final class ExportTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         return reports
+    }
+
+    func testTwoDetectionsShareAnUprightHEICPreviewButHaveSeparateCardCrops() throws {
+        let motor = try LocalMotor(directory: directory)
+        let roomID = UUID(), wallID = UUID()
+        let original = try XCTUnwrap(Bundle.main.url(forResource: "skolestue", withExtension: "jpg"))
+        let wall = try OriginalImage.thumbnail(original, maxSize: 1600)
+        // Store the pixels sideways, as on a phone. Boxes refer to the upright image.
+        let sideways = CIImage(cgImage: wall).oriented(.left)
+        let bytes = try encode(XCTUnwrap(CIContext().createCGImage(sideways, from: sideways.extent)), as: .heic, orientation: .right)
+        let doorBox = Detection(index: 0, label: "door", confidence: 0.9,
+                                box: CGRect(x: 0.543, y: 0.125, width: 0.379, height: 0.663))
+        let radiatorBox = Detection(index: 1, label: "radiator", confidence: 0.9,
+                                    box: CGRect(x: 0.105, y: 0.573, width: 0.369, height: 0.224))
+        try motor.captureOriginal(bytes, photoID: wallID, roomID: roomID, fileExtension: "HEIC",
+                                  contentType: "public.heic", tasks: [PhotoAnalysis.detectionTask])
+        let job = try XCTUnwrap(motor.claim(task: PhotoAnalysis.detectionTask.task))
+        try motor.complete(job, result: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [doorBox, radiatorBox]))
+        let path = job.photo.assetPath
+        let door = Part(id: "D-001", name: "Fyldningsdør", wall: "Vest", position: "Til højre", kind: "Dør",
+                        condition: "God", photo: path, detection: DetectionReference(photoID: wallID, detection: doorBox, jobID: job.id))
+        let radiator = Part(id: "R-001", name: "Radiator", wall: "Vest", position: "Under vinduet", kind: "Radiator",
+                            condition: "Brugsspor", photo: path,
+                            detection: DetectionReference(photoID: wallID, detection: radiatorBox, jobID: job.id))
+        // The first photo on the canonical record is a close-up. The box belongs to its alias.
+        let handle = try XCTUnwrap(wall.cropping(to: CGRect(x: 885, y: 614, width: 142, height: 143)))
+        let closeup = try motor.captureOriginal(encode(handle, as: .jpeg), photoID: UUID(), roomID: roomID, partID: "M-001",
+                                               fileExtension: "jpg", contentType: "public.jpeg", tasks: [PhotoAnalysis.ocrTask])
+        var manual = door
+        manual.id = "M-001"
+        manual.detection = nil
+        manual.photo = try XCTUnwrap(closeup.first?.photo.assetPath)
+        let identity = RoomIdentity(groups: [[manual.id, door.id]], linkedSources: [door])
+        let room = Room(id: roomID, name: "Skolestue", parts: [manual, radiator], identity: identity)
+        let project = Project(name: "Vestfløjen", rooms: [room])
+        let name = "Skolestue-HEIC"
+        let reports = try archivedReports(project, roomID: roomID, motor: motor, name: name)
+        let zip = try Data(contentsOf: directory.appendingPathComponent(name + ".zip"))
+        XCTAssertNotNil(zip.range(of: bytes)) // The ZIP stores originals byte for byte.
+        XCTAssertFalse(reports.html.contains("base64"))
+        XCTAssertFalse(reports.html.contains("src=\"\(path)\""))
+        for raw in [reports.csv, reports.json] + reports.navigation.map(\.content) {
+            XCTAssertFalse(raw.contains("fotos/visning-"))
+        }
+
+        // Compare small colour grids, allowing for the two lossy encodings.
+        func pixels(_ image: CGImage) throws -> [UInt8] {
+            var bytes = [UInt8](repeating: 0, count: 8 * 8 * 4)
+            try bytes.withUnsafeMutableBytes { buffer in
+                let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: 8, height: 8, bitsPerComponent: 8,
+                                                      bytesPerRow: 32, space: CGColorSpaceCreateDeviceRGB(),
+                                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.interpolationQuality = .high
+                context.draw(image, in: CGRect(x: 0, y: 0, width: 8, height: 8))
+            }
+            return bytes
+        }
+        func checkImage(_ path: String, against reference: CGImage) throws {
+            XCTAssertTrue(path.hasPrefix("fotos/visning-") && path.hasSuffix(".jpg"))
+            let file = directory.appendingPathComponent(name + "-visninger").appendingPathComponent((path as NSString).lastPathComponent)
+            let data = try Data(contentsOf: file)
+            XCTAssertEqual(try OriginalImage.type(data), .jpeg)
+            XCTAssertNotNil(zip.range(of: data))
+            let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+            let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            XCTAssertLessThanOrEqual(max(image.width, image.height), 768)
+            XCTAssertEqual(Double(image.width) / Double(image.height), Double(reference.width) / Double(reference.height), accuracy: 0.02)
+            let delta = try Swift.zip(pixels(image), pixels(reference)).map { abs(Int($0) - Int($1)) }
+            XCTAssertLessThan(delta.reduce(0, +) / delta.count, 12, path)
+        }
+        let manifest = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
+        var covers = Set<String>(), full = Set<String>()
+        let expectedDoor = CGRect(x: 566, y: 82, width: 512, height: 1116)
+        let expectedRadiator = CGRect(x: 76, y: 771, width: 498, height: 378)
+        for (id, source, rect) in [(manual.id, door.id, expectedDoor), (radiator.id, radiator.id, expectedRadiator)] {
+            let record = try XCTUnwrap(manifest.rooms.first?.parts.first { $0.part.id == id })
+            let photo = try XCTUnwrap(record.photos.first { $0.observationID == source })
+            XCTAssertEqual(photo.photoID, wallID)
+            XCTAssertEqual(photo.path, path)
+            let card = try article(in: reports.html, room: roomID, id: id)
+            let linked = card.components(separatedBy: "href=\"\(path)\" target=\"_blank\" rel=\"noopener\"><img loading=\"lazy\" src=\"")
+            XCTAssertEqual(linked.count, 3)
+            let images = linked.dropFirst().map { $0.components(separatedBy: "\"")[0] }
+            let cover = try XCTUnwrap(images.first)
+            covers.insert(cover)
+            full.insert(try XCTUnwrap(images.last))
+            try checkImage(cover, against: XCTUnwrap(wall.cropping(to: rect)))
+        }
+        XCTAssertEqual(covers.count, 2)
+        XCTAssertEqual(full.count, 1)
+        try checkImage(XCTUnwrap(full.first), against: wall)
     }
 
     func testOfflineCatalogueScopesIdenticalIDsAndSeparatesUnverifiedWidths() throws {
@@ -211,7 +311,8 @@ final class ExportTests: XCTestCase {
         let brown = try article(in: html, room: hall.id, id: wood.id)
         XCTAssertTrue(brown.contains("data-status=\"documented\""))
         XCTAssertTrue(brown.contains("href=\"\(path)\""))
-        XCTAssertTrue(brown.contains("src=\"\(path)\""))
+        XCTAssertTrue(brown.contains("src=\"fotos/visning-"))
+        XCTAssertFalse(brown.contains("src=\"\(path)\""))
         for (room, part) in [(hall, narrow), (hall, exact), (office, wide)] {
             let card = try article(in: html, room: room.id, id: part.id)
             XCTAssertTrue(card.contains("data-kind=\"Dør\" data-color=\"Hvid\""))
@@ -401,7 +502,11 @@ final class ExportTests: XCTestCase {
         for (snapshot, staging, marked) in [(frozen, oldStage, true), (current, newStage, false)] {
             var fixtures: [String: ExportFixture] = [:]
             let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
-            let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: room.id)
+            let previews = ExportPackage.previews(manifest, motor: motor, folder: staging.deletingPathExtension(), fixtures: &fixtures)
+            XCTAssertNil(previews.full[wallPhoto.assetPath])
+            XCTAssertNotNil(previews.full[surfaceCopy.assetPath])
+            let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: room.id, previews: previews)
+            XCTAssertEqual(reports.html.contains("Åbn originalfoto"), marked)
             let progress = "\(marked ? 1 : 0) af 2 registrerede dele dokumenteret"
             XCTAssertTrue(reports.html.contains("<summary><span>Depot</span> · \(progress)</summary>"))
             let rows = reports.csv.components(separatedBy: "\r\n")
@@ -439,7 +544,7 @@ final class ExportTests: XCTestCase {
             XCTAssertTrue(reports.html.contains("M-001 · Tilstand ikke vurderet"))
             XCTAssertEqual(reports.html.contains(wallPhoto.assetPath), marked)
             let zip = staging.deletingPathExtension().appendingPathExtension("zip")
-            try motor.finishExport(staging: staging, destination: zip, reports: reports, fixtures: [])
+            try motor.finishExport(staging: staging, destination: zip, reports: reports, fixtures: Array(fixtures.values))
             let attachment = XCTAttachment(contentsOfFile: zip)
             attachment.name = "Tjekliste-" + zip.lastPathComponent
             attachment.lifetime = .keepAlways
