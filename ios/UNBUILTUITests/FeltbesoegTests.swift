@@ -89,7 +89,7 @@ final class FeltbesoegTests: XCTestCase {
 
     func testSamletDelViserBeggeObservationerOgKanOpdeles() {
         openReview()
-        menu("Mulig dublet")
+        tap("review-duplicate-R-014-R-015")
         tap("Samme")
         tap("part-R-014")
         XCTAssertTrue(app.staticTexts["Observationer (2)"].exists)
@@ -109,9 +109,13 @@ final class FeltbesoegTests: XCTestCase {
 
     func testModstridendeKontrolmaalKanRettesPaaDenValgteObservation() {
         openReview()
-        menu("Mulig dublet")
+        tap("review-duplicate-R-014-R-015")
         tap("Samme")
-        tap("part-R-014")
+        let conflict = app.buttons["review-part-R-014"]
+        XCTAssertTrue(conflict.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        XCTAssertTrue(conflict.label.contains("Modstridende kontrolmål"))
+        XCTAssertLessThan(conflict.frame.maxY, app.buttons["part-R-014"].frame.minY)
+        conflict.tap()
         let status = app.staticTexts["part-documentation-status"]
         XCTAssertEqual(status.label, "Modstridende kontrolmål")
         XCTAssertFalse(app.buttons["Markér dokumenteret"].exists)
@@ -140,6 +144,33 @@ final class FeltbesoegTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Målt med laser · R-015"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["81 cm · Anslået af registrant"].exists)
         capture("Kontrolmål fra den anden observation")
+    }
+
+    func testVisAlleManglerOgAabnFotoregistrering() {
+        tap("Skovvang Skole")
+        app.buttons.containing(.staticText, identifier: "Sløjd").firstMatch.tap()
+        XCTAssertTrue(app.buttons["review-part-D-001"].label.contains("Mangler foto"))
+        XCTAssertFalse(app.buttons["review-part-D-004"].exists)
+        tap("Vis alle 4")
+        tap("review-part-D-004")
+        XCTAssertEqual(app.staticTexts["part-documentation-status"].label, "Mangler foto")
+        tap("Åbn rumregistrering")
+        XCTAssertTrue(app.buttons["Vælg foto"].isHittable)
+    }
+
+    func testManglerNaerfotoSelvEfterSkrevetPladesvar() {
+        openReview()
+        tap("part-R-014")
+        tap("Ret")
+        let field = app.textFields["Mærkeplade"]
+        field.tap()
+        field.typeText("Type ZB")
+        tap("Gem")
+        tap("back")
+        let plate = app.buttons["review-plate-R-014"]
+        XCTAssertTrue(plate.label.contains("Mangler nærfoto af mærkepladen"))
+        plate.tap()
+        XCTAssertTrue(app.staticTexts["Mærkeplade · R-014"].waitForExistence(timeout: 4))
     }
 
     func testDokumentationMarkeresForEnDelOgGenfindesEfterGenstart() {
@@ -233,6 +264,16 @@ final class FeltbesoegTests: XCTestCase {
         capture("03c-stor-skrift-handlinger")
         tap("Gennemgå rum")
         XCTAssertTrue(app.staticTexts["room-documentation-progress"].waitForExistence(timeout: 5))
+        tap("review-duplicate-R-014-R-015")
+        let first = app.staticTexts["81 cm"]
+        let second = app.staticTexts["120 cm"]
+        XCTAssertTrue(first.waitForExistence(timeout: 4))
+        XCTAssertGreaterThan(second.frame.minY, first.frame.maxY)
+        XCTAssertGreaterThan(app.buttons["Samme"].frame.minY, second.frame.maxY)
+        capture("08b-stor-skrift-dublet")
+        for _ in 0..<6 where !app.buttons["Samme"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["Samme"].isHittable)
+        tap("back")
         tap("back")
         XCTAssertTrue(app.buttons["Nyt rum"].wait(for: \.isHittable, toEqual: true, timeout: 5))
         capture("02b-stor-skrift-projekt")
@@ -249,6 +290,12 @@ final class FeltbesoegTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["0 af 2 dokumenteret"].exists)
         capture("03-scan-rum")
         tap("Gennemgå rum")
+        let suggestion = app.buttons["review-duplicate-R-014-R-015"]
+        XCTAssertTrue(suggestion.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        let partRow = app.buttons["part-R-014"]
+        XCTAssertLessThan(suggestion.frame.maxY, partRow.frame.minY)
+        XCTAssertLessThan(app.buttons["review-plate-R-014"].frame.maxY, partRow.frame.minY)
+        XCTAssertTrue(partRow.label.contains("81 cm") && partRow.label.contains("Lille bule"))
         capture("04-rumgennemgang")
         tap("part-R-014")
         capture("05-bygningsdel")
@@ -274,21 +321,40 @@ final class FeltbesoegTests: XCTestCase {
         tap("part-R-014")
         XCTAssertTrue(app.staticTexts["Kan ikke aflæses"].exists)
         tap("back")
-        menu("Mulig dublet")
+        XCTAssertFalse(app.buttons["review-plate-R-014"].exists)
+        suggestion.tap()
+        XCTAssertTrue(app.staticTexts["Samme bygningsdel?"].waitForExistence(timeout: 4))
+        for label in ["81 cm", "120 cm", "Vestvæg · Ved døren", "Nordvæg · Under vinduet",
+                      "Lille bule", "Ingen synlig skade"] {
+            XCTAssertTrue(app.staticTexts[label].isHittable, label)
+            XCTAssertLessThan(app.staticTexts[label].frame.maxY, app.buttons["Samme"].frame.minY)
+        }
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Målt med målebånd").count, 2)
         capture("08-mulig-dublet")
+        tap("Forstør foto · R-015")
+        XCTAssertTrue(app.staticTexts["Musiklokale · R-015"].waitForExistence(timeout: 4))
+        let original = app.screenshot().pngRepresentation
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        XCTAssertNotEqual(original, app.screenshot().pngRepresentation)
+        tap("Luk")
         tap("Samme")
         XCTAssertFalse(app.buttons["part-R-015"].exists)
         tap("undo-duplicate")
         XCTAssertTrue(app.buttons["part-R-015"].exists)
         menu("Ret fælles type")
+        tap("select-R-014")
+        app.textFields["Ny type"].tap()
+        app.textFields["Ny type"].typeText("Lavtemperaturradiator\n")
+        XCTAssertEqual(app.textFields["Ny type"].value as? String, "Lavtemperaturradiator")
         capture("09-faelles-type")
-        tap("select-R-015")
         tap("Gem type")
         tap("undo-type")
         tap("Del rumoversigt")
         let scope = app.staticTexts["delivery-scope"]
         XCTAssertTrue(scope.waitForExistence(timeout: 5))
         XCTAssertTrue(scope.label.contains("originalfotos og metadata") && scope.label.contains("afviste forslag"))
+        XCTAssertTrue(app.staticTexts["Registreret af (valgfrit)"].isHittable)
+        XCTAssertTrue(app.textFields["Registreret af (valgfrit)"].isHittable)
         capture("10-afleveringsark")
         shareZIPAndClose(named: "Musiklokale", screenshot: "11-ios-delingsark")
         let roomAction = app.buttons["Del rumoversigt"].firstMatch
@@ -311,9 +377,19 @@ final class FeltbesoegTests: XCTestCase {
     func testAfgrænsetFællesTypeOgDubletsvar() {
         openReview()
         menu("Ret fælles type")
+        XCTAssertTrue(app.staticTexts["0 dele valgt"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["select-R-014"].isSelected)
+        XCTAssertFalse(app.buttons["select-R-015"].isSelected)
+        XCTAssertFalse(app.buttons["Gem type"].isEnabled)
+        tap("select-R-014")
         tap("select-R-015")
-        app.buttons.containing(.staticText, identifier: "Type").firstMatch.tap()
-        tap("Søjleradiator")
+        XCTAssertTrue(app.staticTexts["2 dele valgt"].exists)
+        tap("select-R-015")
+        XCTAssertTrue(app.staticTexts["1 del valgt"].exists)
+        XCTAssertFalse(app.buttons["Gem type"].isEnabled)
+        app.textFields["Ny type"].tap()
+        app.textFields["Ny type"].typeText("Søjleradiator\n")
+        XCTAssertTrue(app.buttons["Gem type"].isEnabled)
         tap("Gem type")
         tap("part-R-014")
         XCTAssertTrue(app.staticTexts["Søjleradiator"].exists)
@@ -327,13 +403,13 @@ final class FeltbesoegTests: XCTestCase {
         tap("part-R-014")
         XCTAssertTrue(app.staticTexts["Panelradiator"].exists)
         tap("back")
-        menu("Mulig dublet")
+        tap("review-duplicate-R-014-R-015")
         tap("Ved ikke")
         XCTAssertTrue(app.staticTexts["Dubletspørgsmålet står åbent"].exists)
         tap("Del rumoversigt")
         XCTAssertTrue(app.buttons["2 åbne spørgsmål"].exists)
         tap("close-delivery")
-        menu("Mulig dublet")
+        tap("review-duplicate-R-014-R-015")
         tap("En anden")
         XCTAssertTrue(app.staticTexts["Registreret som to dele"].exists)
         XCTAssertTrue(app.buttons["part-R-014"].exists)

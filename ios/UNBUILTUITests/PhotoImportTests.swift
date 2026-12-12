@@ -106,7 +106,7 @@ final class PhotoImportTests: XCTestCase {
         tap("Skovvang Skole")
         app.buttons.containing(.staticText, identifier: "Musiklokale").firstMatch.tap()
         tap("Gennemgå rum")
-        menu("Mulig dublet")
+        tap("review-duplicate-R-014-R-015")
         tap("Samme")
         tap("part-R-014")
     }
@@ -309,6 +309,10 @@ final class PhotoImportTests: XCTestCase {
 
         compare()
         captureComparison("Genbesøg · to manuelle registreringer")
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Ikke målt").count, 2)
+        tap("Forstør foto · M-002")
+        XCTAssertTrue(app.staticTexts["Rum 1 · M-002"].waitForExistence(timeout: 5))
+        tap("Luk")
         tap("back")
         XCTAssertTrue(app.buttons["part-M-001"].exists)
         XCTAssertTrue(app.buttons["part-M-002"].exists)
@@ -351,7 +355,7 @@ final class PhotoImportTests: XCTestCase {
         app.textFields["Navn"].typeText("Ventil ved døren")
         tap("Gem")
         tap("Gennemgå rum")
-        tap("part-M-001")
+        tap("review-part-M-001")
         let status = app.staticTexts["part-documentation-status"]
         XCTAssertEqual(status.label, "Mangler foto")
         tap("Åbn rumregistrering")
@@ -371,6 +375,11 @@ final class PhotoImportTests: XCTestCase {
         tap("Gem")
         XCTAssertEqual(status.label, "Mangler kontrolmål")
         XCTAssertTrue(app.buttons["Angiv kontrolmål"].exists)
+        tap("back")
+        XCTAssertTrue(app.buttons["review-part-M-001"].label.contains("Mangler kontrolmål"))
+        tap("review-part-M-001")
+        tap("Angiv kontrolmål")
+        XCTAssertTrue(app.textFields["Bredde i cm"].waitForExistence(timeout: 4))
     }
 
     @MainActor func testTwoDetectionsFromOnePhotoCannotBeMergedManually() throws {

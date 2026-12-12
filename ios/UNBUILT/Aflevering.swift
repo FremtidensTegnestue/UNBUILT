@@ -51,7 +51,6 @@ private struct ActivitySheet: UIViewControllerRepresentable {
 struct DeliveryView: View {
     let project: Project
     let roomID: UUID?
-    var sharingChanged: (Bool) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
     @Environment(FieldBook.self) private var book
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -69,12 +68,12 @@ struct DeliveryView: View {
         let scrollNotices = typeSize.isAccessibilitySize || height == .compact
         Page { EmptyView() } content: {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                PageTitle(title: roomID == nil ? "Del projektoversigt" : "Del rumoversigt")
+                ReviewHeading(title: roomID == nil ? "Del projektoversigt" : "Del rumoversigt")
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.body).foregroundStyle(Palette.secondary)
                         .frame(width: 44, height: 44)
                 }.accessibilityLabel("Luk").accessibilityIdentifier("close-delivery")
-            }.padding(.top, 44)
+            }.padding(.top, 24).padding(.bottom, 10)
             Text("Alle originalfotos og metadata følger med, også ved afviste forslag og fotos uden fund.")
                 .font(.subheadline).foregroundStyle(Palette.secondary).padding(.bottom, 8)
                 .accessibilityIdentifier("delivery-scope")
@@ -88,15 +87,19 @@ struct DeliveryView: View {
                       key: "questions", details: questions.isEmpty ? "Ingen åbne spørgsmål" : questions.joined(separator: "\n"))
             expansion("Oversigt, CSV, JSON og originalfotos", key: "files",
                       details: "Åbn oversigt.html for at se rum, del-ID’er, fotos og registrantens rettelser.")
-            TextField("Registreret af (valgfrit)", text: $draft.registrant)
-                .textContentType(.name).submitLabel(.done).padding(.vertical, 12)
+            Text("Registreret af (valgfrit)").font(.subheadline.weight(.semibold))
+                .padding(.top, 20).padding(.bottom, 8)
+            TextField("Navn", text: $draft.registrant)
+                .accessibilityLabel("Registreret af (valgfrit)")
+                .textContentType(.name).submitLabel(.done).padding(12)
+                .background(Palette.search, in: RoundedRectangle(cornerRadius: 8))
+                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.secondary, lineWidth: 0.8) }
                 .disabled(preparing != nil || draft.prepared != nil)
         } footer: {
             if !scrollNotices { notices(current) }
             if draft.prepared != nil && !current.hasPendingCaptures {
                 ActionButton(current.analysis.warning == nil ? "Del fil" : "Del fil med forbehold") {
                     guard let file = draft.validate(version) else { return }
-                    sharingChanged(true)
                     share = file
                 }
             } else {

@@ -206,6 +206,16 @@ struct Page<Header: View, Content: View, Footer: View>: View {
     }
 }
 
+struct ReviewHeading: View {
+    let title: String
+    var body: some View {
+        Text(title).font(.custom("Georgia", size: 33, relativeTo: .largeTitle))
+            .multilineTextAlignment(.leading).accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.top, 6).padding(.bottom, 4)
+    }
+}
+
 struct PageTitle: View {
     let title: String
     var subtitle: String?
@@ -318,30 +328,57 @@ struct PartRow: View {
     var roomName: String? = nil
     var photoSource: Part? = nil
     var documentationStatus: PartDocumentationStatus? = nil
+    var width: ResolvedWidth? = nil
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var size
-    @ScaledMetric(relativeTo: .headline) private var nameSize: CGFloat = 18.5
-    @ScaledMetric(relativeTo: .subheadline) private var locationSize: CGFloat = 16
+
+    private var details: String {
+        guard let width else { return "" }
+        let measure: String? = switch width.status {
+        case .measured, .invalid: width.label
+        case .estimated: "Ca. " + width.label
+        case .methodUnverified: width.label + " (ukontrolleret)"
+        case .conflicting: documentationStatus == .conflictingControlWidth ? nil : width.label
+        case .unknown: nil
+        }
+        let condition = part.condition == "Ikke vurderet" || part.condition.isEmpty ? nil : part.condition
+        return [measure, condition].compactMap { $0 }.joined(separator: " · ")
+    }
+
     var body: some View {
         Button(action: action) {
             let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                                                  : AnyLayout(HStackLayout(spacing: 12))
             layout {
-                DocPhoto(name: (photoSource ?? part).listPhoto, box: (photoSource ?? part).detection?.detection.box).aspectRatio(contentMode: .fill)
-                    .frame(width: 116, height: 94).clipShape(RoundedRectangle(cornerRadius: 6))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(part.name).font(.system(size: nameSize, weight: .semibold))
+                let source = photoSource ?? part
+                if source.listPhoto != nil || !size.isAccessibilitySize {
+                    Palette.search.frame(width: 100, height: 98)
+                        .overlay {
+                            if let photo = source.listPhoto {
+                                DocPhoto(name: photo, box: source.detection?.detection.box).scaledToFill()
+                            } else {
+                                Image(systemName: "photo").font(.title2).foregroundStyle(Palette.secondary)
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(part.name).font(.headline)
                     Text([roomName, part.shortLocation].compactMap { $0 }.joined(separator: " · "))
-                        .font(.system(size: roomName == nil ? locationSize : locationSize * 0.92)).foregroundStyle(Palette.secondary)
+                        .font(.subheadline).foregroundStyle(Palette.secondary)
+                    if !details.isEmpty {
+                        Text(details).font(.subheadline.monospacedDigit())
+                    }
                     if let documentationStatus {
                         Text(documentationStatus.label).font(.subheadline.weight(.semibold))
+                            .foregroundStyle(documentationStatus == .documented ? Palette.ink : Palette.brown)
                             .accessibilityLabel(documentationStatus.accessibilityLabel)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                Chevron()
+                if !size.isAccessibilitySize { Chevron() }
             }
-            .multilineTextAlignment(.leading).padding(.vertical, 15).contentShape(Rectangle())
+            .multilineTextAlignment(.leading).padding(.vertical, 13).contentShape(Rectangle())
         }.buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("part-" + part.id)
