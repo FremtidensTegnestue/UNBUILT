@@ -9,12 +9,12 @@ private func inkColor(_ light: UInt32, _ dark: UInt32) -> Color {
     })
 }
 enum Palette {
-    static let paper = inkColor(0xFAFBF9, 0x000000)
-    static let ink = inkColor(0x20211E, 0xEDEDEB)
-    static let secondary = inkColor(0x555950, 0xEDEDEB)
-    static let brown = inkColor(0x806747, 0xD6C2A5)
-    static let buttonText = inkColor(0xFAFBF9, 0x000000)
-    static let search = inkColor(0xEDEDEB, 0x262625)
+    static let paper = inkColor(0xF8F6F0, 0x1B1A17)
+    static let ink = inkColor(0x27261F, 0xF8F6F0)
+    static let secondary = inkColor(0x635E53, 0xC8C3B9)
+    static let brown = inkColor(0x82451E, 0xEDB38A)
+    static let buttonText = inkColor(0xFFFCF7, 0x241F19)
+    static let search = inkColor(0xECE8DE, 0x302E29)
     static let tray = Color(red: 0.15, green: 0.146, blue: 0.133)
 }
 
@@ -22,17 +22,22 @@ struct ActionButton: View {
     enum Style { case primary, outline, camera, cameraOutline }
     let title: String
     var style: Style = .primary
+    let systemImage: String?
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
     @ScaledMetric(relativeTo: .headline) private var buttonSize: CGFloat = 19
-    init(_ title: String, _ style: Style = .primary, action: @escaping () -> Void) {
+    init(_ title: String, _ style: Style = .primary, systemImage: String? = nil, action: @escaping () -> Void) {
         self.title = title
         self.style = style
+        self.systemImage = systemImage
         self.action = action
     }
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: buttonSize, weight: .semibold)).multilineTextAlignment(.center)
+            HStack(spacing: 9) {
+                if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
+                Text(title)
+            }.font(.system(size: buttonSize, weight: .semibold)).multilineTextAlignment(.center)
                 .foregroundStyle(foreground)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .padding(.horizontal, 4)
@@ -286,6 +291,26 @@ struct DocPhoto: View {
         }
     }
     private struct PhotoKey: Equatable { let path: String?; let box: CGRect? }
+}
+
+extension FieldBook {
+    func coverPhoto(for room: Room) -> String? {
+        let photos = PhotoJob.documentationPhotos(in: photoJobs[room.id] ?? [])
+        return photos.last(where: { $0.partID == nil })?.assetPath
+            ?? photos.last?.assetPath
+            ?? room.parts.lazy.compactMap(\.photo).first
+    }
+}
+
+struct FieldPhoto: View {
+    let name: String
+    var body: some View {
+        Palette.search
+            .overlay { DocPhoto(name: name).scaledToFill() }
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 }
 
 struct PartRow: View {

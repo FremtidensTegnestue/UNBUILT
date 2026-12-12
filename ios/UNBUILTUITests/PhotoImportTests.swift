@@ -57,7 +57,6 @@ final class PhotoImportTests: XCTestCase {
         continueAfterFailure = false
         app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
         app.launch()
-        tap("Åbn projekter")
     }
 
     private func menu(_ item: String) {
@@ -74,7 +73,7 @@ final class PhotoImportTests: XCTestCase {
     @MainActor func testSletProjektOgRumFraBeggeRumvisninger() {
         launchDeletionTest()
         tap("Stationshuset")
-        tap("Start rum")
+        tap("Nyt rum")
         menu("Slet rum")
         XCTAssertTrue(app.alerts["Slet »Rum 1«?"].exists)
         confirm("Annuller")
@@ -82,28 +81,30 @@ final class PhotoImportTests: XCTestCase {
         menu("Slet rum")
         confirm("Slet rum")
         XCTAssertTrue(app.staticTexts["Ingen rum"].waitForExistence(timeout: 5))
-        tap("Start rum")
+        tap("Nyt rum")
         menu("Slet rum")
         confirm("Slet rum")
-        XCTAssertTrue(app.buttons["Start rum"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Nyt rum"].waitForExistence(timeout: 5))
         menu("Slet projekt")
         confirm("Annuller")
-        XCTAssertTrue(app.buttons["Nyt rum med foto"].exists)
+        XCTAssertTrue(app.buttons["Nyt rum"].exists)
         menu("Slet projekt")
         confirm("Slet projekt")
         XCTAssertTrue(app.buttons["Opret projekt"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Stationshuset"].exists)
+        XCTAssertFalse(app.buttons["resume-room"].exists)
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
-        tap("Åbn projekter")
+        XCTAssertTrue(app.buttons["Opret projekt"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Stationshuset"].exists)
+        XCTAssertFalse(app.buttons["resume-room"].exists)
         XCTAssertTrue(app.buttons["Skovvang Skole"].exists)
     }
 
     private func openGroupedPart() {
         tap("Skovvang Skole")
-        tap("Genoptag rum")
+        app.buttons.containing(.staticText, identifier: "Musiklokale").firstMatch.tap()
         tap("Gennemgå rum")
         menu("Mulig dublet")
         tap("Samme")
@@ -152,7 +153,7 @@ final class PhotoImportTests: XCTestCase {
         let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
         try addTestPhoto(Data(contentsOf: wall))
         tap("Stationshuset")
-        tap("Start rum")
+        tap("Nyt rum")
         importLatest()
         let count = try musicRoomSuggestionCount()
         tap("Gennemgå rum")
@@ -187,7 +188,6 @@ final class PhotoImportTests: XCTestCase {
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
-        tap("Åbn projekter")
         tap("Stationshuset")
         app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Ingen dele registreret"].exists)
@@ -200,9 +200,10 @@ final class PhotoImportTests: XCTestCase {
         app.launch()
         let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
         try addTestPhoto(Data(contentsOf: wall))
-        tap("Åbn projekter")
-        tap("Stationshuset")
-        tap("Nyt rum med foto")
+        tap("Opret projekt")
+        app.textFields["Projektnavn"].typeText("Vestby Skole")
+        tap("Gem")
+        tap("Nyt rum")
         XCTAssertTrue(app.buttons["Rum 1"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Vælg billedfil"].exists)
         XCTAssertTrue(app.buttons["Tilføj del"].exists)
@@ -215,6 +216,16 @@ final class PhotoImportTests: XCTestCase {
         let count = try musicRoomSuggestionCount()
         XCTAssertTrue(app.staticTexts["Rumfotos (1)"].exists)
         captureComparison("Seneste rumfoto · musiklokalet")
+        tap("back")
+        let room = app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch
+        XCTAssertTrue(room.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(room.label.contains("0 af \(count) dokumenteret"))
+        captureComparison("Projekt med eget rumfoto")
+        tap("back")
+        XCTAssertTrue(app.buttons["resume-room"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        captureComparison("Fortsæt med eget rumfoto")
+        tap("resume-room")
+        XCTAssertTrue(finds.waitForExistence(timeout: 5))
 
         let size = CGSize(width: 350, height: 240)
         let blank = UIGraphicsImageRenderer(size: size).pngData { context in
@@ -236,9 +247,8 @@ final class PhotoImportTests: XCTestCase {
         continueAfterFailure = false
         app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
         app.launch()
-        tap("Åbn projekter")
         tap("Stationshuset")
-        tap("Start rum")
+        tap("Nyt rum")
 
         func register(_ name: String, on photoNumber: Int, shade: UIColor) throws {
             let size = CGSize(width: 350, height: 240)
@@ -324,7 +334,7 @@ final class PhotoImportTests: XCTestCase {
     @MainActor func testExistingPartCanAttachWallPhotoAndRequestControlWidth() throws {
         launchDeletionTest()
         tap("Stationshuset")
-        tap("Start rum")
+        tap("Nyt rum")
         tap("Tilføj del")
         app.textFields["Navn"].tap()
         app.textFields["Navn"].typeText("Ventil ved døren")
@@ -358,9 +368,8 @@ final class PhotoImportTests: XCTestCase {
         app.launch()
         let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
         try addTestPhoto(Data(contentsOf: wall))
-        tap("Åbn projekter")
         tap("Stationshuset")
-        tap("Start rum")
+        tap("Nyt rum")
         importLatest()
         _ = try musicRoomSuggestionCount()
         tap("Gennemgå rum")
@@ -387,9 +396,8 @@ final class PhotoImportTests: XCTestCase {
             context.fill(CGRect(origin: .zero, size: size))
         }
         try addTestPhoto(blank)
-        tap("Åbn projekter")
         tap("Stationshuset")
-        tap("Start rum")
+        tap("Nyt rum")
         importLatest()
         XCTAssertTrue(app.staticTexts["Ingen fund på seneste foto"].waitForExistence(timeout: 15))
         tap("Gennemgå rum")
@@ -406,7 +414,7 @@ final class PhotoImportTests: XCTestCase {
         let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
         try addTestPhoto(Data(contentsOf: wall))
         tap("Stationshuset")
-        tap("Start rum")
+        tap("Nyt rum")
         importLatest()
         _ = try musicRoomSuggestionCount()
         tap("Gennemgå rum")
@@ -440,9 +448,8 @@ final class PhotoImportTests: XCTestCase {
         app.launch()
         let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
         try addTestPhoto(Data(contentsOf: wall))
-        tap("Åbn projekter")
         tap("Stationshuset")
-        tap("Start rum")
+        tap("Nyt rum")
         importLatest()
         let count = try musicRoomSuggestionCount()
         tap("Gennemgå rum")
@@ -470,7 +477,6 @@ final class PhotoImportTests: XCTestCase {
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
-        tap("Åbn projekter")
         tap("Stationshuset")
         let room = app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch
         XCTAssertTrue(room.waitForExistence(timeout: 5))

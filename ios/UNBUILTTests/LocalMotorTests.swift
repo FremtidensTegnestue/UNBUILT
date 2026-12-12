@@ -21,6 +21,60 @@ final class LocalMotorTests: XCTestCase {
         FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: legacy)
     }
 
+    func testOnlyExplicitExamplesPermitSampleParts() throws {
+        let project = Project(name: "Skovvang Skole", rooms: [Room(name: "Musiklokale")])
+        legacy.set(try JSONEncoder().encode([project]), forKey: "unbuilt.fieldbook.v1")
+        let roomID = project.rooms[0].id
+        let own: UUID
+        do {
+            let book = openBook()
+            book.addExamples(project.id, roomID)
+            XCTAssertTrue(try XCTUnwrap(book.room(project.id, roomID)).parts.isEmpty)
+            own = try XCTUnwrap(book.addProject("Stationshuset"))
+            let ownRoom = try XCTUnwrap(book.startRoom(own))
+            book.addExamples(own, ownRoom)
+            XCTAssertTrue(try XCTUnwrap(book.room(own, ownRoom)).parts.isEmpty)
+        }
+        let reopened = openBook()
+        XCTAssertNil(reopened.storageError)
+        XCTAssertEqual(reopened.projects.map(\.id), [project.id, own])
+        XCTAssertTrue(reopened.projects.allSatisfy { $0.isExample != true })
+        XCTAssertEqual(reopened.room(project.id, roomID)?.name, "Musiklokale")
+    }
+
+    @MainActor
+    func testRecentRoomUsesIDsAndStopsAfterReviewOrDeletion() throws {
+        let demo: Project, own: UUID, first: UUID, second: UUID
+        do {
+            let book = openBook()
+            demo = try XCTUnwrap(book.projects.last)
+            own = try XCTUnwrap(book.addProject(demo.name))
+            first = try XCTUnwrap(book.startRoom(own))
+            second = try XCTUnwrap(book.startRoom(own))
+            XCTAssertTrue(book.updateRoom(own, second) { $0.name = "Rum 1" })
+            book.visitRoom(own, second)
+            book.visitRoom(own, first)
+        }
+        do {
+            let book = openBook()
+            XCTAssertNil(book.storageError)
+            XCTAssertEqual(book.lastOngoingRoom?.project.id, own)
+            XCTAssertEqual(book.lastOngoingRoom?.room.id, first)
+            XCTAssertTrue(book.project(demo.id)?.isExample == true)
+            XCTAssertTrue(book.updateProject(own) { $0.name = "Nyt projektnavn" })
+            XCTAssertEqual(book.lastOngoingRoom?.project.name, "Nyt projektnavn")
+            XCTAssertTrue(book.updateRoom(own, first) { $0.ongoing = false })
+            XCTAssertNil(book.lastOngoingRoom)
+            book.visitRoom(own, second)
+            XCTAssertEqual(book.lastOngoingRoom?.room.id, second)
+            try book.delete(.room(own, second))
+            XCTAssertNil(book.lastOngoingRoom)
+        }
+        let reopened = openBook()
+        XCTAssertNil(reopened.storageError)
+        XCTAssertNil(reopened.lastOngoingRoom)
+    }
+
     func testImportsLegacyOnceAndPreservesCommittedEdits() throws {
         let room = Room(name: "Rum fra tidligere version", parts: Fixtures.radiators())
         let project = Project(name: "Tidligere registrering", rooms: [room])

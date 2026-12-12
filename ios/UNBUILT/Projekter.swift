@@ -1,54 +1,24 @@
 import SwiftUI
 
 private enum ProjectSheet: String, Identifiable {
-    case name, offline, about, delivery
+    case name, delivery
     var id: String { rawValue }
-}
-
-struct ProjectsView: View {
-    @Environment(FieldBook.self) private var book
-    @Environment(Navigation.self) private var navigation
-    @State private var sheet: ProjectSheet?
-    var body: some View {
-        Page {
-            BackBar("Forside")
-        } content: {
-            PageTitle(title: "Projekter")
-            if book.projects.isEmpty {
-                Text("Ingen projekter").foregroundStyle(Palette.secondary).padding(.vertical, 16)
-            }
-            ForEach(book.projects) { project in
-                LineRow(title: project.name, bold: true, height: 58) { navigation.push(.project(project.id)) }
-            }
-            Divider().padding(.top, 34)
-            LineRow(title: "Offlineklargøring", height: 49) { sheet = .offline }
-            LineRow(title: "Om", height: 49) { sheet = .about }
-        } footer: {
-            ActionButton("Opret projekt") { sheet = .name }
-        }.sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .name:
-                NameSheet(title: "Projektnavn", name: "") { name in
-                    if let id = book.addProject(name) { navigation.push(.project(id)) }
-                }
-            case .offline: OfflineView()
-            case .about: AboutView()
-            case .delivery: EmptyView()
-            }
-        }
-    }
 }
 
 struct ProjectView: View {
     let project: Project
     @Environment(FieldBook.self) private var book
     @Environment(Navigation.self) private var navigation
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var size
     @State private var sheet: ProjectSheet?
     @State private var deletion: DeletionRequest?
-    private var current: Room? { project.rooms.last(where: \.ongoing) }
+    @State private var cameraAvailable = PhotoAcquisition.canOpenCamera()
+    @State private var scanAvailable = RoomScannerSheet.canOpen
+
     var body: some View {
         Page {
-            BackBar {
+            BackBar("Projekter") {
                 MoreMenu {
                     Button("Omdøb projekt") { sheet = .name }
                     Button("Del projektoversigt") { sheet = .delivery }
@@ -56,40 +26,50 @@ struct ProjectView: View {
                 }
             }
         } content: {
-            Button { sheet = .name } label: { PageTitle(title: project.name) }
-                .accessibilityHint("Rediger projektnavn")
+            if project.isExample == true {
+                Text("Eksempelprojekt").font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Palette.brown).padding(.top, 12)
+            }
+            Button { sheet = .name } label: {
+                Text(project.name)
+                    .font(.custom("Georgia", size: 36, relativeTo: .largeTitle))
+                    .multilineTextAlignment(.leading).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.top, 6).padding(.bottom, 16)
+            }.accessibilityHint("Rediger projektnavn")
             Button { navigation.push(.search(project.id)) } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "magnifyingglass")
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
                     Text("Søg i dele")
                     Spacer()
-                }.foregroundStyle(Palette.secondary).padding(.horizontal, 12).frame(minHeight: 44)
+                }.foregroundStyle(Palette.secondary).padding(.horizontal, 12).frame(minHeight: 46)
                     .background(Palette.search, in: RoundedRectangle(cornerRadius: 9))
-            }.padding(.top, 4).padding(.bottom, 26)
-            Divider()
+            }.padding(.bottom, 24)
             if project.rooms.isEmpty {
-                Text("Ingen rum").foregroundStyle(Palette.secondary).padding(.vertical, 16)
-            }
-            ForEach(project.rooms) { room in
-                LineRow(title: room.name, value: room.ongoing ? "Registrering i gang" : "Til gennemgang", bold: true, height: 61) {
-                    navigation.push(room.ongoing ? .scan(project.id, room.id) : .review(project.id, room.id))
-                }.contextMenu {
-                    Button("Gennemgå rum") { navigation.push(.review(project.id, room.id)) }
-                    Button("Åbn scanning") { resume(room) }
+                Text("Ingen rum").font(.title3.weight(.semibold)).padding(.bottom, 6)
+                Text("Opret et rum for at tilføje fotos eller registrere dele manuelt.")
+                    .foregroundStyle(Palette.secondary)
+            } else {
+                LazyVStack(spacing: 0) {
+                    Divider()
+                    ForEach(project.rooms) { room in
+                        RoomRow(pid: project.id, room: room)
+                        Divider()
+                    }
                 }
             }
+            if size.isAccessibilitySize { otherStarts }
         } footer: {
-            if let current { ActionButton("Genoptag rum") { resume(current) } }
-            ActionButton("Start rum", current == nil ? .primary : .outline) {
-                if let id = book.startRoom(project.id) {
-                    navigation.openNewRoom(projectID: project.id, roomID: id, startScanner: RoomScannerSheet.canOpen)
-                }
+            if !size.isAccessibilitySize { otherStarts }
+            ActionButton("Nyt rum", systemImage: cameraAvailable ? "camera" : "plus") {
+                startRoom(photo: cameraAvailable)
             }
-            ActionButton("Nyt rum med foto", .outline) {
-                if navigation.path.last == .project(project.id), let id = book.startRoom(project.id) {
-                    navigation.openNewRoomWithPhoto(projectID: project.id, roomID: id,
-                                                    canOpenCamera: PhotoAcquisition.canOpenCamera())
-                }
+            .accessibilityHint(cameraAvailable ? "Åbner kameraet i det nye rum" : "Åbner rummet til manuel registrering eller import af fotos")
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                cameraAvailable = PhotoAcquisition.canOpenCamera()
+                scanAvailable = RoomScannerSheet.canOpen
             }
         }
         .confirmingDeletion($deletion)
@@ -98,13 +78,106 @@ struct ProjectView: View {
             case .name:
                 NameSheet(title: "Projektnavn", name: project.name) { name in book.updateProject(project.id) { $0.name = name } }
             case .delivery: DeliveryView(project: project, roomID: nil)
-            default: EmptyView()
             }
         }
     }
-    private func resume(_ room: Room) {
-        book.updateRoom(project.id, room.id) { $0.ongoing = true }
-        navigation.push(.scan(project.id, room.id))
+
+    @ViewBuilder private var otherStarts: some View {
+        if cameraAvailable || scanAvailable {
+            ActionGroup {
+                if cameraAvailable {
+                    Button { startRoom() } label: {
+                        Label("Uden kamera", systemImage: "square.and.pencil")
+                            .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+                    }.accessibilityHint("Opret et rum til manuel registrering eller import af fotos")
+                }
+                if scanAvailable {
+                    Button { startRoom(scan: true) } label: {
+                        Label("Scan med LiDAR", systemImage: "viewfinder")
+                            .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+                    }.accessibilityHint("Opret et rum og start scanning")
+                }
+            }
+            .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.brown)
+        }
+    }
+
+    private func startRoom(photo: Bool = false, scan: Bool = false) {
+        guard navigation.path.last == .project(project.id), let id = book.startRoom(project.id) else { return }
+        if photo {
+            navigation.openNewRoomWithPhoto(projectID: project.id, roomID: id, canOpenCamera: PhotoAcquisition.canOpenCamera())
+        } else {
+            navigation.openNewRoom(projectID: project.id, roomID: id, startScanner: scan && RoomScannerSheet.canOpen)
+        }
+    }
+}
+
+private struct RoomRow: View {
+    let pid: UUID
+    let room: Room
+    @Environment(FieldBook.self) private var book
+    @Environment(Navigation.self) private var navigation
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let photo = book.coverPhoto(for: room)
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                navigation.push(room.ongoing ? .scan(pid, room.id) : .review(pid, room.id))
+            } label: {
+                let layout = size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(spacing: 14))
+                layout {
+                    if let photo {
+                        FieldPhoto(name: photo).frame(width: 104, height: 96)
+                    } else if !size.isAccessibilitySize {
+                        Image(systemName: "door.left.hand.open").font(.title)
+                            .foregroundStyle(Palette.secondary).frame(width: 104, height: 96)
+                            .background(Palette.search, in: RoundedRectangle(cornerRadius: 5))
+                            .accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(room.name).font(.title3.weight(.semibold))
+                        Text(room.ongoing ? "I gang" : "Til gennemgang")
+                            .font(.subheadline.weight(.medium)).foregroundStyle(Palette.brown)
+                        if room.parts.isEmpty {
+                            Text("Ingen dele endnu").font(.subheadline).foregroundStyle(Palette.secondary)
+                        } else {
+                            let status = book.documentation(for: room)
+                            Text("\(status.documentedCount) af \(status.totalCount) dokumenteret")
+                                .font(.subheadline.monospacedDigit()).foregroundStyle(Palette.secondary)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    if !size.isAccessibilitySize { Chevron() }
+                }
+                .multilineTextAlignment(.leading).contentShape(Rectangle())
+            }
+            .accessibilityHint(room.ongoing ? "Fortsæt registrering" : "Gennemgå rum")
+            .contextMenu {
+                Button("Gennemgå rum", action: review)
+                Button("Åbn scanning") {
+                    if room.ongoing || book.updateRoom(pid, room.id, { $0.ongoing = true }) {
+                        navigation.push(.scan(pid, room.id))
+                    }
+                }
+            }
+            if room.ongoing {
+                Button(action: review) {
+                    Text("Gennemgå rum").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Palette.brown).frame(minHeight: 44)
+                }
+                .accessibilityHint(room.name)
+                .padding(.leading, size.isAccessibilitySize ? 0 : 118)
+            }
+        }
+        .padding(.top, 16).padding(.bottom, room.ongoing ? 6 : 16)
+    }
+
+    private func review() {
+        if !room.ongoing || book.updateRoom(pid, room.id, { $0.ongoing = false }) {
+            navigation.push(.review(pid, room.id))
+        }
     }
 }
 

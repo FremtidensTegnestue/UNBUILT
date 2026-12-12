@@ -123,7 +123,7 @@ struct ScanView: View {
                         }.multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(Rectangle())
                     }
                 }
-                if room.parts.isEmpty && photos.isEmpty {
+                if book.project(pid)?.isExample == true && room.parts.isEmpty && photos.isEmpty {
                     ActionButton("Registrér eksempel", .cameraOutline) { book.addExamples(pid, room.id) }
                 }
                 ActionButton("Gennemgå rum", .camera) {

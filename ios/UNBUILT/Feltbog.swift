@@ -136,6 +136,8 @@ struct Project: Identifiable, Codable {
     var id = UUID()
     var name: String
     var rooms: [Room] = []
+    // Older catalogues have no provenance. A name alone never makes a project a demo.
+    var isExample: Bool?
 }
 
 enum Fixtures {
@@ -154,14 +156,17 @@ enum Fixtures {
                  kind: "Dør", width: width, widthSource: width == nil ? Part.unspecifiedWidthMethod : "Målt med målebånd",
                  condition: "Brugsspor", photo: nil, photoColor: "Hvid")
         }
-        return [Project(name: "Skovvang Skole", rooms: [music, Room(name: "Sløjd", ongoing: false, parts: doors)]),
-                Project(name: "Stationshuset")]
+        return [Project(name: "Skovvang Skole", rooms: [music, Room(name: "Sløjd", ongoing: false, parts: doors)], isExample: true),
+                Project(name: "Stationshuset", isExample: true)]
     }
 }
 
 @Observable final class FieldBook {
     private static let key = "unbuilt.fieldbook.v1"
     private static let packKey = "unbuilt.imagePack"
+    private static let visitKey = "unbuilt.lastRoom"
+    private let preferences: UserDefaults?
+    private var lastVisit: [String: String]?
     private(set) var motor: LocalMotor?
     private(set) var revision: Int64 = 0
     private let captureLock = NSLock()
@@ -181,6 +186,7 @@ enum Fixtures {
         if testing && reset {
             defaults?.removeObject(forKey: Self.key)
             defaults?.removeObject(forKey: Self.packKey)
+            defaults?.removeObject(forKey: Self.visitKey)
         }
         self.init(openMotor: { try LocalMotor.open(demoOnly: demoOnly, testing: testing, reset: reset) }, legacyDefaults: defaults)
     }
@@ -188,6 +194,8 @@ enum Fixtures {
     init(openMotor: () throws -> LocalMotor, legacyDefaults: UserDefaults?,
          analyze: @escaping (PhotoJob, LocalMotor) async throws -> MotorPayload = PhotoAnalysis.analyze) {
         self.analyze = analyze
+        preferences = legacyDefaults
+        lastVisit = preferences?.dictionary(forKey: Self.visitKey) as? [String: String]
         do {
             let motor = try openMotor()
             if let stored = try motor.loadCatalogue() {
@@ -216,6 +224,22 @@ enum Fixtures {
 
     func project(_ id: UUID) -> Project? { projects.first { $0.id == id } }
     func room(_ projectID: UUID, _ id: UUID) -> Room? { project(projectID)?.rooms.first { $0.id == id } }
+
+    var lastOngoingRoom: (project: Project, room: Room)? {
+        guard let lastVisit, let pid = lastVisit["project"].flatMap(UUID.init(uuidString:)),
+              let rid = lastVisit["room"].flatMap(UUID.init(uuidString:)),
+              let project = project(pid), let room = room(pid, rid), room.ongoing else { return nil }
+        return (project, room)
+    }
+
+    func visitRoom(_ pid: UUID, _ rid: UUID) {
+        guard room(pid, rid)?.ongoing == true else { return }
+        let visit = ["project": pid.uuidString, "room": rid.uuidString]
+        guard visit != lastVisit else { return }
+        lastVisit = visit
+        preferences?.set(visit, forKey: Self.visitKey)
+    }
+
     @discardableResult
     func updateProject(_ id: UUID, _ change: (inout Project) -> Void) -> Bool {
         guard let index = projects.firstIndex(where: { $0.id == id }) else { return false }
@@ -265,7 +289,7 @@ enum Fixtures {
         return String(format: "%@-%03d", prefix, maxID + 1)
     }
     func addExamples(_ pid: UUID, _ rid: UUID) {
-        guard room(pid, rid)?.parts.isEmpty == true else { return }
+        guard project(pid)?.isExample == true, room(pid, rid)?.parts.isEmpty == true else { return }
         let first = nextPartID(prefix: "R")
         let second = String(format: "R-%03d", (Int(first.dropFirst(2)) ?? 0) + 1)
         updateRoom(pid, rid) {
@@ -322,7 +346,6 @@ enum Fixtures {
 }
 
 enum Route: Hashable {
-    case projects
     case project(UUID), search(UUID), scan(UUID, UUID), roomScanner(UUID, UUID), review(UUID, UUID), compareParts(UUID, UUID)
     case part(UUID, UUID, String), duplicate(UUID, UUID, PartPair), closeup(UUID, UUID, String)
 }

@@ -68,7 +68,6 @@ struct UNBUILTApp: App {
 private extension Route {
     func afterDeletion(in book: FieldBook, previous: [Project]) -> Route? {
         switch self {
-        case .projects: return self
         case let .project(pid), let .search(pid):
             return book.project(pid) == nil ? nil : self
         case let .scan(pid, rid), let .review(pid, rid), let .roomScanner(pid, rid), let .compareParts(pid, rid):
@@ -98,6 +97,14 @@ struct FieldBookView: View {
             Startside()
                 .navigationDestination(for: Route.self) { route in destination(route) }
         }
+        .onChange(of: navigation.path.last, initial: true) { _, route in
+            switch route {
+            case let .scan(pid, rid), let .roomScanner(pid, rid), let .review(pid, rid),
+                 let .part(pid, rid, _), let .closeup(pid, rid, _), let .duplicate(pid, rid, _), let .compareParts(pid, rid):
+                book.visitRoom(pid, rid)
+            default: break
+            }
+        }
         .preferredColorScheme(cameraActive ? .dark : nil)
         .environment(book).environment(navigation)
         .tint(Palette.brown).buttonStyle(.plain)
@@ -114,8 +121,6 @@ struct FieldBookView: View {
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
-        case .projects:
-            ProjectsView()
         case let .project(pid):
             if let project = book.project(pid) { ProjectView(project: project) }
         case let .search(pid):
@@ -144,29 +149,30 @@ struct FieldBookView: View {
 }
 
 #Preview("Startside") { FieldBookView(book: FieldBook(demoOnly: true)) }
-#Preview("Projekter") {
+#Preview("Projekt") {
+    let book = FieldBook(demoOnly: true)
     let nav = Navigation()
-    nav.path = [.projects]
-    return FieldBookView(book: FieldBook(demoOnly: true), navigation: nav)
+    nav.path = [.project(book.projects[0].id)]
+    return FieldBookView(book: book, navigation: nav)
 }
 #Preview("Scanning") {
     let book = FieldBook(demoOnly: true)
     let project = book.projects[0], room = project.rooms[0]
     let nav = Navigation()
-    nav.path = [.projects, .project(project.id), .scan(project.id, room.id)]
+    nav.path = [.project(project.id), .scan(project.id, room.id)]
     return FieldBookView(book: book, navigation: nav)
 }
 #Preview("Rumgennemgang") {
     let book = FieldBook(demoOnly: true)
     let project = book.projects[0], room = project.rooms[0]
     let nav = Navigation()
-    nav.path = [.projects, .project(project.id), .review(project.id, room.id)]
+    nav.path = [.project(project.id), .review(project.id, room.id)]
     return FieldBookView(book: book, navigation: nav)
 }
 #Preview("Bygningsdel · mørk") {
     let book = FieldBook(demoOnly: true)
     let project = book.projects[0], room = project.rooms[0]
     let nav = Navigation()
-    nav.path = [.projects, .project(project.id), .review(project.id, room.id), .part(project.id, room.id, "R-014")]
+    nav.path = [.project(project.id), .review(project.id, room.id), .part(project.id, room.id, "R-014")]
     return FieldBookView(book: book, navigation: nav).preferredColorScheme(.dark)
 }

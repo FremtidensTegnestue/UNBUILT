@@ -37,8 +37,14 @@ final class FeltbesoegTests: XCTestCase {
     }
 
     private func startRoomForRegistration() {
-        tap("Start rum")
-        #if !targetEnvironment(simulator)
+        #if targetEnvironment(simulator)
+        tap("Nyt rum")
+        #else
+        if app.buttons["Scan med LiDAR"].exists {
+            tap("Scan med LiDAR")
+        } else {
+            tap(app.buttons["Uden kamera"].exists ? "Uden kamera" : "Nyt rum")
+        }
         let cameraPermission = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts
             .containing(.staticText, identifier: "Fotografér rum og mærkeplader til den lokale feltbog.")
         let allowCamera = cameraPermission.buttons.matching(NSPredicate(format: "label IN %@", ["Tillad", "Allow", "OK"])).firstMatch
@@ -57,9 +63,8 @@ final class FeltbesoegTests: XCTestCase {
     }
 
     private func openReview() {
-        tap("Åbn projekter")
         tap("Skovvang Skole")
-        tap("Genoptag rum")
+        app.buttons.containing(.staticText, identifier: "Musiklokale").firstMatch.tap()
         tap("Gennemgå rum")
     }
 
@@ -155,7 +160,6 @@ final class FeltbesoegTests: XCTestCase {
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
-        tap("Åbn projekter")
         tap("Skovvang Skole")
         app.buttons.containing(.staticText, identifier: "Musiklokale").firstMatch.tap()
         XCTAssertTrue(progress.wait(for: \.label, toEqual: "1 af 2 fundne dele dokumenteret", timeout: 4))
@@ -176,23 +180,34 @@ final class FeltbesoegTests: XCTestCase {
     func testStartsideOgRetur() {
         XCTAssertTrue(app.staticTexts["UNBUILT"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["by Fremtidens Tegnestue"].exists)
-        capture("00-startside")
-        tap("Åbn projekter")
         XCTAssertTrue(app.staticTexts["Projekter"].exists)
+        XCTAssertTrue(app.staticTexts["Eksempler"].exists)
+        XCTAssertTrue(app.buttons["Opret projekt"].isHittable)
+        XCTAssertFalse(app.buttons["Åbn projekter"].exists)
+        XCTAssertFalse(app.buttons["resume-room"].exists)
+        capture("00-startside")
+        tap("Skovvang Skole")
+        XCTAssertTrue(app.staticTexts["Eksempelprojekt"].exists)
+        tap("Gennemgå rum")
+        XCTAssertTrue(app.buttons["Musiklokale"].isHittable)
+        XCTAssertTrue(app.buttons["part-R-014"].exists)
+        XCTAssertTrue(app.buttons["part-R-015"].exists)
         tap("back")
-        XCTAssertTrue(app.buttons["Åbn projekter"].isHittable)
-        tap("Åbn projekter")
+        XCTAssertTrue(app.buttons["Nyt rum"].isHittable)
+        tap("back")
+        XCTAssertTrue(app.buttons["Opret projekt"].isHittable)
         XCUIDevice.shared.press(.home)
         app.activate()
         XCTAssertTrue(app.buttons["Skovvang Skole"].wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 
     func testFeltbesoegOgAflevering() {
-        tap("Åbn projekter")
+        XCTAssertTrue(app.buttons["Skovvang Skole"].waitForExistence(timeout: 4))
         capture("01-projekter")
         tap("Skovvang Skole")
+        XCTAssertTrue(app.buttons["Nyt rum"].isHittable)
         capture("02-projekt")
-        tap("Genoptag rum")
+        app.buttons.containing(.staticText, identifier: "Musiklokale").firstMatch.tap()
         XCTAssertTrue(app.staticTexts["2 mulige dele"].exists)
         capture("03-scan-rum")
         tap("Gennemgå rum")
@@ -246,11 +261,10 @@ final class FeltbesoegTests: XCTestCase {
     }
 
     func testDelProjektoversigtLukkerTilProjektet() {
-        tap("Åbn projekter")
         tap("Skovvang Skole")
         menu("Del projektoversigt")
         shareZIPAndClose(named: "Skovvang Skole")
-        XCTAssertTrue(app.buttons["Start rum"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.buttons["Nyt rum"].wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertFalse(app.buttons["Del fil"].exists)
         menu("Del projektoversigt")
         XCTAssertTrue(app.buttons["Klargør ZIP"].wait(for: \.isHittable, toEqual: true, timeout: 5))
@@ -289,11 +303,10 @@ final class FeltbesoegTests: XCTestCase {
     }
 
     func testProjektOgNavngivningAfNytRum() {
-        tap("Åbn projekter")
         tap("Opret projekt")
         app.textFields["Projektnavn"].typeText("Prøvehus")
         tap("Gem")
-        XCTAssertTrue(app.buttons["Start rum"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Nyt rum"].waitForExistence(timeout: 3))
         startRoomForRegistration()
         tap("Rum 1")
         let name = app.textFields["Rumnavn"]
@@ -305,27 +318,79 @@ final class FeltbesoegTests: XCTestCase {
         tap("Gem")
         XCTAssertTrue(name.wait(for: \.exists, toEqual: false, timeout: 5))
         XCTAssertTrue(app.buttons[renamed].wait(for: \.isHittable, toEqual: true, timeout: 5))
-        tap("Registrér eksempel")
+        XCTAssertFalse(app.buttons["Registrér eksempel"].exists)
+        for part in ["Radiator ved døren", "Håndvask"] {
+            tap("Tilføj del")
+            let field = app.textFields["Navn"]
+            field.tap()
+            field.typeText(part)
+            tap("Gem")
+        }
         tap("Gennemgå rum")
         let progress = app.staticTexts["room-documentation-progress"]
         XCTAssertTrue(progress.wait(for: \.label, toEqual: "0 af 2 fundne dele dokumenteret", timeout: 5))
-        XCTAssertTrue(app.buttons["part-R-016"].exists)
-        XCTAssertTrue(app.buttons["part-R-017"].exists)
+        XCTAssertTrue(app.buttons["part-M-001"].label.contains("Radiator ved døren"))
+        XCTAssertTrue(app.buttons["part-M-002"].label.contains("Håndvask"))
         tap("back")
         let room = app.buttons.containing(.staticText, identifier: renamed).firstMatch
         XCTAssertTrue(room.waitForExistence(timeout: 5))
         XCTAssertTrue(room.label.contains("Til gennemgang"))
+        XCTAssertTrue(room.label.contains("0 af 2 dokumenteret"))
         menu("Del projektoversigt")
         XCTAssertTrue(app.buttons[renamed].exists)
         XCTAssertTrue(app.buttons["2 dele"].exists)
     }
 
+    func testFortsaetISenestBesoegteRumEfterGenstart() {
+        tap("Opret projekt")
+        app.textFields["Projektnavn"].typeText("Nørregade 8")
+        tap("Gem")
+        startRoomForRegistration()
+        tap("back")
+        startRoomForRegistration()
+        XCTAssertTrue(app.buttons["Rum 2"].isHittable)
+        tap("back")
+        let first = app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch
+        XCTAssertTrue(first.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        first.tap()
+        tap("Rum 1")
+        app.textFields["Rumnavn"].typeText(" øst")
+        tap("Gem")
+        XCTAssertTrue(app.buttons["Rum 1 øst"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        tap("back")
+        capture("Projekt med to igangværende rum")
+        tap("back")
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launch()
+
+        let resume = app.buttons["resume-room"]
+        XCTAssertTrue(resume.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(resume.label.contains("Rum 1 øst"))
+        XCTAssertTrue(resume.label.contains("Nørregade 8"))
+        capture("Senest besøgt efter genstart")
+        resume.tap()
+        XCTAssertTrue(app.buttons["Rum 1 øst"].isHittable)
+        XCTAssertTrue(app.buttons["Tilføj del"].isHittable)
+        XCTAssertFalse(app.buttons["Afslut scanning"].exists)
+        tap("back")
+        XCTAssertTrue(app.buttons["Nørregade 8"].isHittable)
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Rum 2").firstMatch.exists)
+        tap("Gennemgå rum")
+        XCTAssertTrue(app.buttons["Rum 1 øst"].exists)
+        tap("back")
+        tap("back")
+        XCTAssertTrue(app.buttons["Opret projekt"].isHittable)
+        XCTAssertFalse(resume.exists)
+    }
+
     func testSoegningOgIndstillinger() {
-        tap("Åbn projekter")
+        tap("Indstillinger")
         tap("Offlineklargøring")
         capture("12-offlineklargoering")
         XCTAssertTrue(app.staticTexts["Billedpakken er klar"].waitForExistence(timeout: 4))
         tap("Luk")
+        tap("Indstillinger")
         tap("Om")
         capture("13-om")
         tap("Luk")
@@ -355,7 +420,7 @@ final class FeltbesoegTests: XCTestCase {
     }
 
     func testSoegerensModellerOgTyperHuskesEfterGenstart() {
-        tap("Åbn projekter")
+        tap("Indstillinger")
         tap("Offlineklargøring")
         let yoloE = app.switches["live-model-yoloe"]
         let yoloV8 = app.switches["live-model-yolov8"]
@@ -385,7 +450,7 @@ final class FeltbesoegTests: XCTestCase {
 
         app.terminate()
         app.launch()
-        tap("Åbn projekter")
+        tap("Indstillinger")
         tap("Offlineklargøring")
         XCTAssertEqual(yoloE.value as? String, "0")
         XCTAssertEqual(yoloV8.value as? String, "0")
@@ -399,7 +464,6 @@ final class FeltbesoegTests: XCTestCase {
     }
 
     func testNytRumAnnullerGemOgGenstart() {
-        tap("Åbn projekter")
         tap("Stationshuset")
         startRoomForRegistration()
         #if targetEnvironment(simulator)
@@ -437,7 +501,6 @@ final class FeltbesoegTests: XCTestCase {
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
-        tap("Åbn projekter")
         tap("Stationshuset")
         app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch.tap()
         tap("part-M-001")
@@ -446,12 +509,11 @@ final class FeltbesoegTests: XCTestCase {
         tap("back")
         tap("back")
         tap("Skovvang Skole")
-        tap("Genoptag rum")
+        app.buttons.containing(.staticText, identifier: "Musiklokale").firstMatch.tap()
         XCTAssertTrue(app.staticTexts["2 mulige dele"].exists)
     }
 
     func testRegistreretHvidDoerFindesEfterGenstart() {
-        tap("Åbn projekter")
         tap("Stationshuset")
         startRoomForRegistration()
         tap("Tilføj del")
@@ -473,7 +535,6 @@ final class FeltbesoegTests: XCTestCase {
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
-        tap("Åbn projekter")
         tap("Stationshuset")
         tap("Søg i dele")
         let query = app.textFields["Søg i dele"]
@@ -524,7 +585,6 @@ final class FeltbesoegTests: XCTestCase {
     }
 
     func testEksempeldelsMaerkepladeKanAabnesFraRumregistrering() {
-        tap("Åbn projekter")
         tap("Stationshuset")
         startRoomForRegistration()
         tap("Registrér eksempel")
@@ -539,7 +599,6 @@ final class FeltbesoegTests: XCTestCase {
     }
 
     func testEgenDelsMaerkepladeKanUdsaettesOgBesvaresVedUdgangen() {
-        tap("Åbn projekter")
         tap("Stationshuset")
         startRoomForRegistration()
         tap("Tilføj del")
@@ -562,7 +621,6 @@ final class FeltbesoegTests: XCTestCase {
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
-        tap("Åbn projekter")
         tap("Stationshuset")
         app.buttons.containing(.staticText, identifier: "Rum 1").firstMatch.tap()
         let questions = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Kan mærkepladen aflæses?"))
