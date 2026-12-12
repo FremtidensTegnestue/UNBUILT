@@ -107,6 +107,8 @@ enum ExportPackage {
     }
     struct Record: Codable {
         let part: Part
+        let resolvedType: ResolvedFacet?
+        let resolvedColor: ResolvedFacet?
         let resolvedWidth: ResolvedWidth?
         let mergedObservation: Part?
         let sources: [Part]
@@ -349,11 +351,20 @@ enum ExportPackage {
             else if confirmations.isEmpty { assessment = "Automatisk rumligt genfund" }
             else { assessment = "Samme del ifølge registranten: " + confirmations.map { $0.pair.display }.joined(separator: ", ") }
             let width = ResolvedWidth(sources: sources)
-            // Older readers use part.width. Keep that summary consistent and preserve all raw values in sources.
+            let facets = PartFacets(sources: sources)
+            // Older readers use part directly. Keep all original registrations in sources.
             var summary = part
+            summary.name = facets.name
+            summary.kind = facets.kind.value
+            summary.typeSource = facets.kind.origin ?? "Ikke angivet"
+            // A colour from a linked source is neither this photo's suggestion nor its override.
+            if facets.color.resolved.sourceID != part.id || facets.color.resolved.value == nil {
+                summary.photoColor = nil
+                summary.colorOverride = nil
+            }
             summary.width = width.value
             summary.widthSource = width.method ?? Part.unspecifiedWidthMethod
-            return Record(part: summary, resolvedWidth: width,
+            return Record(part: summary, resolvedType: facets.kind.resolved, resolvedColor: facets.color.resolved, resolvedWidth: width,
                           mergedObservation: sources.dropFirst().first, sources: sources, photos: photos, ocr: ocr,
                           surfaces: sources.map { SurfacePassport(source: $0, evidence: surfaces) },
                           differingFields: room.differingFields(for: part.id), uncheckedFields: unchecked(sources, width: width),
@@ -444,7 +455,7 @@ enum ExportPackage {
                      "Åbne spørgsmål", "Kilde-ID’er", "Forskelle", "Uafklarede felter", "Tekstforslag · OCR", "Registreret af", "Sammenhold af observationer",
                      "Synlig overflade", "Status for overflade", "Overfladens fotokilde og udsnit", "Beskrivelse af synlig overflade",
                      "Synlig farve og kilde", "LiDAR-estimat · bredde × højde (cm) og fotokilde", "Bekræftede billedforslag fra rumfoto",
-                     "Dokumentationsstatus", "Projekt-ID", "Rum-ID"]
+                     "Dokumentationsstatus", "Projekt-ID", "Rum-ID", "Typens kilde-ID", "Farve", "Farvekilde", "Farvens kilde-ID"]
         var rows = [columns.map(csvQuote).joined(separator: ",")]
         for (room, rawRoom) in zip(manifest.rooms, rooms) {
             let questions = questionsByPart(in: rawRoom)
@@ -494,6 +505,9 @@ enum ExportPackage {
                 row.append(csvText(record.documentationLabel))
                 row.append(csvQuote(manifest.projectID.uuidString))
                 row.append(csvQuote(room.id.uuidString))
+                let facets = PartFacets(sources: record.sources)
+                row.append(contentsOf: [facets.kind.resolved.sourceID ?? "", facets.color.value,
+                                        facets.color.origin ?? "Ikke angivet", facets.color.resolved.sourceID ?? ""].map(csvText))
                 rows.append(row.joined(separator: ","))
             }
         }

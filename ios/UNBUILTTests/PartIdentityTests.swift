@@ -162,12 +162,17 @@ final class PartIdentityTests: XCTestCase {
             return SearchFilters(text).hit(primary, in: Room(name: "Sal", parts: [primary], identity: identity))
         }
         XCTAssertEqual(match("")?.facets.kind.value, "Flere typer")
+        XCTAssertEqual(match("")?.facets.name, primary.name)
         XCTAssertEqual(match("")?.facets.color.value, "Flere farver")
         XCTAssertNil(match("hvid"))
         XCTAssertNil(match("dør"))
         other.typeSource = "Bekræftet af registrant"
         other.colorOverride = "Hvid"
         XCTAssertEqual(match("hvide døre")?.facets.kind.sourceID, other.id)
+        XCTAssertEqual(match("hvide døre")?.facets.name, "Indvendig dør")
+        XCTAssertEqual(match("Indgang")?.part.name, "Dørgreb")
+        primary.name = "Adgang fra gården"
+        XCTAssertEqual(match("hvide døre")?.facets.name, primary.name)
         XCTAssertNotNil(match("døren"))
         XCTAssertNil(match("blå døre"))
         XCTAssertNil(match("dørgreb"))
@@ -185,6 +190,66 @@ final class PartIdentityTests: XCTestCase {
         XCTAssertNil(match("creme"))
         XCTAssertNil(match("grønne døre"))
         XCTAssertNil(match("dør"))
+    }
+
+    func testOnlyAnUnchangedAutomaticTitleFollowsTheConfirmedType() {
+        var part = Part(id: "M-001", name: "Dør", wall: "", position: "", kind: "Indvendig dør",
+                        condition: "God")
+        func title() -> String { PartFacets(sources: [part]).name }
+        XCTAssertEqual(title(), "Dør")
+        part.id = "F-103" // Older entries may have a photo ID but no surviving proposal.
+        XCTAssertEqual(title(), "Dør")
+        part.geometryCategory = "door"
+        XCTAssertEqual(title(), "Indvendig dør")
+        part.name = "Hovedindgang"
+        XCTAssertEqual(title(), "Hovedindgang")
+        part.geometryCategory = nil
+        let suggestion = PhotoPartSuggestion(name: "Hovedindgang", location: "Til højre")
+        part.photoConfirmation = ConfirmedPhotoPart(photoID: UUID(), model: "Test", suggestion: suggestion, confirmedAt: Date())
+        XCTAssertEqual(title(), "Indvendig dør")
+        part.typeSource = "Tidligere registrering"
+        XCTAssertEqual(title(), suggestion.name)
+        part.typeSource = "Bekræftet af registrant"
+        part.kind = "Ukendt"
+        XCTAssertEqual(title(), suggestion.name)
+    }
+
+    func testCorrectedPhotoTitleInRoomSearchAndPhotoLinksSurvivesReopeningAndUndo() throws {
+        let pid: UUID, rid: UUID, id: String
+        do {
+            let book = open()
+            pid = try XCTUnwrap(book.projects.last?.id)
+            rid = try XCTUnwrap(book.startRoom(pid))
+            try capture(XCTUnwrap(book.motor), roomID: rid, xs: [0])
+        }
+        do {
+            let book = open()
+            id = try XCTUnwrap(book.room(pid, rid)?.parts.first?.id)
+            XCTAssertTrue(book.updateRoom(pid, rid) { $0.applyType("Søjleradiator", to: [id]) })
+        }
+        do {
+            let book = open()
+            let room = try XCTUnwrap(book.room(pid, rid))
+            let photo = try XCTUnwrap(book.photoJobs[rid]?.first?.photo)
+            let catalogue = SearchCatalogue(project: try XCTUnwrap(book.project(pid)))
+            let hits = catalogue.parts.filter(SearchFilters("søjleradiator").matches)
+            XCTAssertEqual(hits.map(\.facets.name), ["Søjleradiator"])
+            XCTAssertEqual(hits.first?.part.name, "Radiator")
+            XCTAssertEqual(room.facets(for: id).name, "Søjleradiator")
+            XCTAssertEqual(room.photoLinks(on: photo).first?.title, "Søjleradiator · " + id)
+            XCTAssertEqual(room.photoLinks(on: photo).first?.detection?.detection.label, "radiator")
+            XCTAssertTrue(book.updateRoom(pid, rid) { $0.undoType() })
+            XCTAssertEqual(book.room(pid, rid)?.facets(for: id).name, "Radiator")
+            XCTAssertTrue(book.updateRoom(pid, rid) { room in
+                room.changeSource(id) { $0.name = "Ved trappen" }
+                room.applyType("Panelradiator", to: [id])
+            })
+            XCTAssertEqual(book.room(pid, rid)?.facets(for: id).name, "Ved trappen")
+            XCTAssertTrue(book.updateRoom(pid, rid) { $0.undoType() })
+        }
+        let room = try XCTUnwrap(open().room(pid, rid))
+        XCTAssertEqual(room.facets(for: id).name, "Ved trappen")
+        XCTAssertEqual(room.parts.first?.kind, "Radiator")
     }
 
     func testUnspecifiedTypeOnlyUsesTheSubjectOfTheName() {

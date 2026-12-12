@@ -481,7 +481,7 @@ final class ExportTests: XCTestCase {
         let path = job.photo.assetPath
         let door = Part(id: "D-001", name: "Fyldningsdør", wall: "Vest", position: "Til højre", kind: "Dør",
                         condition: "God", photo: path, detection: DetectionReference(photoID: wallID, detection: doorBox, jobID: job.id))
-        let radiator = Part(id: "R-001", name: "Radiator", wall: "Vest", position: "Under vinduet", kind: "Radiator",
+        let radiator = Part(id: "R-001", name: "Radiator", wall: "Vest", position: "Under vinduet", kind: "Panelradiator",
                             condition: "Brugsspor", photo: path,
                             detection: DetectionReference(photoID: wallID, detection: radiatorBox, jobID: job.id))
         // The first photo on the canonical record is a close-up. The box belongs to its alias.
@@ -577,6 +577,12 @@ final class ExportTests: XCTestCase {
             XCTAssertLessThan(delta.reduce(0, +) / delta.count, 12, path)
         }
         let manifest = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
+        let corrected = try XCTUnwrap(manifest.rooms.first?.parts.first { $0.part.id == radiator.id })
+        XCTAssertEqual(corrected.part.name, "Panelradiator")
+        XCTAssertEqual(corrected.sources, [radiator])
+        let correctedCard = try article(in: reports.html, room: roomID, id: radiator.id)
+        XCTAssertTrue(correctedCard.contains("<h3>Panelradiator</h3>"))
+        XCTAssertTrue(correctedCard.contains("<dt>Navn</dt><dd>Radiator</dd>"))
         var covers = Set<String>(), full = Set<String>()
         let expectedDoor = CGRect(x: 566, y: 82, width: 512, height: 1116)
         let expectedRadiator = CGRect(x: 76, y: 771, width: 498, height: 378)
@@ -700,6 +706,11 @@ final class ExportTests: XCTestCase {
         XCTAssertTrue(html.contains("Sal · rum 1"))
         XCTAssertTrue(html.contains("Sal · rum 2"))
         let card = try article(in: html, room: first.id, id: initial.id)
+        XCTAssertTrue(card.contains("<h3>Indvendig dør</h3>"))
+        XCTAssertTrue(card.contains("Vælg Indvendig dør · F-103 · Sal · rum 1"))
+        XCTAssertFalse(card.contains("<h3>Dørgreb</h3>"))
+        XCTAssertTrue(card.contains("<dt>Navn</dt><dd>Dørgreb</dd>"))
+        XCTAssertTrue(card.contains("<dt>Navn</dt><dd>Indgang til salen</dd>"))
         XCTAssertTrue(card.contains(#"data-kind="Indvendig dør" data-color="Hvid""#))
         XCTAssertTrue(card.contains("M-100 · Indvendig dør · Bekræftet af registrant"))
         XCTAssertTrue(card.contains("M-100 · Hvid · Angivet af registrant"))
@@ -708,8 +719,13 @@ final class ExportTests: XCTestCase {
         XCTAssertTrue(card.contains("Blå · Foreslået fra foto"))
         XCTAssertTrue(try article(in: html, room: first.id, id: old.id).contains(#"data-color="Ukendt""#))
         XCTAssertTrue(try article(in: html, room: first.id, id: uncertain.id).contains(#"data-kind="Flere typer" data-color="Flere farver""#))
-        for item in SearchCatalogue(project: project).parts {
+        let catalogue = SearchCatalogue(project: project)
+        let measured = catalogue.parts.filter(SearchFilters("hvide døre over 80 cm").matches).filter { !$0.needsMeasurement }
+        XCTAssertEqual(measured.map(\.facets.name), ["Indvendig dør"])
+        XCTAssertEqual(catalogue.parts.filter(SearchFilters("Indgang til salen").matches).first?.facets.name, "Indvendig dør")
+        for item in catalogue.parts {
             let html = try article(in: html, room: item.roomID, id: item.part.id)
+            XCTAssertTrue(html.contains("<h3>\(item.facets.name)</h3>"))
             XCTAssertTrue(html.contains("data-keywords=\"\(item.keywords.joined(separator: " "))\""))
         }
         XCTAssertTrue(reports.csv.contains("F-103 · Blå · Foreslået fra foto | M-100 · Hvid · Angivet af registrant"))
@@ -717,20 +733,64 @@ final class ExportTests: XCTestCase {
         let archive = try Data(contentsOf: directory.appendingPathComponent("Kildevalg.zip"))
         XCTAssertNotNil(archive.range(of: Data(reports.csv.utf8)))
         let delivery = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
-        let rows = reports.csv.components(separatedBy: "\r\n")
+        let rows = String(reports.csv.dropFirst()).components(separatedBy: "\r\n").map {
+            String($0.dropFirst().dropLast()).components(separatedBy: "\",\"")
+        }
         XCTAssertEqual(rows.count, 7)
-        XCTAssertTrue(rows[0].hasSuffix("\"Dokumentationsstatus\",\"Projekt-ID\",\"Rum-ID\""))
+        XCTAssertEqual(Set(rows[0]).count, rows[0].count)
+        XCTAssertEqual(Array(rows[0].dropFirst(31)), ["Dokumentationsstatus", "Projekt-ID", "Rum-ID",
+                                                     "Typens kilde-ID", "Farve", "Farvekilde", "Farvens kilde-ID"])
+        let records = try XCTUnwrap(delivery.rooms.first?.parts)
+        let record = try XCTUnwrap(records.first)
+        XCTAssertEqual(record.part.name, "Indvendig dør")
+        XCTAssertEqual(record.part.kind, "Indvendig dør")
+        XCTAssertEqual(record.part.typeSource, "Bekræftet af registrant")
+        XCTAssertEqual(record.resolvedType, ResolvedFacet(status: .confirmed, value: "Indvendig dør",
+                                                         method: "Bekræftet af registrant", sourceID: corrected.id))
+        XCTAssertEqual(record.resolvedColor, ResolvedFacet(status: .reported, value: "Hvid",
+                                                          method: "Angivet af registrant", sourceID: corrected.id))
+        XCTAssertNil(record.part.photoColor)
+        XCTAssertNil(record.part.colorOverride)
+        XCTAssertEqual(record.sources, [initial, corrected])
+        XCTAssertEqual(records[1].resolvedColor, ResolvedFacet(status: .unknown, method: "Fjernet af registrant", sourceID: cleared.id))
+        XCTAssertEqual(records[2].resolvedType, ResolvedFacet(status: .conflicting))
+        XCTAssertEqual(records[2].resolvedColor, ResolvedFacet(status: .conflicting))
+        XCTAssertEqual(records[2].part.typeSource, "Se kilder")
+        XCTAssertEqual(delivery.rooms.last?.parts.first?.resolvedType, ResolvedFacet(status: .unknown))
+        XCTAssertEqual(delivery.rooms.last?.parts.first?.part.typeSource, "Ikke angivet")
+        struct Passport: Decodable {
+            let name: String, resolvedType: ResolvedFacet, resolvedColor: ResolvedFacet
+        }
         for room in delivery.rooms {
             for record in room.parts {
                 let part = record.part
-                let start = "\"Vandværket\",\"Sal\",\"\(part.id)\",\"\(part.name)\","
-                let end = ",\"\(delivery.projectID.uuidString)\",\"\(room.id.uuidString)\""
-                XCTAssertEqual(rows.filter { $0.hasPrefix(start) && $0.hasSuffix(end) }.count, 1, part.name)
+                let matches = rows.filter { $0.count > 33 && $0[2] == part.id && $0[33] == room.id.uuidString }
+                XCTAssertEqual(matches.count, 1, part.name)
+                let row = try XCTUnwrap(matches.first)
+                XCTAssertEqual(row.count, rows[0].count)
+                let fields = Dictionary(zip(rows[0], row), uniquingKeysWith: { first, _ in first })
+                XCTAssertEqual(fields["Projekt-ID"], delivery.projectID.uuidString)
+                XCTAssertEqual(fields["Navn"], part.name)
+                XCTAssertEqual(fields["Type"], part.kind)
+                XCTAssertEqual(fields["Typekilde"], part.typeSource)
+                XCTAssertEqual(fields["Typens kilde-ID"], record.resolvedType?.sourceID ?? "")
+                let color = try XCTUnwrap(record.resolvedColor)
+                XCTAssertEqual(fields["Farve"], color.value ?? (color.status == .conflicting ? "Flere farver" : "Ukendt"))
+                XCTAssertEqual(fields["Farvekilde"], color.method ?? (color.status == .conflicting ? "Se kilder" : "Ikke angivet"))
+                XCTAssertEqual(fields["Farvens kilde-ID"], color.sourceID ?? "")
+                let path = "rum/\(room.id.uuidString.lowercased())/dele/\(part.id).json"
+                let file = try XCTUnwrap(reports.navigation.first { $0.path == path })
+                let pass = try JSONDecoder().decode(Passport.self, from: Data(file.content.utf8))
+                XCTAssertEqual(pass.name, part.name)
+                XCTAssertEqual(pass.resolvedType, record.resolvedType)
+                XCTAssertEqual(pass.resolvedColor, color)
+                XCTAssertNotNil(archive.range(of: Data(file.content.utf8)))
             }
         }
         let file = try XCTUnwrap(reports.navigation.first { $0.path == "rum/\(first.id.uuidString.lowercased())/dele/F-103.json" })
         let pass = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
         let sources = try XCTUnwrap(pass["sources"] as? [[String: Any]])
+        XCTAssertEqual(sources.compactMap { $0["name"] as? String }, [initial.name, corrected.name])
         XCTAssertEqual(sources.compactMap { ($0["type"] as? [String: Any])?["value"] as? String }, ["Dørgreb", "Indvendig dør"])
         XCTAssertEqual(sources.compactMap { ($0["visibleColor"] as? [String: Any])?["value"] as? String }, ["Blå", "Hvid"])
     }
@@ -917,7 +977,7 @@ final class ExportTests: XCTestCase {
             let notice = marked ? "2 analyser med forbehold" : "1 analyse med forbehold"
             XCTAssertTrue(reports.html.contains("<summary><span>Depot</span> · \(progress) · <strong>\(notice)</strong></summary>"))
             let rows = reports.csv.components(separatedBy: "\r\n")
-            XCTAssertTrue(rows[0].hasSuffix("\"Bekræftede billedforslag fra rumfoto\",\"Dokumentationsstatus\",\"Projekt-ID\",\"Rum-ID\""))
+            XCTAssertTrue(rows[0].contains("\"Bekræftede billedforslag fra rumfoto\",\"Dokumentationsstatus\",\"Projekt-ID\",\"Rum-ID\","))
             let decoded = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
             let records = try XCTUnwrap(decoded.rooms.first?.parts)
             XCTAssertEqual(Set(records.map(\.part.id)), [door.id, handle.id])
@@ -932,7 +992,7 @@ final class ExportTests: XCTestCase {
                 let summary = article.components(separatedBy: "<details")[0]
                 XCTAssertTrue(summary.contains("<h3>\(part.name)</h3>"))
                 XCTAssertTrue(summary.contains("<code>\(part.id)</code><strong>\(label)</strong>"))
-                XCTAssertTrue(row.hasSuffix(",\"\(label)\",\"\(project.id.uuidString)\",\"\(roomID.uuidString)\""))
+                XCTAssertTrue(row.contains(",\"\(label)\",\"\(project.id.uuidString)\",\"\(roomID.uuidString)\","))
                 XCTAssertEqual(record.documentationStatus, status)
                 XCTAssertEqual(record.photos.compactMap(\.photoID), photo.map { [$0.id] } ?? [])
                 let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/\(part.id).json") })

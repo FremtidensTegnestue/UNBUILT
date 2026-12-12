@@ -72,6 +72,7 @@ enum ArchiveNavigation {
         let schema = "unbuilt-part-passport/1"
         let roomID: UUID, roomName: String, canonicalID: String, name: String
         let aliases: [String], sources: [Source]
+        let resolvedType: ResolvedFacet?, resolvedColor: ResolvedFacet?
         let resolvedWidth: ResolvedWidth?
         let documentationStatus: PartDocumentationStatus
         let identityAssessment: String?, humanIdentityStatus: String
@@ -94,16 +95,6 @@ enum ArchiveNavigation {
         return fence + " " + singleLine + " " + fence
     }
 
-    private static func typeStatus(_ part: Part) -> String {
-        if part.kind.isEmpty || part.kind == "Ukendt" { return "unknown" }
-        switch part.typeSource {
-        case "Bekræftet af registrant": return "human_confirmed"
-        case "Angivet af registrant": return "human_reported"
-        case "Billedforslag", "Billedforslag · YOLOE", "Billedforslag · YOLOv8", "Rumforslag · RoomPlan": return "machine_proposal"
-        default: return "provenance_unverified"
-        }
-    }
-
     private static func json<T: Encodable>(_ value: T, at path: String) throws -> File {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
@@ -120,10 +111,10 @@ enum ArchiveNavigation {
                                      analysis: ref.jobID.flatMap { jobs[$0] }, modelRevision: item.modelRevision, lidarFrontEstimate: item.lidarFrontEstimate)
         }
         let condition = part.condition == "Ikke vurderet" || part.condition.isEmpty ? nil : part.condition
-        let type = typeStatus(part)
+        let type = part.typeStatus
         return Source(id: part.id, name: part.name, wall: part.wall.isEmpty ? nil : part.wall,
                       position: part.position.isEmpty ? nil : part.position,
-                      type: Field(value: type == "unknown" ? nil : part.kind, status: type, method: part.typeSource),
+                      type: Field(value: type == .unknown ? nil : part.kind, status: type.rawValue, method: part.typeSource),
                       width: Field(value: part.width, status: part.widthStatus,
                                    method: part.width == nil ? nil : part.widthSource, unit: "cm",
                                    photoID: part.widthSource == Part.lidarWidthMethod ? part.detection?.photoID : nil),
@@ -203,7 +194,8 @@ enum ArchiveNavigation {
                 let decisions = room.decisions.filter { ids.contains($0.pair.first) || ids.contains($0.pair.second) }
                 let confirmedPairs = decisions.contains { $0.answer == .same && ids.contains($0.pair.first) && ids.contains($0.pair.second) }
                 let passport = Passport(roomID: room.id, roomName: room.name, canonicalID: canonical, name: record.part.name,
-                                        aliases: aliases, sources: sources, resolvedWidth: record.resolvedWidth,
+                                        aliases: aliases, sources: sources, resolvedType: record.resolvedType,
+                                        resolvedColor: record.resolvedColor, resolvedWidth: record.resolvedWidth,
                                         documentationStatus: record.documentationStatus,
                                         identityAssessment: record.identityAssessment,
                                         humanIdentityStatus: confirmedPairs ? "see_confirmed_pairs" : "no_same_part_confirmation_recorded",

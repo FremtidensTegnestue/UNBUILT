@@ -86,7 +86,7 @@ struct PartView: View {
                 }
             }
         } content: {
-            ReviewHeading(title: part.name)
+            ReviewHeading(title: isRepresentative ? facets.name : part.name)
             let location = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                                                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
             location {

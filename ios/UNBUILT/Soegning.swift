@@ -73,10 +73,10 @@ struct SearchFilters {
         var needsMeasurement: Bool { width.status != .measured }
         var details: [String] {
             var lines: [String] = []
-            if !part.position.isEmpty && !part.name.localizedCaseInsensitiveContains(part.position) {
+            if !part.position.isEmpty && !facets.name.localizedCaseInsensitiveContains(part.position) {
                 lines.append(part.position)
             }
-            if sourceIDs.count > 1 || !part.name.localizedCaseInsensitiveContains(facets.kind.value) {
+            if sourceIDs.count > 1 || !facets.name.localizedCaseInsensitiveContains(facets.kind.value) {
                 lines.append(facets.kind.detail)
             }
             lines.append(widthDetail)
@@ -269,7 +269,8 @@ struct SearchView: View {
     }
 
     private func result(_ hit: SearchFilters.Hit) -> some View {
-        PartRow(part: hit.part, roomName: hit.roomLabel, photoSource: hit.photoSource, searchDetails: hit.details) {
+        PartRow(part: hit.part, displayName: hit.facets.name, roomName: hit.roomLabel,
+                photoSource: hit.photoSource, searchDetails: hit.details) {
             focused = nil
             navigation.push(.part(project.id, hit.roomID, hit.part.id))
         }

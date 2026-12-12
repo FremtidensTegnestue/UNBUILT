@@ -79,48 +79,97 @@ struct ResolvedWidth: Codable, Equatable {
     }
 }
 
+/// A physical part's classification. Only settled values have a value in the archive.
+struct ResolvedFacet: Codable, Equatable {
+    enum Status: String, Codable {
+        case unknown, conflicting
+        case confirmed = "human_confirmed", reported = "human_reported"
+        case proposal = "machine_proposal", unverified = "provenance_unverified"
+
+        var human: Bool { self == .confirmed || self == .reported }
+    }
+
+    let status: Status
+    var value: String?
+    var method: String?
+    var sourceID: String?
+}
+
+extension Part {
+    var typeStatus: ResolvedFacet.Status {
+        let type = kind.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if type.isEmpty || type == "ukendt" { return .unknown }
+        switch typeSource {
+        case "Bekræftet af registrant": return .confirmed
+        case "Angivet af registrant": return .reported
+        case "Billedforslag", "Billedforslag · YOLOE", "Billedforslag · YOLOv8", "Rumforslag · RoomPlan": return .proposal
+        default: return .unverified
+        }
+    }
+
+    fileprivate var hasAutomaticName: Bool {
+        if let detection { return name == detection.detection.name }
+        if let photoConfirmation { return name == photoConfirmation.suggestion.name }
+        if let category = geometryCategory, category == "door" || category == "window" {
+            return name == (category == "door" ? "Dør" : "Vindue")
+        }
+        // A linked machine proposal can predate the references above.
+        return typeStatus == .proposal && name == kind
+    }
+}
+
 /// Display and search the physical part without changing any source registration.
 struct PartFacets {
     struct Field {
+        let resolved: ResolvedFacet
         let value: String
-        var sourceID: String?
-        var origin: String?
+        let sourceID: String?
+        var origin: String? { resolved.status == .conflicting ? "Se kilder" : resolved.method }
 
         var detail: String {
             [sourceID, value, origin].compactMap { $0 }.joined(separator: " · ")
         }
     }
 
+    let name: String
     let kind: Field
     let color: Field
 
     init(sources: [Part]) {
-        func resolve(_ candidates: [Field], conflict: String) -> Field {
-            guard let first = candidates.first else { return Field(value: "Ukendt") }
-            guard candidates.allSatisfy({ $0.value.lowercased() == first.value.lowercased() }) else {
-                return Field(value: conflict, origin: "Se kilder")
+        func resolve(_ candidates: [ResolvedFacet], conflict: String, clearedID: String? = nil) -> Field {
+            let result: ResolvedFacet
+            if let first = candidates.first {
+                let agrees = candidates.allSatisfy { $0.value?.lowercased() == first.value?.lowercased() }
+                result = agrees ? first : ResolvedFacet(status: .conflicting)
+            } else {
+                result = ResolvedFacet(status: .unknown, method: clearedID == nil ? nil : "Fjernet af registrant",
+                                       sourceID: clearedID)
             }
-            return first
+            return Field(resolved: result, value: result.value ?? (result.status == .conflicting ? conflict : "Ukendt"),
+                         sourceID: sources.count > 1 ? result.sourceID : nil)
         }
-        let types = sources.compactMap { part -> Field? in
-            let value = part.kind.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !value.isEmpty, value.lowercased() != "ukendt" else { return nil }
-            return Field(value: value, sourceID: sources.count > 1 ? part.id : nil, origin: part.typeSource)
+        let types = sources.compactMap { part -> ResolvedFacet? in
+            let status = part.typeStatus
+            guard status != .unknown else { return nil }
+            return ResolvedFacet(status: status, value: part.kind.trimmingCharacters(in: .whitespacesAndNewlines),
+                                 method: part.typeSource, sourceID: part.id)
         }
-        let reported = types.filter { $0.origin == "Bekræftet af registrant" || $0.origin == "Angivet af registrant" }
+        let reported = types.filter { $0.status.human }
         kind = resolve(reported.isEmpty ? types : reported, conflict: "Flere typer")
+        if let primary = sources.first, primary.hasAutomaticName, kind.resolved.status.human {
+            name = kind.value
+        } else {
+            name = sources.first?.name ?? ""
+        }
 
         // An explicit clearing also overrides the photo suggestion, including on linked sources.
         let corrected = sources.filter { $0.colorOverride != nil }
-        let colors = (corrected.isEmpty ? sources : corrected).compactMap { part -> Field? in
+        let colors = (corrected.isEmpty ? sources : corrected).compactMap { part -> ResolvedFacet? in
             guard let visible = part.visibleColor else { return nil }
-            return Field(value: visible.value, sourceID: sources.count > 1 ? part.id : nil, origin: visible.origin.label)
+            return ResolvedFacet(status: visible.origin == .photo ? .proposal : .reported, value: visible.value,
+                                 method: visible.origin.label, sourceID: part.id)
         }
-        if colors.isEmpty, let cleared = corrected.first {
-            color = Field(value: "Ukendt", sourceID: sources.count > 1 ? cleared.id : nil, origin: "Fjernet af registrant")
-        } else {
-            color = resolve(colors, conflict: "Flere farver")
-        }
+        color = resolve(colors, conflict: "Flere farver", clearedID: corrected.first?.id)
     }
 }
 
@@ -198,6 +247,10 @@ struct IdentitySource: Encodable {
 }
 
 extension Room {
+    func facets(for partID: String) -> PartFacets {
+        PartFacets(sources: sources(for: partID))
+    }
+
     var allSources: [Part] {
         var result = parts + (identity?.linkedSources ?? [])
         if let mergedPart, !result.contains(where: { $0.id == mergedPart.id }) {

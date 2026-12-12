@@ -141,9 +141,10 @@ struct DeletionRequest {
     }
 
     static func registration(_ part: Part, room: Room, pid: UUID) -> Self {
-        let count = room.sources(for: part.id).count
+        let sources = room.sources(for: part.id)
+        let count = sources.count
         let contents = count > 1 ? "Delens \(count) observationer og deres nærfotos" : "Registreringen og dens nærfotos"
-        return Self(item: .registration(pid, room.id, part.id), action: "Slet del", name: part.name + " · " + part.id,
+        return Self(item: .registration(pid, room.id, part.id), action: "Slet del", name: PartFacets(sources: sources).name + " · " + part.id,
                     consequence: contents + " slettes permanent. Rummets vægfotos bevares.")
     }
 
@@ -339,6 +340,7 @@ struct FieldPhoto: View {
 
 struct PartRow: View {
     let part: Part
+    let displayName: String
     var roomName: String? = nil
     var photoSource: Part? = nil
     var documentationStatus: PartDocumentationStatus? = nil
@@ -346,6 +348,13 @@ struct PartRow: View {
     var searchDetails: [String] = []
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var size
+
+    // Leave room around the detected part when the list crops a wide or tall photo to a square.
+    private func previewBox(for source: Part) -> CGRect? {
+        guard let box = source.detection?.detection.box, !box.isEmpty else { return nil }
+        let margin = 0.25 * max(box.width, box.height)
+        return box.insetBy(dx: -margin, dy: -margin)
+    }
 
     private var details: String {
         guard let width else { return "" }
@@ -370,7 +379,7 @@ struct PartRow: View {
                     Palette.search.frame(width: 100, height: 98)
                         .overlay {
                             if let photo = source.listPhoto {
-                                DocPhoto(name: photo, box: source.detection?.detection.box).scaledToFill()
+                                DocPhoto(name: photo, box: previewBox(for: source)).scaledToFill()
                             } else {
                                 Image(systemName: "photo").font(.title2).foregroundStyle(Palette.secondary)
                             }
@@ -379,7 +388,7 @@ struct PartRow: View {
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(part.name).font(.headline)
+                    Text(displayName).font(.headline)
                     Text([roomName, part.shortLocation].compactMap { $0 }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(Palette.secondary)
                     if !details.isEmpty {

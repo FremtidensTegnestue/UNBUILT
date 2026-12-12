@@ -143,7 +143,7 @@ struct ScanView: View {
         }
         .confirmationDialog("Dele i " + room.name, isPresented: $showFinds, titleVisibility: .visible) {
             ForEach(room.parts) { part in
-                Button(part.name + " · " + part.id) { navigation.push(.part(pid, room.id, part.id)) }
+                Button(room.facets(for: part.id).name + " · " + part.id) { navigation.push(.part(pid, room.id, part.id)) }
             }
             Button("Tilføj del") { sheet = .manual }
             Button("Annuller", role: .cancel) {}
@@ -404,7 +404,7 @@ struct ReviewView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(room.parts) { part in
                     let sources = room.sources(for: part.id)
-                    PartRow(part: part, photoSource: sources.first { $0.photo != nil },
+                    PartRow(part: part, displayName: PartFacets(sources: sources).name, photoSource: sources.first { $0.photo != nil },
                             documentationStatus: documentation.statuses[part.id], width: ResolvedWidth(sources: sources)) {
                         navigation.push(.part(pid, room.id, part.id))
                     }
@@ -454,7 +454,8 @@ struct ReviewView: View {
                                    (documentation.outstandingPlateChecks, "Mangler nærfoto af mærkepladen")] {
             for source in questions {
                 guard let id = room.canonicalID(for: source.id), plates.insert(id).inserted else { continue }
-                links.append(Issue(id: "review-plate-" + id, title: title, context: source.name + " · " + source.id,
+                let name = source.id == id ? room.facets(for: id).name : source.name
+                links.append(Issue(id: "review-plate-" + id, title: title, context: name + " · " + source.id,
                                    icon: "text.viewfinder", target: .closeup(pid, room.id, source.id)))
             }
         }
@@ -466,7 +467,7 @@ struct ReviewView: View {
                 else if photo { PartDocumentationStatus.missingPhoto.label }
                 else if documentation.statuses[part.id] == .conflictingControlWidth { ResolvedWidth.conflictLabel }
                 else { PartDocumentationStatus.missingControlWidth.label }
-            links.append(Issue(id: "review-part-" + part.id, title: title, context: part.name + " · " + part.id,
+            links.append(Issue(id: "review-part-" + part.id, title: title, context: room.facets(for: part.id).name + " · " + part.id,
                                icon: photo ? "photo" : "ruler", target: .part(pid, room.id, part.id)))
         }
         return links
@@ -579,7 +580,7 @@ struct ComparePartsView: View {
     var body: some View {
         Page { BackBar("Annuller") } content: {
             ReviewHeading(title: first == nil ? "Vælg første del" : "Vælg den anden del")
-            Text(first.map { $0.name + " · " + $0.id } ?? room.name).foregroundStyle(Palette.secondary)
+            Text(first.map { room.facets(for: $0.id).name + " · " + $0.id } ?? room.name).foregroundStyle(Palette.secondary)
                 .padding(.bottom, 8)
             if first != nil {
                 Button { firstID = nil } label: {
@@ -590,7 +591,8 @@ struct ComparePartsView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(room.parts.filter { $0.id != firstID }) { part in
                     let sources = room.sources(for: part.id)
-                    PartRow(part: part, photoSource: sources.first { $0.photo != nil }, width: ResolvedWidth(sources: sources)) {
+                    PartRow(part: part, displayName: PartFacets(sources: sources).name,
+                            photoSource: sources.first { $0.photo != nil }, width: ResolvedWidth(sources: sources)) {
                         if let first {
                             navigation.replace(.duplicate(pid, room.id, PartPair(first.id, part.id)))
                         } else {
@@ -691,7 +693,7 @@ struct DuplicateView: View {
                     Text("Ikke kontrolmålt").foregroundStyle(Palette.brown)
                 }
             }
-            Text(part.name).font(.headline).padding(.top, 7)
+            Text(PartFacets(sources: sources).name).font(.headline).padding(.top, 7)
             Text(location.isEmpty ? "Placering ukendt" : location).foregroundStyle(Palette.secondary)
             Text(part.condition.isEmpty ? "Ikke vurderet" : part.condition)
             if let photo, photo.id != part.id {
@@ -740,7 +742,7 @@ struct CommonTypeView: View {
                 .textInputAutocapitalization(.sentences).autocorrectionDisabled().padding(12)
                 .background(Palette.search, in: RoundedRectangle(cornerRadius: 8))
                 .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.secondary, lineWidth: 0.8) }
-            let types = Set(room.parts.map(\.kind)).filter { !$0.isEmpty && $0 != "Ukendt" }
+            let types = Set(room.parts.compactMap { room.facets(for: $0.id).kind.resolved.value })
             if !types.isEmpty {
                 Menu {
                     ForEach(types.sorted(), id: \.self) { type in
@@ -756,6 +758,7 @@ struct CommonTypeView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(room.parts) { part in
                     let chosen = selection.contains(part.id)
+                    let facets = room.facets(for: part.id)
                     Button {
                         typing = false
                         if chosen { selection.remove(part.id) } else { selection.insert(part.id) }
@@ -764,9 +767,9 @@ struct CommonTypeView: View {
                             Image(systemName: chosen ? "checkmark.square.fill" : "square")
                                 .font(.title2).foregroundStyle(Palette.brown).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(part.name).font(.body.weight(.medium))
+                                Text(facets.name).font(.body.weight(.medium))
                                 Text(part.shortLocation).foregroundStyle(Palette.secondary)
-                                Text(part.kind)
+                                Text(facets.kind.value)
                             }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
                         }.multilineTextAlignment(.leading).padding(.vertical, 12).contentShape(Rectangle())
                     }

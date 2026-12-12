@@ -147,8 +147,8 @@ extension Room {
             let detection = source.detection.flatMap { $0.photoID == photo.id ? $0 : nil }
             guard detection != nil || source.photo == photo.assetPath || source.photoConfirmation?.photoID == photo.id,
                   let partID = canonicalID(for: source.id),
-                  let part = parts.first(where: { $0.id == partID }) else { return nil }
-            return PhotoPartLink(id: source.id, partID: partID, name: part.name, detection: detection)
+                  parts.contains(where: { $0.id == partID }) else { return nil }
+            return PhotoPartLink(id: source.id, partID: partID, name: facets(for: partID).name, detection: detection)
         }
     }
 

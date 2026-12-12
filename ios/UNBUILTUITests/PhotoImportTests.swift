@@ -287,6 +287,41 @@ final class PhotoImportTests: XCTestCase {
         captureComparison("09 · Ny manuel del med originalen bevaret")
     }
 
+    @MainActor func testCorrectedTypeTitlesPhotoPartAndProjectResultWithoutEditingTheSourceName() throws {
+        launchDeletionTest()
+        let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
+        try addTestPhoto(Data(contentsOf: wall))
+        tap("Stationshuset")
+        tap("Nyt rum")
+        importLatest()
+        _ = try musicRoomSuggestionCount()
+        tap("back")
+        tap("Søg i dele")
+        let query = app.textFields["Søg i dele"]
+        query.tap()
+        query.typeText("radiator\n")
+        let radiator = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'part-F-' AND label BEGINSWITH 'Radiator'")).firstMatch
+        XCTAssertTrue(radiator.waitForExistence(timeout: 5))
+        let id = radiator.identifier
+        radiator.tap()
+        tap("Ret")
+        let type = app.textFields["Type"]
+        type.doubleTap()
+        type.typeText("Søjleradiator")
+        tap("Gem")
+        XCTAssertTrue(app.staticTexts["Søjleradiator"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Radiator"].exists)
+        captureComparison("Rettet type på delkortet")
+        tap("Ret")
+        XCTAssertEqual(app.textFields["Navn"].value as? String, "Radiator")
+        tap("Annuller")
+        tap("back")
+        let result = app.buttons[id]
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        XCTAssertTrue(result.label.hasPrefix("Søjleradiator"), result.label)
+        captureComparison("Rettet type i projektets søgeresultat")
+    }
+
     @MainActor func testNewPhotoRoomShowsOnlyFindsFromLatestOriginal() throws {
         continueAfterFailure = false
         app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]

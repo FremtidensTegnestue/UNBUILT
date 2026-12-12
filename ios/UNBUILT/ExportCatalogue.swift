@@ -19,7 +19,8 @@ extension ExportPackage {
         return "<h4>\(escape(title))</h4><ul>" + values.map { "<li>\(escape($0))</li>" }.joined() + "</ul>"
     }
     private static func sourceDetails(_ p: Part) -> String {
-        let fields = [("Navn", p.name), ("Væg", p.wall), ("Placering", p.position), ("Type", p.kind + " · " + p.typeSource),
+        let type = p.typeStatus == .unknown ? "Ukendt" : p.kind + " · " + p.typeSource
+        let fields = [("Navn", p.name), ("Væg", p.wall), ("Placering", p.position), ("Type", type),
                       ("Bredde", p.widthText + (p.width == nil ? "" : " · " + p.widthSource)), ("Tilstand", p.condition),
                       ("Synlig farve", p.visibleColor?.description ?? "Ukendt"),
                       ("Note", p.note), ("Mærkeplade · angivet af registrant", p.plateAnswer ?? ""),
@@ -93,11 +94,11 @@ extension ExportPackage {
           data-keywords="\(escape(terms.keywords.joined(separator: " ")))">
           <div class="frame">
             \(preview(cover, previews: previews, cropped: true))
-            <label class="choose"><input type="checkbox" aria-label="Vælg \(escape(part.name)) · \(escape(part.id)) · \(escape(roomLabel))">Vælg</label>
+            <label class="choose"><input type="checkbox" aria-label="Vælg \(escape(facets.name)) · \(escape(part.id)) · \(escape(roomLabel))">Vælg</label>
           </div>
           <div class="summary">
             <div class="meta"><code>\(escape(part.id))</code><strong>\(escape(record.documentationLabel))</strong></div>
-            <h3>\(escape(part.name))</h3>
+            <h3>\(escape(facets.name))</h3>
             <p class="location">\(escape(location))</p>
             <dl class="facts">
               <dt>Type</dt><dd>\(escape(facets.kind.detail))</dd>
