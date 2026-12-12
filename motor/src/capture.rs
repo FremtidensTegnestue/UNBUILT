@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     fs,
-    io::{ErrorKind, Write},
+    io::{self, ErrorKind, Write},
     path::{Path, PathBuf},
 };
 
@@ -37,6 +37,20 @@ struct Sidecars {
 }
 
 impl Capture {
+    fn validate_payload(&self, bytes: &[u8]) -> Result<()> {
+        if bytes.is_empty() {
+            return Err("Empty original".into());
+        }
+        if self
+            .tasks
+            .iter()
+            .any(|t| t.task.trim().is_empty() || t.revision.trim().is_empty())
+        {
+            return Err("Missing analysis task or revision".into());
+        }
+        Ok(())
+    }
+
     pub(super) fn sidecar_files(&self) -> Result<Vec<(String, &[u8])>> {
         let Some(sidecars) = &self.sidecars else {
             return Ok(Vec::new());
@@ -125,25 +139,21 @@ fn filename(db: &Connection, capture: &Capture) -> Result<PathBuf> {
     Ok(root(db)?.join(&photo.asset_path))
 }
 
-fn already_published(path: &Path, bytes: &[u8]) -> Result<bool> {
+fn already_published(path: &Path, bytes: &[u8]) -> io::Result<bool> {
     match fs::read(path) {
         Ok(existing) if existing == bytes => Ok(true),
-        Ok(_) => Err("Photo ID already has different evidence bytes".into()),
+        Ok(_) => Err(io::Error::new(
+            ErrorKind::AlreadyExists,
+            "Photo ID already has different evidence bytes",
+        )),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
-        Err(e) => Err(e.into()),
+        Err(e) => Err(e),
     }
 }
 
 pub(super) fn stage(db: &mut Connection, capture: &Capture, bytes: &[u8]) -> Result<()> {
-    if bytes.is_empty() {
-        return Err("Empty original".into());
-    }
-    if capture.tasks.is_empty()
-        || capture
-            .tasks
-            .iter()
-            .any(|t| t.task.trim().is_empty() || t.revision.trim().is_empty())
-    {
+    capture.validate_payload(bytes)?;
+    if capture.tasks.is_empty() {
         return Err("Missing analysis task or revision".into());
     }
     crate::deletion::retry_files(db)?;
@@ -296,22 +306,47 @@ pub fn save(db: &mut Connection, capture: &Capture, bytes: &[u8]) -> Result<Vec<
     finish(db, capture)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct PendingCapture {
+    photo_id: String,
+    pub(super) room_id: String,
+}
+
+pub(super) fn pending(db: &Connection) -> Result<Vec<PendingCapture>> {
+    let mut query = db.prepare(
+        "SELECT photo,json_extract(registration,'$.photo.roomId') FROM incoming ORDER BY rowid",
+    )?;
+    let rows = query
+        .query_map([], |row| {
+            Ok(PendingCapture {
+                photo_id: row.get(0)?,
+                room_id: row.get(1)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
 pub fn recover(db: &mut Connection) -> Result<()> {
-    let ids = db
-        .prepare("SELECT photo FROM incoming ORDER BY rowid")?
-        .query_map([], |r| r.get(0))?
-        .collect::<rusqlite::Result<Vec<String>>>()?;
-    for id in ids {
+    for staged in pending(db)? {
         let (registration, bytes): (String, Vec<u8>) = db.query_row(
             "SELECT registration,bytes FROM incoming WHERE photo=?1",
-            [&id],
+            [&staged.photo_id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         let capture: Capture = serde_json::from_str(&registration)?;
-        if capture.photo.photo_id != id {
+        if capture.photo.photo_id != staged.photo_id {
             return Err("Unexpected capture ID in staged original".into());
         }
-        publish(db, &capture, &bytes)?;
+        capture.validate_payload(&bytes)?;
+        if let Err(error) = publish(db, &capture, &bytes) {
+            // Only a blocked file is recoverable. Keep its incoming row intact for retry.
+            if error.is::<io::Error>() {
+                continue;
+            }
+            return Err(error);
+        }
         finish(db, &capture)?;
     }
     Ok(())

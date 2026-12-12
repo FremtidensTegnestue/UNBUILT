@@ -239,6 +239,15 @@ pub fn begin(
             return Err("Rummet findes ikke i projektet.".into());
         }
     }
+    for capture in crate::capture::pending(db)? {
+        if let Some(room) = rooms.iter().find(|room| room["id"] == capture.room_id) {
+            let name = room["name"].as_str().unwrap_or(&capture.room_id);
+            return Err(format!(
+                "Et foto i rummet »{name}« er endnu ikke gemt færdigt. Prøv at gemme det igen før aflevering."
+            )
+            .into());
+        }
+    }
     let guide = readme(&project_name, rooms, room_id.is_some(), registered_by)?;
     let root = Path::new(db.path().ok_or("Kataloget mangler en filsti.")?)
         .parent()

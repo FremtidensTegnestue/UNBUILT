@@ -161,6 +161,10 @@ fn replay_capture_bytes_and_all_jobs_at_both_handoff_boundaries() -> Result<()> 
         another["photo"]["assetPath"] = json!("originals/b.heic");
         db.execute_batch("CREATE TRIGGER broken BEFORE INSERT ON jobs WHEN NEW.task='detection' BEGIN SELECT RAISE(FAIL,'disk failure'); END;")?;
         assert!(capture::save(&mut db, &serde_json::from_value(another)?, original).is_err());
+        assert!(call(&mut db, json!({"op":"retryCaptures"}))
+            .unwrap_err()
+            .to_string()
+            .contains("disk failure"));
         assert_eq!(
             db.query_row("SELECT count(*) FROM jobs WHERE photo='b'", [], |r| r
                 .get::<_, usize>(0))?,
@@ -208,8 +212,15 @@ fn failed_file_publication_retains_original_and_unrelated_files() -> Result<()> 
     assert!(capture::save(&mut db, &capture, b"original bytes").is_err());
     assert_eq!(call(&mut db, json!({"op":"jobs","roomId":"r"}))?, json!([]));
     drop(db);
+    let mut db = open(db_path)?;
+    let pending = json!([{"photoId":"capture","roomId":"r"}]);
+    assert_eq!(call(&mut db, json!({"op":"pendingCaptures"}))?, pending);
+    assert_eq!(call(&mut db, json!({"op":"retryCaptures"}))?, pending);
+    assert_eq!(call(&mut db, json!({"op":"jobs","roomId":"r"}))?, json!([]));
+    drop(db);
     fs::remove_dir(&partial)?;
     let mut db = open(db_path)?;
+    assert_eq!(call(&mut db, json!({"op":"pendingCaptures"}))?, json!([]));
     let job = call(&mut db, json!({"op":"claim","task":"ocr"}))?;
     assert_eq!(job["photo"]["photoId"], "capture");
     assert_eq!(fs::read(originals.join("capture.jpg"))?, b"original bytes");
@@ -431,6 +442,85 @@ fn complete_next(db: &mut Connection, task: &str, result: &Value) -> Result<Valu
 }
 
 #[test]
+fn blocked_depth_keeps_its_room_pending_while_later_captures_recover_and_export() -> Result<()> {
+    use std::fs;
+    let fixture = DeletionFixture::new()?;
+    let mut db = fixture.open()?;
+    let projects = json!([{"id":"P","rooms":[{"id":"a","name":"Køkken"},{"id":"b"}]}]);
+    save_edit(&mut db, 0, &projects, Value::Null)?;
+    let tasks = json!([{"task":"vision","revision":"1"}]);
+    let blocked = serde_json::from_value(keyframe_request("a", "scan", true, tasks.clone()))?;
+    let later = serde_json::from_value(capture_request("b", "later", None, tasks))?;
+    crate::capture::stage(&mut db, &blocked, b"scan")?;
+    crate::capture::stage(&mut db, &later, b"later")?;
+    let depth = "spatial/a/epoch/scan.depth.json";
+    fixture.write(depth, b"existing evidence")?;
+    drop(db);
+
+    let mut db = fixture.open()?;
+    let pending = json!([{"photoId":"scan","roomId":"a"}]);
+    assert_eq!(call(&mut db, json!({"op":"pendingCaptures"}))?, pending);
+    assert_eq!(call(&mut db, json!({"op":"retryCaptures"}))?, pending);
+    assert_eq!(fs::read(fixture.0.join(depth))?, b"existing evidence");
+    assert_eq!(call(&mut db, json!({"op":"jobs","roomId":"a"}))?, json!([]));
+    let other = complete_next(&mut db, "vision", &json!("result"))?;
+    assert_eq!(other["job"]["photo"]["photoId"], "later");
+    save_edit(&mut db, 1, &projects, Value::Null)?;
+    let staging = fixture.0.join("delivery.partial");
+    let begin = json!({"op":"beginExport","projectId":"P","staging":staging});
+    let mut room = begin.clone();
+    room["roomId"] = json!("a");
+    for request in [room, begin.clone()] {
+        let error = call(&mut db, request).unwrap_err().to_string();
+        assert!(
+            error.contains("Køkken") && error.contains("foto"),
+            "{error}"
+        );
+        assert!(!staging.exists());
+    }
+    let snapshot = call(
+        &mut db,
+        json!({"op":"beginExport","projectId":"P","roomId":"b","staging":fixture.0.join("b.partial")}),
+    )?;
+    assert_eq!(
+        snapshot["rooms"][0]["files"],
+        json!(["originals/later.jpg"])
+    );
+    assert_eq!(snapshot["rooms"][0]["observations"], json!([other]));
+
+    fs::remove_file(fixture.0.join(depth))?;
+    assert_eq!(call(&mut db, json!({"op":"pendingCaptures"}))?, pending);
+    assert_eq!(call(&mut db, json!({"op":"retryCaptures"}))?, json!([]));
+    assert_eq!(fs::read(fixture.0.join("originals/scan.jpg"))?, b"scan");
+    assert_eq!(fs::read_to_string(fixture.0.join(depth))?, CAPTURE_DEPTH);
+    let recovered = complete_next(&mut db, "vision", &json!("recovered"))?;
+    assert_eq!(call(&mut db, json!({"op":"retryCaptures"}))?, json!([]));
+    drop(db);
+    let mut db = fixture.open()?;
+    let snapshot = call(&mut db, begin)?;
+    assert_eq!(snapshot["rooms"][0]["jobs"], json!([recovered["job"]]));
+    assert_eq!(snapshot["rooms"][1]["jobs"], json!([other["job"]]));
+    Ok(())
+}
+
+#[test]
+fn malformed_staged_sidecars_still_fail_to_open() -> Result<()> {
+    let fixture = DeletionFixture::new()?;
+    let mut db = fixture.open()?;
+    let tasks = json!([{"task":"vision","revision":"1"}]);
+    let capture = serde_json::from_value(keyframe_request("r", "photo", true, tasks))?;
+    crate::capture::stage(&mut db, &capture, b"photo")?;
+    db.execute_batch(
+        "UPDATE incoming SET registration=json_remove(registration,'$.sidecars.depth')",
+    )?;
+    drop(db);
+    let error = fixture.open().unwrap_err().to_string();
+    assert!(error.contains("Spatial evidence does not match"), "{error}");
+    assert!(!fixture.0.join("originals/photo.jpg").exists());
+    Ok(())
+}
+
+#[test]
 fn camera_depth_only_archive_keeps_and_deletes_its_original_evidence() -> Result<()> {
     let fixture = DeletionFixture::new()?;
     let mut db = fixture.open()?;
@@ -457,14 +547,13 @@ fn camera_depth_only_archive_keeps_and_deletes_its_original_evidence() -> Result
     );
     assert!(!fixture.0.join("originals/photo.jpg").exists());
     assert!(!fixture.0.join(depth_path).exists());
-    assert_eq!(
-        call(
-            &mut db,
-            json!({"op":"beginExport","projectId":"P","roomId":"room",
-                             "staging":fixture.0.join("before-recovery")})
-        )?["rooms"][0]["files"],
-        json!([])
-    );
+    let before = fixture.0.join("before-recovery");
+    assert!(call(
+        &mut db,
+        json!({"op":"beginExport","projectId":"P","roomId":"room","staging":before})
+    )
+    .is_err());
+    assert!(!before.exists());
     let mut conflict = photo.clone();
     conflict["sidecars"]["depth"] = json!("different depth");
     assert!(save_capture(&mut db, &conflict).is_err());

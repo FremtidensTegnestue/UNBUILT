@@ -87,6 +87,8 @@ pub enum Command {
     CaptureExists {
         photo_id: String,
     },
+    PendingCaptures,
+    RetryCaptures,
     Observations {
         room_id: String,
     },
@@ -291,6 +293,10 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
     if matches!(command, SaveCatalogue { .. } | Enqueue { .. }) {
         crate::deletion::retry_files(db)?;
     }
+    if matches!(command, RetryCaptures) {
+        // Recovery commits each successfully published capture in its own transaction.
+        crate::capture::recover(db)?;
+    }
     let tx = db.transaction()?;
     let output = match command {
         ResolveIdentity {
@@ -433,6 +439,7 @@ pub fn run(db: &mut Connection, command: Command) -> Result<Value> {
             observation(&tx, id)?
         }
         Jobs { room_id } => Value::Array(room_jobs(&tx, &room_id)?),
+        PendingCaptures | RetryCaptures => serde_json::to_value(crate::capture::pending(&tx)?)?,
         CaptureExists { photo_id } => Value::Bool(tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM photos WHERE id=?1 UNION ALL SELECT 1 FROM incoming WHERE photo=?1)",
             [photo_id],
