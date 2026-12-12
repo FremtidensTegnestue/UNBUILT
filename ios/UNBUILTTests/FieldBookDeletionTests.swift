@@ -348,6 +348,48 @@ final class FieldBookDeletionTests: XCTestCase {
     }
 
     @MainActor
+    func testDeletedRoomsPreserveHighestRemovedGroupedAndExcludedPartNumbersAcrossRelaunch() throws {
+        let room = Room(name: "Vest", parts: [part("M-999"), part("G-002"), part("G-023"),
+                                              part("F-055"), part("R-015"), part("Privat navn-004")])
+        let other = Room(name: "Øst", parts: [part("M-003"), part("G-004"), part("R-001")])
+        let project = Project(name: "Feltbog", rooms: [room, other], isExample: true)
+        let pid = project.id
+        try seed(project)
+        try launch()
+        XCTAssertTrue(book.updateRoom(pid, room.id) {
+            $0.decide(PartPair("G-002", "G-023"), .same)
+            $0.excludeSource("F-055", excluded: true)
+        })
+        try book.delete(.registration(pid, room.id, "M-999"))
+        try launch()
+        let saved = try XCTUnwrap(book.room(pid, room.id))
+        XCTAssertEqual(saved.canonicalID(for: "G-023"), "G-002")
+        XCTAssertNil(saved.canonicalID(for: "F-055"))
+        XCTAssertEqual(saved.retiredPartNumbers, ["M": 999])
+        try book.delete(.room(pid, room.id))
+        XCTAssertEqual(book.room(pid, other.id)?.parts.map(\.id), other.parts.map(\.id))
+        XCTAssertEqual(book.nextPartID(prefix: "M"), "M-1000")
+        try book.delete(.room(pid, other.id))
+        try launch()
+        let empty = try XCTUnwrap(book.project(pid))
+        XCTAssertTrue(empty.rooms.isEmpty)
+        XCTAssertEqual(empty.retiredPartNumbers, ["M": 999, "G": 23, "F": 55, "R": 15])
+
+        let replacement = try XCTUnwrap(book.startRoom(pid))
+        book.addExamples(pid, replacement)
+        let manual = part(book.nextPartID(prefix: "M"))
+        XCTAssertTrue(book.updateRoom(pid, replacement) { $0.parts.append(manual) })
+        let door = ScanSurface(id: UUID(), category: "door", parentID: nil, confidence: "high",
+                               dimensionsMeters: SIMD3(1, 2, 0), transform: matrix_identity_float4x4.columnMajor, isCurved: false)
+        try book.saveRoomGeometry(RoomGeometry(schema: "roomplan-surfaces/1", epochID: UUID(), roomID: replacement,
+                                               updatedAt: Date(), surfaces: [door]), projectID: pid)
+        _ = try original(motor, replacement, UUID(), ["sink"])
+        try launch()
+        let created = try XCTUnwrap(book.room(pid, replacement))
+        XCTAssertEqual(Set(created.allSources.map(\.id)), ["M-1000", "G-024", "F-056", "R-016", "R-017"])
+    }
+
+    @MainActor
     func testRoomAndFinalProjectDeletionRetireAllDescendantsAcrossRelaunch() throws {
         let a = Room(name: "Rum 1", parts: [part("M-001")]), b = Room(name: "Rum 3", parts: [part("M-001")])
         let c = Room(name: "Rum 2")

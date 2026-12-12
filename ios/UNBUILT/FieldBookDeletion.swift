@@ -25,7 +25,9 @@ enum FieldBookItem: Hashable {
         }
         guard let ri = projects[pi].rooms.firstIndex(where: { $0.id == rid }) else { throw Self.missing }
         if case .room = self {
-            projects[pi].rooms.remove(at: ri)
+            let room = projects[pi].rooms.remove(at: ri)
+            let previous = (projects[pi].retiredPartNumbers ?? [:]).merging(room.retiredPartNumbers ?? [:], uniquingKeysWith: max)
+            projects[pi].retiredPartNumbers = retiredNumbers(including: room.allSources, previous: previous)
             return CatalogueDeletion(roomIDs: [rid])
         }
 
@@ -35,6 +37,18 @@ enum FieldBookItem: Hashable {
         try projects[pi].rooms[ri].reconcile(using: motor)
         return CatalogueDeletion(rooms: [evidence])
     }
+}
+
+// Legacy IDs and their saved prefixes may contain free text. Only automatic series need a counter.
+private func retiredNumbers(including parts: [Part], previous: [String: Int]?) -> [String: Int]? {
+    let prefixes = ["M", "G", "R", "F"]
+    var numbers = (previous ?? [:]).filter { prefixes.contains($0.key) && $0.value > 0 }
+    for part in parts {
+        guard let prefix = prefixes.first(where: { part.id.hasPrefix($0 + "-") }),
+              let number = Int(part.id.dropFirst(prefix.count + 1)), number > numbers[prefix, default: 0] else { continue }
+        numbers[prefix] = number
+    }
+    return numbers.isEmpty ? nil : numbers
 }
 
 struct RoomSurfaceID: Codable, Hashable {
@@ -148,12 +162,9 @@ private extension Room {
         documentationMarks?.removeAll { $0.referencesRemovedEvidence(sources: removed, photos: removedPhotos, example: removedExample) }
         if documentationMarks?.isEmpty == true { documentationMarks = nil }
 
-        var retired = retiredPartNumbers ?? [:]
-        for source in sources where removed.contains(source.id) {
-            if let separator = source.id.lastIndex(of: "-"), let number = Int(source.id.suffix(from: source.id.index(after: separator))) {
-                let prefix = String(source.id[..<separator])
-                retired[prefix] = max(number, retired[prefix] ?? 0)
-            }
+        let removedSources = sources.filter { removed.contains($0.id) }
+        retiredPartNumbers = retiredNumbers(including: removedSources, previous: retiredPartNumbers)
+        for source in removedSources {
             if let ref = source.detection, !removedPhotos.contains(ref.photoID),
                let box = DetectionDeletion(ref, observations: observations) {
                 scope.detections.append(box)
@@ -163,7 +174,6 @@ private extension Room {
                 if !(deletedSurfaces ?? []).contains(key) { deletedSurfaces = (deletedSurfaces ?? []) + [key] }
             }
         }
-        if !retired.isEmpty { retiredPartNumbers = retired }
         sources.removeAll { removed.contains($0.id) }
         photoPartReviews?.removeAll { removedPhotos.contains($0.photoID) }
         for i in sources.indices {

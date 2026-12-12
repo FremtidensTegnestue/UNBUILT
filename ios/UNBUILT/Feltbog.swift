@@ -138,6 +138,8 @@ struct Project: Identifiable, Codable {
     var rooms: [Room] = []
     // Older catalogues have no provenance. A name alone never makes a project a demo.
     var isExample: Bool?
+    // The highest number per series from deleted rooms, including the last room.
+    var retiredPartNumbers: [String: Int]?
 }
 
 enum Fixtures {
@@ -285,7 +287,8 @@ enum Fixtures {
         let rooms = projects.flatMap(\.rooms)
         let active = rooms.flatMap(\.allSources).map(\.id).filter { $0.hasPrefix(prefix + "-") }
         let maxID = max(active.compactMap { Int($0.dropFirst(prefix.count + 1)) }.max() ?? 0,
-                        rooms.compactMap { $0.retiredPartNumbers?[prefix] }.max() ?? 0)
+                        rooms.compactMap { $0.retiredPartNumbers?[prefix] }.max() ?? 0,
+                        projects.compactMap { $0.retiredPartNumbers?[prefix] }.max() ?? 0)
         return String(format: "%@-%03d", prefix, maxID + 1)
     }
     func addExamples(_ pid: UUID, _ rid: UUID) {

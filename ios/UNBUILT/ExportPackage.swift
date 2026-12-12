@@ -444,7 +444,7 @@ enum ExportPackage {
                      "Åbne spørgsmål", "Kilde-ID’er", "Forskelle", "Uafklarede felter", "Tekstforslag · OCR", "Registreret af", "Sammenhold af observationer",
                      "Synlig overflade", "Status for overflade", "Overfladens fotokilde og udsnit", "Beskrivelse af synlig overflade",
                      "Synlig farve og kilde", "LiDAR-estimat · bredde × højde (cm) og fotokilde", "Bekræftede billedforslag fra rumfoto",
-                     "Dokumentationsstatus"]
+                     "Dokumentationsstatus", "Projekt-ID", "Rum-ID"]
         var rows = [columns.map(csvQuote).joined(separator: ",")]
         for (room, rawRoom) in zip(manifest.rooms, rooms) {
             let questions = questionsByPart(in: rawRoom)
@@ -492,6 +492,8 @@ enum ExportPackage {
                 row.append(contentsOf: details.map(csvText))
                 row.append(contentsOf: photoDetails.map(csvText))
                 row.append(csvText(record.documentationLabel))
+                row.append(csvQuote(manifest.projectID.uuidString))
+                row.append(csvQuote(room.id.uuidString))
                 rows.append(row.joined(separator: ","))
             }
         }

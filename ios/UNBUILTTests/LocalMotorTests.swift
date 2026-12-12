@@ -95,6 +95,29 @@ final class LocalMotorTests: XCTestCase {
         XCTAssertFalse(reopened.imagePackReady)
     }
 
+    @MainActor
+    func testLegacyRoomCountersSurviveDeletionWithoutRetainingFreeTextPrefixes() throws {
+        let pid = UUID(), rid = UUID()
+        let old = """
+        [{"id":"\(pid)","name":"Tidligere projekt","rooms":[
+          {"id":"\(rid)","name":"Vest","ongoing":true,"parts":[],"pair":[],"previousTypes":{},
+           "retiredPartNumbers":{"M":47,"Privat tekst":80}}
+        ]}]
+        """
+        legacy.set(Data(old.utf8), forKey: "unbuilt.fieldbook.v1")
+        do {
+            let book = openBook()
+            XCTAssertNil(book.storageError)
+            XCTAssertEqual(book.nextPartID(prefix: "M"), "M-048")
+            try book.delete(.room(pid, rid))
+        }
+        let reopened = openBook()
+        XCTAssertNil(reopened.storageError)
+        XCTAssertEqual(reopened.project(pid)?.retiredPartNumbers, ["M": 47])
+        XCTAssertEqual(reopened.nextPartID(prefix: "M"), "M-048")
+        XCTAssertEqual(reopened.nextPartID(prefix: "F"), "F-001")
+    }
+
     func testCorruptLegacyDoesNotSeedOrOverwrite() throws {
         let broken = Data("{".utf8)
         legacy.set(broken, forKey: "unbuilt.fieldbook.v1")

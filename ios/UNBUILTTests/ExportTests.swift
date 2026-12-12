@@ -714,6 +714,20 @@ final class ExportTests: XCTestCase {
         }
         XCTAssertTrue(reports.csv.contains("F-103 · Blå · Foreslået fra foto | M-100 · Hvid · Angivet af registrant"))
         XCTAssertTrue(reports.csv.contains("type: F-103 = Dørgreb / M-100 = Indvendig dør"))
+        let archive = try Data(contentsOf: directory.appendingPathComponent("Kildevalg.zip"))
+        XCTAssertNotNil(archive.range(of: Data(reports.csv.utf8)))
+        let delivery = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
+        let rows = reports.csv.components(separatedBy: "\r\n")
+        XCTAssertEqual(rows.count, 7)
+        XCTAssertTrue(rows[0].hasSuffix("\"Dokumentationsstatus\",\"Projekt-ID\",\"Rum-ID\""))
+        for room in delivery.rooms {
+            for record in room.parts {
+                let part = record.part
+                let start = "\"Vandværket\",\"Sal\",\"\(part.id)\",\"\(part.name)\","
+                let end = ",\"\(delivery.projectID.uuidString)\",\"\(room.id.uuidString)\""
+                XCTAssertEqual(rows.filter { $0.hasPrefix(start) && $0.hasSuffix(end) }.count, 1, part.name)
+            }
+        }
         let file = try XCTUnwrap(reports.navigation.first { $0.path == "rum/\(first.id.uuidString.lowercased())/dele/F-103.json" })
         let pass = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
         let sources = try XCTUnwrap(pass["sources"] as? [[String: Any]])
@@ -903,7 +917,7 @@ final class ExportTests: XCTestCase {
             let notice = marked ? "2 analyser med forbehold" : "1 analyse med forbehold"
             XCTAssertTrue(reports.html.contains("<summary><span>Depot</span> · \(progress) · <strong>\(notice)</strong></summary>"))
             let rows = reports.csv.components(separatedBy: "\r\n")
-            XCTAssertTrue(rows[0].hasSuffix("\"Bekræftede billedforslag fra rumfoto\",\"Dokumentationsstatus\""))
+            XCTAssertTrue(rows[0].hasSuffix("\"Bekræftede billedforslag fra rumfoto\",\"Dokumentationsstatus\",\"Projekt-ID\",\"Rum-ID\""))
             let decoded = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
             let records = try XCTUnwrap(decoded.rooms.first?.parts)
             XCTAssertEqual(Set(records.map(\.part.id)), [door.id, handle.id])
@@ -918,7 +932,7 @@ final class ExportTests: XCTestCase {
                 let summary = article.components(separatedBy: "<details")[0]
                 XCTAssertTrue(summary.contains("<h3>\(part.name)</h3>"))
                 XCTAssertTrue(summary.contains("<code>\(part.id)</code><strong>\(label)</strong>"))
-                XCTAssertTrue(row.hasSuffix(",\"\(label)\""))
+                XCTAssertTrue(row.hasSuffix(",\"\(label)\",\"\(project.id.uuidString)\",\"\(roomID.uuidString)\""))
                 XCTAssertEqual(record.documentationStatus, status)
                 XCTAssertEqual(record.photos.compactMap(\.photoID), photo.map { [$0.id] } ?? [])
                 let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/\(part.id).json") })
