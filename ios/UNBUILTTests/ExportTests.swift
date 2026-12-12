@@ -26,6 +26,154 @@ final class ExportTests: XCTestCase {
         return bytes as Data
     }
 
+    func testAnalysisWarningsAndUnmatchedOriginalsInProjectAndRoomZIPs() throws {
+        let motor = try LocalMotor(directory: directory)
+        let clean = Room(name: "Kontor"), failed = Room(name: "Depot"), waiting = Room(name: "Gang")
+        let project = Project(name: "Værksted", rooms: [clean, failed, waiting])
+        _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
+        let task = PhotoAnalysis.detectionTask
+        let empty = try MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [Detection]())
+        func capture(_ room: Room, _ type: UTType) throws -> PhotoJob {
+            let jobs = try motor.captureOriginal(imageBytes(type), photoID: UUID(), roomID: room.id,
+                                                 fileExtension: XCTUnwrap(type.preferredFilenameExtension),
+                                                 contentType: type.identifier, tasks: [task])
+            return try XCTUnwrap(jobs.first)
+        }
+        let completed = try capture(clean, .png)
+        try motor.complete(XCTUnwrap(motor.claim(task: task.task)), result: empty)
+        let interrupted = try capture(failed, .heic)
+        try motor.fail(XCTUnwrap(motor.claim(task: task.task)), error: "Afbrudt analyse")
+        _ = try capture(waiting, .jpeg)
+        let running = try XCTUnwrap(motor.claim(task: task.task))
+        let pending = try capture(waiting, .png)
+        let book = FieldBook(openMotor: { motor }, legacyDefaults: nil)
+
+        for id in [nil, Optional(clean.id)] {
+            let version = DeliveryVersion(book: book, projectID: project.id, roomID: id)
+            let zip = try ExportPackage.create(motor: motor, projectID: project.id, roomID: id, matching: version)
+            defer { try? FileManager.default.removeItem(at: zip.deletingLastPathComponent()) }
+            let attachment = XCTAttachment(contentsOfFile: zip)
+            attachment.name = id == nil ? "Fotoanalyse-projekt.zip" : "Fotoanalyse-kontor.zip"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+
+            let snapshot = try motor.beginExport(projectID: project.id, roomID: id,
+                                                 staging: directory.appendingPathComponent(UUID().uuidString))
+            if id == nil {
+                // Later job transitions must not change either frozen report.
+                try motor.complete(running, result: empty)
+                try motor.retry(interrupted.id)
+            }
+            var fixtures: [String: ExportFixture] = [:]
+            let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
+            let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: id)
+            let archive = try Data(contentsOf: zip)
+            // Stored ZIP entries are byte-for-byte copies of the reports and originals.
+            XCTAssertNotNil(archive.range(of: Data(reports.html.utf8)))
+            XCTAssertNotNil(archive.range(of: Data(reports.json.utf8)))
+            let decoded = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
+            XCTAssertEqual(decoded.photoAnalysis, version.analysis)
+            XCTAssertEqual(decoded.rooms.first?.photoAnalysis?.done, 1)
+            XCTAssertNil(decoded.rooms.first?.photoAnalysis?.warning)
+            XCTAssertEqual(decoded.rooms.flatMap(\.originals).count, id == nil ? 4 : 1)
+            XCTAssertTrue(decoded.rooms.flatMap(\.parts).isEmpty)
+            for job in [completed, interrupted, pending, running] {
+                let path = job.photo.assetPath
+                let included = id == nil || job.photo.roomID == id
+                XCTAssertEqual(reports.html.contains("href=\"\(path)\""), included)
+                XCTAssertEqual(archive.range(of: Data(path.utf8)) != nil, included)
+                if included {
+                    let original = try Data(contentsOf: motor.assetURL(for: path))
+                    XCTAssertNotNil(archive.range(of: original))
+                }
+            }
+            if id == nil {
+                let warning = try XCTUnwrap(version.analysis.warning)
+                XCTAssertEqual(warning, "1 fotoanalyse venter. 1 fotoanalyse er i gang. 1 fotoanalyse mislykkedes. Der kan mangle fund i oversigten.")
+                XCTAssertTrue(reports.html.contains("<strong>Ved aflevering</strong> · " + warning))
+                XCTAssertEqual(decoded.rooms[1].photoAnalysis?.retryable, 1)
+                XCTAssertEqual(decoded.rooms[2].photoAnalysis?.running, 1)
+                XCTAssertEqual(decoded.rooms[2].photoAnalysis?.pending, 1)
+            } else {
+                XCTAssertNil(version.analysis.warning)
+                XCTAssertFalse(reports.html.contains("Der kan mangle fund"))
+                XCTAssertFalse(reports.json.contains(failed.id.uuidString))
+            }
+        }
+    }
+
+    @MainActor
+    func testDeliveryRechecksAtSnapshotCompletionAndShareWhileKeepingRegistrantAndOpenSheet() async throws {
+        let motor = try LocalMotor(directory: directory)
+        let room = Room(name: "Depot"), other = Room(name: "Kontor")
+        let project = Project(name: "Prøve", rooms: [room, other])
+        _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
+        try motor.captureOriginal(imageBytes(.png), photoID: UUID(), roomID: room.id,
+                                  fileExtension: "png", contentType: "public.png", tasks: [PhotoAnalysis.detectionTask])
+        let book = FieldBook(openMotor: { motor }, legacyDefaults: nil) { _, _ in
+            try MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [Detection]())
+        }
+        var draft = DeliveryDraft(registrant: "Anne")
+        func version() -> DeliveryVersion { DeliveryVersion(book: book, projectID: project.id, roomID: room.id) }
+        func makeZIP(_ expected: DeliveryVersion) throws -> URL {
+            try ExportPackage.create(motor: motor, projectID: project.id, roomID: room.id,
+                                     registeredBy: draft.registrant, matching: expected)
+        }
+        let requested = version(), revision = book.revision
+        let unaffected = DeliveryVersion(book: book, projectID: project.id, roomID: other.id)
+        let first = try makeZIP(requested)
+        try await book.resumePhotos()
+        XCTAssertEqual(book.revision, revision) // No new parts, but a job finished.
+        XCTAssertEqual(unaffected, DeliveryVersion(book: book, projectID: project.id, roomID: other.id))
+        XCTAssertThrowsError(try makeZIP(requested)) { XCTAssertEqual($0.localizedDescription, DeliveryVersion.changed) }
+        draft.receive(ShareFile(first, version: requested), current: version())
+        XCTAssertNil(draft.prepared)
+        XCTAssertEqual(draft.error, DeliveryVersion.changed)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.deletingLastPathComponent().path))
+
+        let second = try makeZIP(version())
+        draft.receive(ShareFile(second, version: version()), current: version())
+        XCTAssertNil(draft.error)
+        XCTAssertTrue(book.updateRoom(project.id, room.id) { $0.parts.append(Fixtures.radiators()[0]) })
+        XCTAssertNil(draft.validate(version()))
+        XCTAssertEqual(draft.error, DeliveryVersion.changed)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: second.path))
+        XCTAssertEqual(draft.registrant, "Anne")
+
+        let third = try makeZIP(version())
+        draft.receive(ShareFile(third, version: version()), current: version())
+        var openSheet = draft.validate(version())
+        XCTAssertEqual(openSheet?.url, third)
+        XCTAssertTrue(book.updateRoom(project.id, room.id) { $0.name = "Nyt navn" })
+        XCTAssertNil(draft.validate(version()))
+        XCTAssertNotNil(try Data(contentsOf: third).range(of: Data("Registreret af Anne".utf8)))
+        openSheet = nil
+        XCTAssertFalse(FileManager.default.fileExists(atPath: third.path))
+    }
+
+    func testUnpublishedCaptureLocksOnlyItsRoomAndProject() throws {
+        let motor = try LocalMotor(directory: directory)
+        let blocked = Room(name: "Depot"), clean = Room(name: "Kontor")
+        let project = Project(name: "Prøve", rooms: [blocked, clean])
+        _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
+        let id = UUID(), barrier = directory.appendingPathComponent("originals/.\(id.uuidString).partial")
+        try FileManager.default.createDirectory(at: barrier, withIntermediateDirectories: true)
+        XCTAssertThrowsError(try motor.captureOriginal(imageBytes(.png), photoID: id, roomID: blocked.id,
+                                                      fileExtension: "png", contentType: "public.png", tasks: [PhotoAnalysis.detectionTask]))
+        let book = FieldBook(openMotor: { motor }, legacyDefaults: nil)
+        for scope in [nil, Optional(blocked.id)] {
+            let version = DeliveryVersion(book: book, projectID: project.id, roomID: scope)
+            XCTAssertTrue(version.hasPendingCaptures)
+            XCTAssertThrowsError(try ExportPackage.create(motor: motor, projectID: project.id, roomID: scope, matching: version)) {
+                XCTAssertTrue($0.localizedDescription.contains("endnu ikke gemt"))
+            }
+        }
+        let version = DeliveryVersion(book: book, projectID: project.id, roomID: clean.id)
+        XCTAssertFalse(version.hasPendingCaptures)
+        let zip = try ExportPackage.create(motor: motor, projectID: project.id, roomID: clean.id, matching: version)
+        try FileManager.default.removeItem(at: zip.deletingLastPathComponent())
+    }
+
     func testMergedEvidenceAndSecondaryOCRRemainAttachedToOnePhysicalPart() throws {
         let motor = try LocalMotor(directory: directory)
         var sources = Fixtures.radiators()

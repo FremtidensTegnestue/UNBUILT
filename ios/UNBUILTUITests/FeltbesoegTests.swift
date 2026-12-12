@@ -233,6 +233,9 @@ final class FeltbesoegTests: XCTestCase {
         tap("Gem type")
         tap("undo-type")
         tap("Del rumoversigt")
+        let scope = app.staticTexts["delivery-scope"]
+        XCTAssertTrue(scope.waitForExistence(timeout: 5))
+        XCTAssertTrue(scope.label.contains("originalfotos og metadata") && scope.label.contains("afviste forslag"))
         capture("10-afleveringsark")
         shareZIPAndClose(named: "Musiklokale", screenshot: "11-ios-delingsark")
         let roomAction = app.buttons["Del rumoversigt"].firstMatch

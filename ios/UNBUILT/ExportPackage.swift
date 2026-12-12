@@ -2,6 +2,54 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
+struct DeliveryAnalysis: Codable, Equatable {
+    private(set) var pending = 0
+    private(set) var running = 0
+    private(set) var retryable = 0
+    private(set) var done = 0
+
+    init(_ jobs: [PhotoJob]) {
+        for job in jobs {
+            switch job.state {
+            case .pending: pending += 1
+            case .running: running += 1
+            case .retryable: retryable += 1
+            case .done: done += 1
+            }
+        }
+    }
+
+    var warning: String? {
+        var notices: [String] = []
+        if pending > 0 { notices.append(pending == 1 ? "1 fotoanalyse venter." : "\(pending) fotoanalyser venter.") }
+        if running > 0 { notices.append(running == 1 ? "1 fotoanalyse er i gang." : "\(running) fotoanalyser er i gang.") }
+        if retryable > 0 { notices.append(retryable == 1 ? "1 fotoanalyse mislykkedes." : "\(retryable) fotoanalyser mislykkedes.") }
+        guard !notices.isEmpty else { return nil }
+        return notices.joined(separator: " ") + " Der kan mangle fund i oversigten."
+    }
+}
+
+/// Job transitions can change the evidence without changing the catalogue revision.
+struct DeliveryVersion: Equatable {
+    private struct Job: Equatable {
+        let id: Int64
+        let state: PhotoJob.State
+        let attempt: Int64
+    }
+    private let revision: Int64
+    private let jobs: [Job]
+    let analysis: DeliveryAnalysis
+    let hasPendingCaptures: Bool
+    static let changed = "Registreringen eller fotoanalysen har ændret sig. Klargør ZIP igen."
+
+    init(revision: Int64, jobs: [PhotoJob], hasPendingCaptures: Bool = false) {
+        self.revision = revision
+        self.jobs = jobs.map { Job(id: $0.id, state: $0.state, attempt: $0.attempt) }
+        self.analysis = DeliveryAnalysis(jobs)
+        self.hasPendingCaptures = hasPendingCaptures
+    }
+}
+
 /// Scoped and read together in Rust; the staging ZIP holds these files at the time of this snapshot.
 struct ExportSnapshot: Decodable {
     struct Evidence: Decodable {
@@ -73,6 +121,7 @@ enum ExportPackage {
         let excludedPhotos: [Photo]
         let originals: [MotorPhoto]
         let spatialFiles: [String]
+        let photoAnalysis: DeliveryAnalysis?
 
         var documentationProgress: String {
             let marked = parts.filter { $0.documentationStatus == .documented }.count
@@ -87,6 +136,7 @@ enum ExportPackage {
         let projectID: UUID
         let registeredBy: String
         let rooms: [ExportRoom]
+        let photoAnalysis: DeliveryAnalysis?
     }
 
     /// Only the visual report uses these paths. Every evidence record keeps its original.
@@ -95,13 +145,17 @@ enum ExportPackage {
         var crops: [Photo: String] = [:]
     }
 
-    static func create(motor: LocalMotor, projectID: UUID, roomID: UUID?, registeredBy: String = "") throws -> URL {
+    static func create(motor: LocalMotor, projectID: UUID, roomID: UUID?, registeredBy: String = "",
+                       matching expected: DeliveryVersion? = nil) throws -> URL {
         let fm = FileManager.default
         let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: false)
         do {
             let staging = folder.appendingPathComponent("aflevering.partial")
             let snapshot = try motor.beginExport(projectID: projectID, roomID: roomID, staging: staging, registeredBy: registeredBy)
+            if let expected, expected != DeliveryVersion(revision: snapshot.revision, jobs: snapshot.rooms.flatMap(\.jobs)) {
+                throw MotorError(DeliveryVersion.changed)
+            }
             var fixtures: [String: ExportFixture] = [:]
             let manifest = try manifest(from: snapshot, registeredBy: registeredBy, fixtures: &fixtures)
             let scratch = folder.appendingPathComponent("visninger", isDirectory: true)
@@ -218,7 +272,8 @@ enum ExportPackage {
         let author = registeredBy.trimmingCharacters(in: .whitespacesAndNewlines)
         return Manifest(schema: "unbuilt-delivery/2", revision: snapshot.revision,
                         title: "UNBUILT by Fremtidens Tegnestue", project: snapshot.project.name,
-                        projectID: snapshot.project.id, registeredBy: author.isEmpty ? "Ikke angivet" : author, rooms: rooms)
+                        projectID: snapshot.project.id, registeredBy: author.isEmpty ? "Ikke angivet" : author, rooms: rooms,
+                        photoAnalysis: DeliveryAnalysis(snapshot.rooms.flatMap(\.jobs)))
     }
 
     private static func fixturePath(_ asset: String, fixtures: inout [String: ExportFixture]) throws -> String {
@@ -306,7 +361,8 @@ enum ExportPackage {
                           duplicateAnswer: decisions.first { $0.pair == pair }?.answer ?? room.duplicateAnswer,
                           duplicateIDs: room.pair, reviews: room.identity?.reviews ?? [], decisions: decisions,
                           excludedSources: excluded, excludedPhotos: excluded.flatMap { sourcePhotos[$0.id] ?? [] },
-                          originals: evidence.photos, spatialFiles: evidence.files.filter { $0.hasPrefix("spatial/") })
+                          originals: evidence.photos, spatialFiles: evidence.files.filter { $0.hasPrefix("spatial/") },
+                          photoAnalysis: DeliveryAnalysis(evidence.jobs))
     }
 
     private static func unchecked(_ sources: [Part], width: ResolvedWidth) -> [String] {

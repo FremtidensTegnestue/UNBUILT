@@ -1,11 +1,45 @@
 import SwiftUI
 import UIKit
 
-private final class ShareFile: Identifiable {
+extension DeliveryVersion {
+    init(book: FieldBook, projectID: UUID, roomID: UUID?) {
+        let ids = (book.project(projectID)?.rooms ?? []).map(\.id).filter { roomID == nil || $0 == roomID }
+        self.init(revision: book.revision, jobs: ids.flatMap { book.photoJobs[$0] ?? [] },
+                  hasPendingCaptures: book.pendingCaptures.contains { ids.contains($0.roomID) })
+    }
+}
+
+final class ShareFile: Identifiable, Sendable {
     let url: URL
-    init(_ url: URL) { self.url = url }
+    let version: DeliveryVersion
+    init(_ url: URL, version: DeliveryVersion) {
+        self.url = url
+        self.version = version
+    }
     deinit { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 }
+
+struct DeliveryDraft {
+    var registrant = ""
+    var error: String?
+    private(set) var prepared: ShareFile?
+
+    mutating func receive(_ file: ShareFile, current: DeliveryVersion) {
+        prepared = file
+        error = nil
+        validate(current)
+    }
+
+    @discardableResult
+    mutating func validate(_ current: DeliveryVersion) -> ShareFile? {
+        if let file = prepared, file.version != current || current.hasPendingCaptures {
+            prepared = nil
+            error = DeliveryVersion.changed
+        }
+        return prepared
+    }
+}
+
 private struct ActivitySheet: UIViewControllerRepresentable {
     let url: URL
     func makeUIViewController(context: Context) -> UIActivityViewController {
@@ -20,16 +54,19 @@ struct DeliveryView: View {
     var sharingChanged: (Bool) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
     @Environment(FieldBook.self) private var book
-    @State private var registrant = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var height
+    @State private var draft = DeliveryDraft()
     @State private var share: ShareFile?
-    @State private var prepared: ShareFile?
-    @State private var preparing = false
-    @State private var error: String?
+    @State private var preparing: DeliveryVersion?
     @State private var expanded: String?
-    private var rooms: [Room] { project.rooms.filter { roomID == nil || $0.id == roomID } }
+    private var rooms: [Room] { book.project(project.id)?.rooms.filter { roomID == nil || $0.id == roomID } ?? [] }
+    private var version: DeliveryVersion { DeliveryVersion(book: book, projectID: project.id, roomID: roomID) }
     private var count: Int { rooms.reduce(0) { $0 + $1.parts.count } }
     private var questions: [String] { rooms.flatMap(\.openQuestions) }
     var body: some View {
+        let current = version
+        let scrollNotices = typeSize.isAccessibilitySize || height == .compact
         Page { EmptyView() } content: {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 PageTitle(title: roomID == nil ? "Del projektoversigt" : "Del rumoversigt")
@@ -38,6 +75,10 @@ struct DeliveryView: View {
                         .frame(width: 44, height: 44)
                 }.accessibilityLabel("Luk").accessibilityIdentifier("close-delivery")
             }.padding(.top, 44)
+            Text("Alle originalfotos og metadata følger med, også ved afviste forslag og fotos uden fund.")
+                .font(.subheadline).foregroundStyle(Palette.secondary).padding(.bottom, 8)
+                .accessibilityIdentifier("delivery-scope")
+            if scrollNotices { notices(current).padding(.vertical, 6) }
             ForEach(rooms) { room in
                 expansion(room.name, key: room.id.uuidString, details: room.countText, bold: true)
             }
@@ -47,38 +88,60 @@ struct DeliveryView: View {
                       key: "questions", details: questions.isEmpty ? "Ingen åbne spørgsmål" : questions.joined(separator: "\n"))
             expansion("Oversigt, CSV, JSON og originalfotos", key: "files",
                       details: "Åbn oversigt.html for at se rum, del-ID’er, fotos og registrantens rettelser.")
-            TextField("Registreret af (valgfrit)", text: $registrant)
+            TextField("Registreret af (valgfrit)", text: $draft.registrant)
                 .textContentType(.name).submitLabel(.done).padding(.vertical, 12)
-                .disabled(preparing || prepared != nil)
-            if let error { Text(error).font(.subheadline).padding(.top, 14).accessibilityLabel("Fejl: " + error) }
+                .disabled(preparing != nil || draft.prepared != nil)
         } footer: {
-            if let prepared { ActionButton("Del fil") {
-                sharingChanged(true)
-                share = prepared
-            } }
-            else {
-                ActionButton(preparing ? "Samler rumoversigt …" : (error == nil ? "Klargør ZIP" : "Prøv igen")) {
-                    preparing = true
-                }.disabled(preparing)
+            if !scrollNotices { notices(current) }
+            if draft.prepared != nil && !current.hasPendingCaptures {
+                ActionButton(current.analysis.warning == nil ? "Del fil" : "Del fil med forbehold") {
+                    guard let file = draft.validate(version) else { return }
+                    sharingChanged(true)
+                    share = file
+                }
+            } else {
+                ActionButton(preparing != nil ? "Samler oversigt …" : (draft.error == nil ? "Klargør ZIP" : "Klargør ZIP igen")) {
+                    draft.error = nil
+                    preparing = version
+                }.disabled(preparing != nil || current.hasPendingCaptures)
             }
         }
         .presentationDetents([.fraction(0.96), .large]).presentationDragIndicator(.visible)
         .presentationBackground(Palette.paper).presentationCornerRadius(16)
+        .onChange(of: current) { _, latest in
+            if share == nil { draft.validate(latest) }
+        }
         .task(id: preparing) {
-            guard preparing else { return }
+            guard let requested = preparing else { return }
             do {
                 guard let motor = book.motor else { throw MotorError("Feltbogen kunne ikke åbnes.") }
-                let projectID = project.id, selectedRoom = roomID, author = registrant
-                let url = try await Task.detached(priority: .userInitiated) {
-                    try ExportPackage.create(motor: motor, projectID: projectID, roomID: selectedRoom, registeredBy: author)
+                let projectID = project.id, selectedRoom = roomID, author = draft.registrant
+                let file = try await Task.detached(priority: .userInitiated) {
+                    let url = try ExportPackage.create(motor: motor, projectID: projectID, roomID: selectedRoom,
+                                                       registeredBy: author, matching: requested)
+                    return ShareFile(url, version: requested)
                 }.value
-                prepared = ShareFile(url)
-                error = nil
-            } catch { self.error = "Oversigten kunne ikke samles. " + error.localizedDescription }
-            preparing = false
+                guard !Task.isCancelled else { return }
+                draft.receive(file, current: version)
+            } catch { draft.error = "Oversigten kunne ikke samles. " + error.localizedDescription }
+            preparing = nil
         }
         .sheet(item: $share, onDismiss: { dismiss() }) { file in
             ActivitySheet(url: file.url).presentationDetents([.medium, .large])
+        }
+    }
+
+    @ViewBuilder private func notices(_ current: DeliveryVersion) -> some View {
+        if current.hasPendingCaptures {
+            Text("Et foto mangler at blive gemt. Prøv at gemme det igen i rummet før aflevering.")
+                .font(.subheadline)
+        } else {
+            if let error = draft.error { Text(error).font(.subheadline).accessibilityLabel("Fejl: " + error) }
+            if let warning = current.analysis.warning {
+                let waiting = current.analysis.pending + current.analysis.running > 0
+                Text(warning + (waiting ? " Vent, eller del med forbehold." : ""))
+                    .font(.subheadline).foregroundStyle(Palette.secondary)
+            }
         }
     }
 

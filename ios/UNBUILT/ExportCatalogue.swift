@@ -132,6 +132,9 @@ extension ExportPackage {
     private static func roomFiles(_ room: ExportRoom, label: String) -> String {
         let folder = "rum/" + room.id.uuidString.lowercased() + "/"
         var document = "<details><summary><span>\(escape(label))</span> · \(room.documentationProgress)</summary>"
+        if let warning = room.photoAnalysis?.warning {
+            document += "<p>\(escape(warning))</p>"
+        }
         document += list("Åbne spørgsmål", room.openQuestions)
         document += list("Dubletvurdering", room.decisions.map { $0.pair.display + " · " + answer($0.answer) })
         if !room.excludedSources.isEmpty {
@@ -174,6 +177,9 @@ extension ExportPackage {
         let pending = open == 0 ? "" : " · <a href=\"#sources\">\(label)</a>"
         let author = manifest.registeredBy == "Ikke angivet" ? "" :
             "<span class=\"author\">Registreret af \(escape(manifest.registeredBy))</span>"
+        let analysis = manifest.photoAnalysis?.warning.map {
+            "<p class=\"analysis\"><strong>Ved aflevering</strong> · \(escape($0)) <a href=\"#sources\">Se alle originalfotos</a></p>"
+        } ?? ""
         return """
         <!doctype html>
         <html lang="da"><head>
@@ -185,6 +191,7 @@ extension ExportPackage {
           <div class="brand"><b>UNBUILT</b> Materialekatalog <a href="#sources">Rum og kilder ↘</a></div>
           <div class="project"><h1>\(escape(manifest.project))</h1>
           <span>\(count) · \(manifest.rooms.count) rum\(pending)</span>\(author)</div>
+          \(analysis)
         </header>
         <main>
         <form id="filters" role="search" autocomplete="off" hidden>
@@ -255,6 +262,7 @@ extension ExportPackage {
     .project { padding:1.35rem 0; align-items:baseline }
     .project span,.location,dt,figcaption,small { color:var(--mute); font-size:.9rem }
     .project .author { margin-left:auto }
+    .analysis { margin:0 0 1.25rem; padding-left:.75rem; border-left:3px solid var(--accent) }
     #filters { display:grid; grid-template-columns:1.65fr repeat(3,1fr) 1.15fr 1fr; gap:.75rem }
     label { min-width:0; font-size:.825rem; font-weight:600 }
     select,input,button { color:inherit; font:inherit; padding:.52rem .6rem; border:1px solid #bab4a6; border-radius:.25rem; background:#fffefa }
