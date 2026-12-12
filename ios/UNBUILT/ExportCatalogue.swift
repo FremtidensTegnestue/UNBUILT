@@ -78,33 +78,20 @@ extension ExportPackage {
         return document
     }
 
-    // A registrant's correction (including an explicit clearing) takes precedence over photo suggestions.
-    private static func color(_ sources: [Part]) -> (value: String, description: String) {
-        let reported = sources.filter { $0.colorOverride != nil }
-        let colors = (reported.isEmpty ? sources : reported).compactMap(\.visibleColor)
-        guard let first = colors.first else { return ("Ukendt", "Ukendt") }
-        guard colors.allSatisfy({ $0.value.lowercased() == first.value.lowercased() }) else {
-            return ("Flere farver", "Flere farver · se kilder")
-        }
-        return (first.value, first.description)
-    }
-
     private static func card(_ record: Record, room: ExportRoom, roomLabel: String, questions: [String], previews: Previews) -> String {
         let part = record.part
         let cover = record.photos.first { previews.crops[$0] != nil } ?? record.photos.first
         let width = record.resolvedWidth ?? ResolvedWidth(sources: record.sources)
         let measured = width.status == .measured ? width.value.map { String($0) } ?? "" : ""
-        let visible = color(record.sources)
-        let kind = part.kind.isEmpty ? "Ukendt" : part.kind
+        let facets = PartFacets(sources: record.sources)
+        let terms = PartSearchTerms(sources: record.sources, room: roomLabel, facets: facets)
         let location = [roomLabel, part.wall, part.position].filter { !$0.isEmpty }.joined(separator: " · ")
-        let terms = record.sources.flatMap { source in
-            [source.id, source.name, source.kind, source.wall, source.position, source.note, source.surface?.value ?? ""]
-        } + [roomLabel, visible.value]
         let controls = record.sources.filter { $0.widthState == .measured }.map { $0.id + " · " + $0.widthText + " · " + $0.widthSource }
         return """
         <article data-room-id="\(room.id.uuidString)" data-room="\(escape(room.name))" data-id="\(escape(part.id))"
-          data-kind="\(escape(kind))" data-color="\(escape(visible.value))" data-status="\(record.documentationStatus.rawValue)"
-          data-width="\(width.status.rawValue)" data-cm="\(measured)" data-search="\(escape(terms.joined(separator: " ")))">
+          data-kind="\(escape(facets.kind.value))" data-color="\(escape(facets.color.value))" data-status="\(record.documentationStatus.rawValue)"
+          data-width="\(width.status.rawValue)" data-cm="\(measured)" data-search="\(escape(terms.text))"
+          data-keywords="\(escape(terms.keywords.joined(separator: " ")))">
           <div class="frame">
             \(preview(cover, previews: previews, cropped: true))
             <label class="choose"><input type="checkbox" aria-label="Vælg \(escape(part.name)) · \(escape(part.id)) · \(escape(roomLabel))">Vælg</label>
@@ -114,10 +101,10 @@ extension ExportPackage {
             <h3>\(escape(part.name))</h3>
             <p class="location">\(escape(location))</p>
             <dl class="facts">
-              <dt>Type</dt><dd>\(escape(kind + " · " + part.typeSource))</dd>
+              <dt>Type</dt><dd>\(escape(facets.kind.detail))</dd>
               <dt>Bredde</dt><dd>\(escape(width.detail(includeSource: record.sources.count > 1)))</dd>
               <dt>Tilstand</dt><dd>\(escape(part.condition.isEmpty ? "Ikke vurderet" : part.condition))</dd>
-              <dt>Farve</dt><dd>\(escape(visible.description))</dd>
+              <dt>Farve</dt><dd>\(escape(facets.color.detail))</dd>
             </dl>
           </div>
           <details class="record">
@@ -194,7 +181,10 @@ extension ExportPackage {
           \(analysis)
         </header>
         <main>
-        <form id="filters" role="search" autocomplete="off" hidden>
+        <form id="filters" role="search" autocomplete="off" hidden
+          data-reserved="\(escape(PartSearchTerms.reserved.sorted().joined(separator: " ")))"
+          data-id-pattern="\(escape(PartSearchTerms.idPattern))"
+          data-prepositions="\(escape(PartSearchTerms.prepositions.sorted().joined(separator: " ")))">
           <label>Søg i dele<input type="search" id="query" placeholder="Navn eller ID"></label>
           <label>Rum<select id="room"><option value="">Alle rum</option>\(roomOptions)</select></label>
           <label>Type<select id="kind"><option value="">Alle typer</option></select></label>
@@ -353,15 +343,22 @@ extension ExportPackage {
       const byId = id => document.getElementById(id);
       const lower = text => text.normalize().toLocaleLowerCase('da');
       const cards = [...document.querySelectorAll('article')].map(node => ({
-        node, data:node.dataset, check:node.querySelector('input'), text:lower(node.dataset.search)
+        node, data:node.dataset, check:node.querySelector('input'), text:lower(node.dataset.search),
+        keywords:node.dataset.keywords.split(' ')
       }));
       if (!cards.length) return;
       const form = byId('filters'), minimum = byId('minimum'), uncertain = byId('uncertain');
+      const reserved = new Set(form.dataset.reserved.split(' '));
+      const prepositions = new Set(form.dataset.prepositions.split(' '));
+      const idPattern = new RegExp(form.dataset.idPattern);
       const dialog = byId('comparison'), table = dialog.querySelector('table');
       uncertain.hidden = !cards.some(card => card.data.width !== 'measured');
       for (const key of ['kind','color']) {
-        const choices = new Set(cards.map(card => card.data[key]));
-        [...choices].sort((a,b) => a.localeCompare(b,'da')).forEach(value => byId(key).add(new Option(value,value)));
+        const choices = new Map();
+        for (const {data} of cards) {
+          if (!choices.has(lower(data[key]))) choices.set(lower(data[key]), data[key]);
+        }
+        [...choices.values()].sort((a,b) => a.localeCompare(b,'da')).forEach(value => byId(key).add(new Option(value,value)));
       }
       const statuses = new Map(cards.map(({node,data}) => [data.status, node.querySelector('.meta strong').textContent]));
       statuses.delete('documented');
@@ -389,14 +386,11 @@ extension ExportPackage {
         byId('error').hidden = !bad;
         minimum.setAttribute('aria-invalid', String(bad));
         let shown = 0, unsure = 0;
-        for (const {node,data,text} of cards) {
-          const match = (!room || room === data.roomId) && (!kind || kind === data.kind) && (!color || color === data.color)
+        for (const {node,data,text,keywords} of cards) {
+          const match = (!room || room === data.roomId) && (!kind || lower(kind) === lower(data.kind)) && (!color || lower(color) === lower(data.color))
             && (!status || (status === 'open' ? data.status !== 'documented' : status === data.status))
-            && words.every(word => {
-              if (word === 'dør' || word === 'døre') return /dør(?:e|en|ene)?(?:\s|$)/.test(lower(data.kind));
-              if (/^hvid[et]?$/.test(word)) return lower(data.color) === 'hvid';
-              return text.includes(word);
-            });
+            && words.every((word, i) => idPattern.test(word) || (reserved.has(word) && !prepositions.has(words[i-1]))
+              ? keywords.includes(word) : text.includes(word));
           const measured = data.width === 'measured';
           if (match && !measured) unsure++;
           const width = minimum.disabled ? !measured : !limited || (measured && Number(data.cm) > limit);

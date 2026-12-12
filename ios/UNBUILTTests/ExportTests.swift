@@ -477,6 +477,64 @@ final class ExportTests: XCTestCase {
         XCTAssertTrue(grouped.contains("D-004 · 87 cm · Målt med målebånd"))
     }
 
+    func testOfflineFacetsFollowTheSameCorrectionsAsSearchAndKeepSourceValues() throws {
+        let motor = try LocalMotor(directory: directory)
+        let initial = Part(id: "F-103", name: "Dørgreb", wall: "Syd", position: "", kind: "Dørgreb",
+                           typeSource: "Billedforslag", width: 120, widthSource: Part.lidarWidthMethod,
+                           condition: "God", note: "Tidligere blå", photoColor: "Blå")
+        let corrected = Part(id: "M-100", name: "Indgang til salen", wall: "Syd", position: "Ved trappen",
+                             kind: "Indvendig dør", width: 81, widthSource: "Målt med laser", condition: "God",
+                             colorOverride: "Hvid", surface: .manual("Messing"))
+        var old = initial
+        old.id = "F-104"
+        var cleared = corrected
+        cleared.id = "M-102"
+        cleared.colorOverride = ""
+        var uncertain = initial
+        uncertain.id = "F-105"
+        var different = corrected
+        different.id = "M-103"
+        different.typeSource = "Rumforslag · RoomPlan"
+        different.colorOverride = nil
+        different.photoColor = "Hvid"
+        let identity = RoomIdentity(groups: [[initial.id, corrected.id], [old.id, cleared.id], [uncertain.id, different.id]],
+                                    linkedSources: [corrected, cleared, different])
+        let first = Room(name: "Sal", parts: [initial, old, uncertain], identity: identity)
+        let unnamed = Part(id: "M-1000", name: "Stor hvid dør til loft", wall: "Nord", position: "",
+                           kind: "Ukendt", condition: "God", photoColor: "Hvid")
+        let radiator = Part(id: "F-103", name: "Radiator ved døren", wall: "Vest", position: "Ved døren",
+                            kind: "Panelradiator", condition: "God", photoColor: "Creme")
+        let handle = Part(id: "M-101", name: "Greb ved døren", wall: "Nord", position: "Ved døren",
+                          kind: "Dørgreb", condition: "", colorOverride: "Hvid")
+        let second = Room(name: "Sal", parts: [unnamed, radiator, handle])
+        let project = Project(name: "Vandværket", rooms: [first, second])
+        let reports = try archivedReports(project, roomID: nil, motor: motor, name: "Kildevalg")
+        let html = reports.html
+        XCTAssertEqual(html.components(separatedBy: "<article ").count - 1, 6)
+        XCTAssertTrue(html.contains("Sal · rum 1"))
+        XCTAssertTrue(html.contains("Sal · rum 2"))
+        let card = try article(in: html, room: first.id, id: initial.id)
+        XCTAssertTrue(card.contains(#"data-kind="Indvendig dør" data-color="Hvid""#))
+        XCTAssertTrue(card.contains("M-100 · Indvendig dør · Bekræftet af registrant"))
+        XCTAssertTrue(card.contains("M-100 · Hvid · Angivet af registrant"))
+        XCTAssertTrue(card.contains("81 cm · Målt med laser · M-100"))
+        XCTAssertTrue(card.contains("Dørgreb · Billedforslag"))
+        XCTAssertTrue(card.contains("Blå · Foreslået fra foto"))
+        XCTAssertTrue(try article(in: html, room: first.id, id: old.id).contains(#"data-color="Ukendt""#))
+        XCTAssertTrue(try article(in: html, room: first.id, id: uncertain.id).contains(#"data-kind="Flere typer" data-color="Flere farver""#))
+        for item in SearchCatalogue(project: project).parts {
+            let html = try article(in: html, room: item.roomID, id: item.part.id)
+            XCTAssertTrue(html.contains("data-keywords=\"\(item.keywords.joined(separator: " "))\""))
+        }
+        XCTAssertTrue(reports.csv.contains("F-103 · Blå · Foreslået fra foto | M-100 · Hvid · Angivet af registrant"))
+        XCTAssertTrue(reports.csv.contains("type: F-103 = Dørgreb / M-100 = Indvendig dør"))
+        let file = try XCTUnwrap(reports.navigation.first { $0.path == "rum/\(first.id.uuidString.lowercased())/dele/F-103.json" })
+        let pass = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
+        let sources = try XCTUnwrap(pass["sources"] as? [[String: Any]])
+        XCTAssertEqual(sources.compactMap { ($0["type"] as? [String: Any])?["value"] as? String }, ["Dørgreb", "Indvendig dør"])
+        XCTAssertEqual(sources.compactMap { ($0["visibleColor"] as? [String: Any])?["value"] as? String }, ["Blå", "Hvid"])
+    }
+
     func testLinkedWidthsInDeliveryAndPassportsKeepBothSourcesAndOnlySettleAgreedControls() throws {
         let motor = try LocalMotor(directory: directory)
         func door(_ id: String, _ width: Double?, _ method: String) -> Part {

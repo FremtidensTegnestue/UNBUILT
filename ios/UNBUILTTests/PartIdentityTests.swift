@@ -115,6 +115,93 @@ final class PartIdentityTests: XCTestCase {
         XCTAssertNotEqual(first.id, second.id)
     }
 
+    func testOwnFiltersUseRoomIdentityAndExactAliasesWithAllSources() throws {
+        let visible = Part(id: "F-103", name: "Ventil", wall: "Nord", position: "", kind: "Ventil",
+                           width: 120, widthSource: Part.lidarWidthMethod, condition: "God")
+        let alias = Part(id: "M-100", name: "Ventil", wall: "Syd", position: "Ved trappen", kind: "ventil",
+                         width: 81, widthSource: "Målt med laser", condition: "God", note: "Smurt i marts",
+                         photo: "skolestue", colorOverride: "Blå", surface: .manual("Messing"))
+        var longer = visible
+        longer.id = "M-1000"
+        longer.colorOverride = "blå"
+        let first = Room(name: "Sal", parts: [visible, longer], identity: RoomIdentity(
+            groups: [[visible.id, alias.id]], linkedSources: [alias]))
+        let second = Room(name: "Sal", parts: [visible])
+        let index = SearchCatalogue(project: Project(name: "Vandværket", rooms: [first, second]))
+        XCTAssertEqual(index.rooms.map(\.1), ["Sal · rum 1", "Sal · rum 2"])
+        XCTAssertEqual(index.parts.count, 3)
+        XCTAssertEqual(index.kinds, ["Ventil"])
+        XCTAssertEqual(Set(index.colors), ["Blå", "Ukendt"])
+        let options = SearchFilters.Selection(roomID: first.id, kind: "VENTIL", color: "blå", width: "80,5")
+        func search(_ text: String) -> [SearchFilters.Hit] {
+            index.parts.filter(SearchFilters(text, selection: options).matches)
+        }
+        let hits = search("m-100")
+        XCTAssertEqual(hits.map(\.part.id), [visible.id])
+        XCTAssertEqual(hits.first?.widthDetail, "81 cm · Målt med laser · M-100")
+        XCTAssertFalse(try XCTUnwrap(hits.first).details.contains("Kilde-ID · M-100"))
+        XCTAssertEqual(hits.first?.photoSource?.id, alias.id)
+        XCTAssertEqual(search("NORD ved trappen smurt messing over 80,6 cm").map(\.id), hits.map(\.id))
+        XCTAssertTrue(search("M-100 over 81 cm").isEmpty)
+        XCTAssertEqual(search("m-10").map(\.part.id), [visible.id, longer.id])
+        XCTAssertNil(SearchFilters("M-100").hit(alias, in: first))
+        XCTAssertEqual(index.parts.filter(SearchFilters("F-103").matches).map(\.roomID), [first.id, second.id])
+        for invalid in ["NaN", "1e2", "80.5,2", "-1", "8,", "30 cm"] {
+            XCTAssertTrue(SearchFilters("", selection: .init(width: invalid)).invalidWidth)
+        }
+        XCTAssertEqual(first.allSources, [visible, longer, alias])
+    }
+
+    func testCorrectionsAndConflictsDoNotMatchStaleGuessesOrNotes() {
+        var primary = Part(id: "F-100", name: "Dørgreb", wall: "Syd", position: "", kind: "Dørgreb",
+                           typeSource: "Billedforslag", condition: "", note: "Tidligere blå", photoColor: "Blå")
+        var other = Part(id: "M-100", name: "Indgang", wall: "Nord", position: "", kind: "Indvendig dør",
+                         typeSource: "Rumforslag · RoomPlan", condition: "", photoColor: "Hvid")
+        func match(_ text: String) -> SearchFilters.Hit? {
+            let identity = RoomIdentity(groups: [[primary.id, other.id]], linkedSources: [other])
+            return SearchFilters(text).hit(primary, in: Room(name: "Sal", parts: [primary], identity: identity))
+        }
+        XCTAssertEqual(match("")?.facets.kind.value, "Flere typer")
+        XCTAssertEqual(match("")?.facets.color.value, "Flere farver")
+        XCTAssertNil(match("hvid"))
+        XCTAssertNil(match("dør"))
+        other.typeSource = "Bekræftet af registrant"
+        other.colorOverride = "Hvid"
+        XCTAssertEqual(match("hvide døre")?.facets.kind.sourceID, other.id)
+        XCTAssertNotNil(match("døren"))
+        XCTAssertNil(match("blå døre"))
+        XCTAssertNil(match("dørgreb"))
+        other.colorOverride = ""
+        XCTAssertNil(match("hvide døre"))
+        XCTAssertNil(match("blå døre"))
+        XCTAssertEqual(match("")?.facets.color.value, "Ukendt")
+        XCTAssertEqual(match("")?.facets.color.sourceID, other.id)
+        other.colorOverride = "Grøn"
+        XCTAssertNotNil(match("grønne døre"))
+        other.colorOverride = "Creme"
+        XCTAssertNotNil(match("creme dør"))
+        primary.colorOverride = "Grøn"
+        primary.typeSource = "Angivet af registrant"
+        XCTAssertNil(match("creme"))
+        XCTAssertNil(match("grønne døre"))
+        XCTAssertNil(match("dør"))
+    }
+
+    func testUnspecifiedTypeOnlyUsesTheSubjectOfTheName() {
+        var part = Part(id: "M-001", name: "Stor hvid dør til loft", wall: "", position: "", kind: "Ukendt",
+                        condition: "", colorOverride: "Hvid")
+        func found(_ text: String) -> Bool {
+            SearchFilters(text).hit(part, in: Room(name: "Depot", parts: [part])) != nil
+        }
+        XCTAssertTrue(found("hvide døre"))
+        part.name = "Dørgreb ved døren"
+        XCTAssertFalse(found("døren"))
+        XCTAssertTrue(found("dørgreb"))
+        part.name = "Radiator ved døren"
+        XCTAssertFalse(found("dør"))
+        XCTAssertTrue(found("radiator ved døren"))
+    }
+
     private func capture(_ motor: LocalMotor, roomID: UUID, xs: [Float], photoID: UUID = UUID(),
                          revision: String = "fixture/1") throws {
         let task = PhotoTask(task: "detect.building-parts", revision: revision)

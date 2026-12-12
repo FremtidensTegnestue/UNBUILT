@@ -79,6 +79,93 @@ struct ResolvedWidth: Codable, Equatable {
     }
 }
 
+/// Display and search the physical part without changing any source registration.
+struct PartFacets {
+    struct Field {
+        let value: String
+        var sourceID: String?
+        var origin: String?
+
+        var detail: String {
+            [sourceID, value, origin].compactMap { $0 }.joined(separator: " · ")
+        }
+    }
+
+    let kind: Field
+    let color: Field
+
+    init(sources: [Part]) {
+        func resolve(_ candidates: [Field], conflict: String) -> Field {
+            guard let first = candidates.first else { return Field(value: "Ukendt") }
+            guard candidates.allSatisfy({ $0.value.lowercased() == first.value.lowercased() }) else {
+                return Field(value: conflict, origin: "Se kilder")
+            }
+            return first
+        }
+        let types = sources.compactMap { part -> Field? in
+            let value = part.kind.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty, value.lowercased() != "ukendt" else { return nil }
+            return Field(value: value, sourceID: sources.count > 1 ? part.id : nil, origin: part.typeSource)
+        }
+        let reported = types.filter { $0.origin == "Bekræftet af registrant" || $0.origin == "Angivet af registrant" }
+        kind = resolve(reported.isEmpty ? types : reported, conflict: "Flere typer")
+
+        // An explicit clearing also overrides the photo suggestion, including on linked sources.
+        let corrected = sources.filter { $0.colorOverride != nil }
+        let colors = (corrected.isEmpty ? sources : corrected).compactMap { part -> Field? in
+            guard let visible = part.visibleColor else { return nil }
+            return Field(value: visible.value, sourceID: sources.count > 1 ? part.id : nil, origin: visible.origin.label)
+        }
+        if colors.isEmpty, let cleared = corrected.first {
+            color = Field(value: "Ukendt", sourceID: sources.count > 1 ? cleared.id : nil, origin: "Fjernet af registrant")
+        } else {
+            color = resolve(colors, conflict: "Flere farver")
+        }
+    }
+}
+
+/// Both the app and the offline catalogue use these terms. Reserved words must
+/// match the current classification, even if a note still mentions an old one.
+struct PartSearchTerms {
+    private static let colors: [String: [String]] = {
+        var forms = ["blå": ["blå", "blåt"], "grå": ["grå", "gråt"], "sort": ["sort", "sorte"],
+                     "grøn": ["grøn", "grønne", "grønt"],
+                     "orange": ["orange"], "beige": ["beige"], "lilla": ["lilla"], "rosa": ["rosa"], "creme": ["creme"]]
+        for color in ["hvid", "rød", "gul", "brun"] {
+            forms[color] = [color, color + "e", color + "t"]
+        }
+        return forms
+    }()
+    private static let types = ["dør": ["dør", "døre", "døren", "dørene"], "dørgreb": ["dørgreb"],
+                                "radiator": ["radiator", "radiatoren", "radiatorer"]]
+    static let reserved = Set((Array(colors.values) + Array(types.values)).flatMap { $0 })
+    static let prepositions: Set<String> = ["ved", "mod", "til", "under", "over", "på", "i", "med", "bag", "for", "fra", "af"]
+    static let idPattern = #"^[a-z]-[0-9]{3,}$"#
+
+    let text: String
+    let keywords: [String]
+
+    init(sources: [Part], room: String, facets: PartFacets) {
+        let fields = sources.flatMap { [$0.id, $0.name, $0.wall, $0.position, $0.note, $0.surface?.value ?? ""] }
+        text = (fields + [room, facets.kind.value, facets.color.value]).joined(separator: " ")
+        var terms = Self.colors[facets.color.value.lowercased()] ?? []
+        // For an unspecified type, look at the subject of the name, never a location like “ved døren”.
+        let subjects = facets.kind.value == "Ukendt" ? sources.map(\.name) : [facets.kind.value]
+        let categories = Set(subjects.compactMap { subject -> String? in
+            let words = subject.lowercased().split { !$0.isLetter }.map(String.init)
+            for word in words.prefix(while: { !Self.prepositions.contains($0) }) {
+                if let category = Self.types.first(where: { _, forms in forms.contains { word.hasSuffix($0) } }) {
+                    return category.key
+                }
+            }
+            return nil
+        })
+        if categories.count == 1, let category = categories.first { terms += Self.types[category] ?? [] }
+        let ids = sources.map { $0.id.lowercased() }
+        keywords = terms + ids.filter { $0.range(of: Self.idPattern, options: .regularExpression) != nil }
+    }
+}
+
 // Keep the evidence contract independent of mutable catalogue names and classifications.
 struct IdentitySource: Encodable {
     let id: String

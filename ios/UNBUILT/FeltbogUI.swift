@@ -335,6 +335,7 @@ struct PartRow: View {
     var photoSource: Part? = nil
     var documentationStatus: PartDocumentationStatus? = nil
     var width: ResolvedWidth? = nil
+    var searchDetails: [String] = []
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var size
 
@@ -375,6 +376,9 @@ struct PartRow: View {
                         .font(.subheadline).foregroundStyle(Palette.secondary)
                     if !details.isEmpty {
                         Text(details).font(.subheadline.monospacedDigit())
+                    }
+                    if !searchDetails.isEmpty {
+                        Text(searchDetails.joined(separator: "\n")).font(.subheadline.monospacedDigit()).lineSpacing(4)
                     }
                     if let documentationStatus {
                         Text(documentationStatus.label).font(.subheadline.weight(.semibold))

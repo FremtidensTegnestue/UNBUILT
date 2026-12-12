@@ -58,6 +58,7 @@ struct PartView: View {
     var body: some View {
         let documentation = book.documentation(for: room)
         let width = ResolvedWidth(sources: visibleSources)
+        let facets = PartFacets(sources: visibleSources)
         Page {
             BackBar {
                 Button { edit = part } label: {
@@ -101,9 +102,7 @@ struct PartView: View {
             readings(width)
             Divider()
             if visibleSources.count > 1 { observations }
-            LineRow(title: "Type", value: part.kind, bold: true, source: part.typeSource, height: 68) {
-                editField = "Type"; edit = part
-            }
+            classification("Type", field: facets.kind)
             if let confirmation = part.photoConfirmation {
                 Text(confirmation.description).font(.footnote).foregroundStyle(Palette.secondary).padding(.vertical, 8)
             }
@@ -119,8 +118,7 @@ struct PartView: View {
                     }
                 }
             }
-            LineRow(title: "Synlig farve", value: part.visibleColor?.value ?? "Ukendt", bold: true,
-                    source: part.visibleColor?.origin.label) { editField = "Synlig farve"; edit = part }
+            classification("Synlig farve", field: facets.color)
             surfaceDetails
         } footer: { EmptyView() }
         .sheet(isPresented: $surface) { SurfaceSheet(pid: pid, room: room, part: part) }
@@ -145,6 +143,15 @@ struct PartView: View {
         }
         .confirmingDeletion($deletion)
         .fullScreenCover(item: $photo) { selection in PhotoView(photo: selection) }
+    }
+
+    private func classification(_ title: String, field: PartFacets.Field) -> some View {
+        let origin = [field.origin, field.sourceID].compactMap { $0 }.joined(separator: " · ")
+        return LineRow(title: title, value: field.value, bold: true,
+                       source: origin.isEmpty ? nil : origin, height: title == "Type" ? 68 : 54) {
+            editField = title
+            edit = visibleSources.first { $0.id == field.sourceID } ?? part
+        }
     }
 
     private var coverPhoto: some View {
@@ -277,7 +284,7 @@ struct PartView: View {
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(source.id + " · " + source.name).font(.headline)
-                        Text(source.typeSource).foregroundStyle(Palette.secondary)
+                        Text(source.kind + " · " + source.typeSource).foregroundStyle(Palette.secondary)
                         Text(ResolvedWidth(sources: [source]).detail(includeSource: false))
                         if let color = source.visibleColor { Text(color.description) }
                     }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
