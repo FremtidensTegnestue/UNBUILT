@@ -21,9 +21,9 @@ struct SearchFilters {
         if rest.contains("radiator") {
             kind = "Radiator"
             rest = rest.replacingOccurrences(of: #"radiator(?:er|en)?"#, with: "", options: .regularExpression)
-        } else if rest.contains("dør") {
+        } else if rest.range(of: #"\bdør(?:ene|en|e)?\b"#, options: .regularExpression) != nil {
             kind = "Dør"
-            rest = rest.replacingOccurrences(of: #"dør(?:ene|en|e)?"#, with: "", options: .regularExpression)
+            rest = rest.replacingOccurrences(of: #"\bdør(?:ene|en|e)?\b"#, with: "", options: .regularExpression)
         }
         if rest.contains("hvid") {
             white = true
@@ -34,7 +34,10 @@ struct SearchFilters {
     private func matches(_ part: Part, room: Room) -> Bool {
         let haystack = [part.id, part.name, part.kind, part.wall, part.position, room.name, part.note].joined(separator: " ").lowercased()
         let searchableType = part.kind.isEmpty || part.kind == "Ukendt" ? part.name : part.kind
-        guard kind.isEmpty || searchableType.localizedCaseInsensitiveContains(kind),
+        let matchesType = kind.lowercased() == "dør"
+            ? searchableType.range(of: #"dør(?:ene|en|e)?\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+            : kind.isEmpty || searchableType.localizedCaseInsensitiveContains(kind)
+        guard matchesType,
               position.isEmpty || haystack.localizedCaseInsensitiveContains(position) else { return false }
         return words.allSatisfy { haystack.localizedCaseInsensitiveContains($0) }
     }
@@ -44,8 +47,9 @@ struct SearchFilters {
         let part: Part
         var id: String { room.id.uuidString + "/" + part.id }
         var colorDetail: String?
-        var widthDetail: String?
-        var needsMeasurement = false
+        var width: ResolvedWidth?
+        var widthDetail: String? { width?.detail(includeSource: room.sources(for: part.id).count > 1) }
+        var needsMeasurement: Bool { width.map { $0.status != .measured } ?? false }
     }
 
     func hit(_ part: Part, in room: Room) -> Hit? {
@@ -62,21 +66,9 @@ struct SearchFilters {
             hit.colorDetail = sources.count > 1 ? source.id + " · " + color.description : color.description
         }
         guard let minimum else { return hit }
-        let measured = sources.filter { $0.widthStatus == "measured" }
-        if Set(measured.compactMap(\.width)).count > 1 {
-            hit.needsMeasurement = true
-            hit.widthDetail = "Modstridende kontrolmål"
-        } else if let source = measured.first, let width = source.width {
-            guard width > minimum else { return nil }
-            hit.widthDetail = source.widthText + " · " + source.widthSource
-        } else {
-            hit.needsMeasurement = true
-            if let source = sources.first(where: { $0.width != nil }) {
-                hit.widthDetail = source.widthText + " · " + source.widthSource
-            } else {
-                hit.widthDetail = "Ikke målt"
-            }
-        }
+        let width = ResolvedWidth(sources: sources)
+        if width.status == .measured, let value = width.value, value <= minimum { return nil }
+        hit.width = width
         return hit
     }
 }

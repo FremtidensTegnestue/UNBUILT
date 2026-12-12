@@ -29,6 +29,56 @@ struct RoomIdentity: Codable, Equatable {
     var excludedIDs: [String] = []
 }
 
+/// A read-only summary of one physical part. The observations remain independently editable.
+struct ResolvedWidth: Codable, Equatable {
+    enum Status: String, Codable {
+        case measured, estimated, unknown, invalid, conflicting
+        case methodUnverified = "method_unverified"
+    }
+
+    static let conflictLabel = "Modstridende kontrolmål"
+    let status: Status
+    let value: Double?
+    let method: String?
+    let sourceID: String?
+    let unit: String
+
+    init(sources: [Part]) {
+        let measured = sources.filter { $0.widthState == .measured }
+        unit = "cm"
+        if Set(measured.compactMap(\.width)).count > 1 {
+            status = .conflicting
+            value = nil
+            method = nil
+            sourceID = nil
+            return
+        }
+        let source = measured.first ?? sources.first { $0.width != nil && $0.widthState != .invalid }
+            ?? sources.first { $0.width != nil }
+        status = source?.widthState ?? .unknown
+        value = source?.width
+        method = source?.widthSource
+        sourceID = source?.id
+    }
+
+    static func text(_ value: Double?) -> String {
+        value.map { $0.formatted(.number.locale(Locale(identifier: "da_DK"))) + " cm" } ?? "Ukendt"
+    }
+
+    var label: String {
+        switch status {
+        case .conflicting: Self.conflictLabel
+        case .invalid: "Ugyldig bredde"
+        default: Self.text(value)
+        }
+    }
+
+    func detail(includeSource: Bool) -> String {
+        if status == .unknown { return "Ikke målt" }
+        return [label, method, includeSource ? sourceID : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
 // Keep the evidence contract independent of mutable catalogue names and classifications.
 struct IdentitySource: Encodable {
     let id: String
@@ -85,6 +135,16 @@ extension Room {
             let members = sources(for: part.id)
             guard members.allSatisfy({ $0.plateAnswer == nil }) else { return nil }
             return members.first(where: \.asksForPlate)
+        }
+    }
+
+    var widthQuestions: [(partID: String, question: String)] {
+        parts.compactMap { part in
+            let members = sources(for: part.id)
+            let width = ResolvedWidth(sources: members)
+            if width.status == .conflicting { return (part.id, ResolvedWidth.conflictLabel + " · " + part.id) }
+            guard width.status != .measured, members.contains(where: { $0.requiresControlWidth == true }) else { return nil }
+            return (part.id, "Mangler kontrolmål · " + part.id)
         }
     }
 

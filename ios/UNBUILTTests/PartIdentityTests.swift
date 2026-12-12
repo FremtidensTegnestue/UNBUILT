@@ -64,7 +64,7 @@ final class PartIdentityTests: XCTestCase {
             return query.hit(main, in: Room(name: "Depot", parts: [main], identity: identity))
         }
         XCTAssertEqual(search()?.needsMeasurement, false)
-        XCTAssertEqual(search()?.widthDetail, "81 cm · Målt med målebånd")
+        XCTAssertEqual(search()?.widthDetail, "81 cm · Målt med målebånd · D-003")
         main.width = 80
         XCTAssertEqual(search()?.needsMeasurement, true)
         XCTAssertEqual(search()?.widthDetail, "Modstridende kontrolmål")
@@ -74,6 +74,37 @@ final class PartIdentityTests: XCTestCase {
         XCTAssertEqual(search()?.colorDetail, second.id + " · Hvid · Angivet af registrant")
         main.colorOverride = "Grøn"
         XCTAssertNil(search())
+    }
+
+    func testWhiteDoorThresholdExcludesHandlesAndInvalidOrInferredMeasurements() throws {
+        var parts = Fixtures.projects[0].rooms[1].parts
+        let handle = Part(id: "M-001", name: "Dørgreb", wall: "", position: "", kind: "Dørgreb",
+                          width: 84, widthSource: "Målt med laser", condition: "", colorOverride: "Hvid")
+        parts.append(handle)
+        for (index, method) in [Part.lidarWidthMethod, "Estimat · RoomPlan", "Anslået af registrant", "Ukendt"].enumerated() {
+            var candidate = parts[2]
+            candidate.id = "E-\(index)"
+            candidate.widthSource = method
+            parts.append(candidate)
+        }
+        let room = Room(name: "Vest", parts: parts)
+        let filter = SearchFilters("hvide døre over 80 cm")
+        let hits = parts.compactMap { filter.hit($0, in: room) }
+        XCTAssertEqual(hits.filter { !$0.needsMeasurement }.map(\.part.id), ["D-003"])
+        XCTAssertEqual(hits.filter(\.needsMeasurement).map(\.part.id), ["D-004", "E-0", "E-1", "E-2", "E-3"])
+        XCTAssertNotNil(SearchFilters("dørgreb").hit(handle, in: room))
+
+        var main = parts[0]
+        var linked = parts[2]
+        linked.widthSource = "Målt med laser"
+        for value in [Double.nan, .infinity, -1, 0] {
+            main.width = value
+            let identity = RoomIdentity(groups: [[main.id, linked.id]], linkedSources: [linked])
+            let room = Room(name: "Vest", parts: [main], identity: identity)
+            let hit = try XCTUnwrap(filter.hit(main, in: room))
+            XCTAssertFalse(hit.needsMeasurement)
+            XCTAssertEqual(hit.widthDetail, "81 cm · Målt med laser · D-003")
+        }
     }
 
     func testSearchResultIDsDistinguishTheSameSourceIDInTwoRooms() throws {

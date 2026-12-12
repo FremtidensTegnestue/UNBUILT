@@ -101,6 +101,41 @@ final class FeltbesoegTests: XCTestCase {
         XCTAssertFalse(app.buttons["part-R-015"].exists)
     }
 
+    func testModstridendeKontrolmaalKanRettesPaaDenValgteObservation() {
+        openReview()
+        menu("Mulig dublet")
+        tap("Samme")
+        tap("part-R-014")
+        let status = app.staticTexts["part-documentation-status"]
+        XCTAssertEqual(status.label, "Modstridende kontrolmål")
+        XCTAssertFalse(app.buttons["Markér dokumenteret"].exists)
+        tap("Ret kontrolmål")
+        XCTAssertTrue(app.buttons["R-015 · 120 cm · Målt med målebånd"].waitForExistence(timeout: 4))
+        capture("Kontrolmål fra begge observationer")
+        tap("R-014 · 81 cm · Målt med målebånd")
+        let width = app.textFields["Bredde i cm"]
+        XCTAssertTrue(width.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        XCTAssertEqual(width.value as? String, "81")
+        XCTAssertEqual(app.textFields["Navn"].value as? String, "Radiator ved døren")
+        tap("width-method")
+        tap("Anslået af registrant")
+        tap("Gem")
+        XCTAssertTrue(status.wait(for: \.label, toEqual: "Mangler nærfoto", timeout: 4))
+        let row = app.buttons.containing(.staticText, identifier: "Bredde").firstMatch
+        XCTAssertTrue(row.label.contains("120 cm"), row.label)
+        XCTAssertTrue(row.label.contains("Målt med målebånd · R-015"), row.label)
+        row.tap()
+        XCTAssertTrue(width.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        XCTAssertEqual(width.value as? String, "120")
+        XCTAssertEqual(app.textFields["Navn"].value as? String, "Radiator under vinduet")
+        tap("width-method")
+        tap("Målt med laser")
+        tap("Gem")
+        XCTAssertTrue(app.staticTexts["Målt med laser · R-015"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["81 cm · Anslået af registrant"].exists)
+        capture("Kontrolmål fra den anden observation")
+    }
+
     func testDokumentationMarkeresForEnDelOgGenfindesEfterGenstart() {
         openReview()
         let progress = app.staticTexts["room-documentation-progress"]

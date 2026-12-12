@@ -72,6 +72,7 @@ enum ArchiveNavigation {
         let schema = "unbuilt-part-passport/1"
         let roomID: UUID, roomName: String, canonicalID: String, name: String
         let aliases: [String], sources: [Source]
+        let resolvedWidth: ResolvedWidth?
         let documentationStatus: PartDocumentationStatus
         let identityAssessment: String?, humanIdentityStatus: String
         let identityDecisions: [PartDecision], openIdentityQuestions: [PartPair]
@@ -202,7 +203,8 @@ enum ArchiveNavigation {
                 let decisions = room.decisions.filter { ids.contains($0.pair.first) || ids.contains($0.pair.second) }
                 let confirmedPairs = decisions.contains { $0.answer == .same && ids.contains($0.pair.first) && ids.contains($0.pair.second) }
                 let passport = Passport(roomID: room.id, roomName: room.name, canonicalID: canonical, name: record.part.name,
-                                        aliases: aliases, sources: sources, documentationStatus: record.documentationStatus,
+                                        aliases: aliases, sources: sources, resolvedWidth: record.resolvedWidth,
+                                        documentationStatus: record.documentationStatus,
                                         identityAssessment: record.identityAssessment,
                                         humanIdentityStatus: confirmedPairs ? "see_confirmed_pairs" : "no_same_part_confirmation_recorded",
                                         identityDecisions: decisions,

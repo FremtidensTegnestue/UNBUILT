@@ -146,6 +146,77 @@ final class ExportTests: XCTestCase {
         return reports
     }
 
+    func testLinkedWidthsInDeliveryAndPassportsKeepBothSourcesAndOnlySettleAgreedControls() throws {
+        let motor = try LocalMotor(directory: directory)
+        func door(_ id: String, _ width: Double?, _ method: String) -> Part {
+            Part(id: id, name: "Dør", wall: "Vest", position: "", kind: "Dør", width: width,
+                 widthSource: method, condition: "Brugsspor", photo: "skolestue")
+        }
+        let primary = [door("M-001", 79, "Estimat · RoomPlan"), door("M-003", 80, "Målt med målebånd"),
+                       door("M-005", nil, Part.unspecifiedWidthMethod)]
+        let linked = ["M-002", "M-004", "M-006"].map { door($0, 81, "Målt med laser") }
+        let groups = zip(primary, linked).map { [$0.id, $1.id] }
+        let identity = RoomIdentity(groups: groups, linkedSources: linked)
+        let marks = primary.map { part in
+            DocumentationMark(partID: part.id, original: DocumentationPhoto(sourceID: part.id, example: "skolestue"),
+                              controlWidth: nil, plate: nil)
+        }
+        let room = Room(name: "Vest", parts: primary, identity: identity, documentationMarks: marks)
+        let project = Project(name: "Ejendom", rooms: [room])
+        let reports = try archivedReports(project, roomID: room.id, motor: motor, name: "Kontrolmål")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(reports.json.utf8)) as? [String: Any])
+        let exported = try XCTUnwrap((json["rooms"] as? [[String: Any]])?.first)
+        let records = try XCTUnwrap(exported["parts"] as? [[String: Any]])
+        XCTAssertEqual(records.count, 3)
+        let question = "Modstridende kontrolmål · M-003"
+        XCTAssertEqual(exported["openQuestions"] as? [String], [question])
+        XCTAssertTrue(reports.html.contains("<li>\(question)</li>"))
+        let guide = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/README.md") })
+        XCTAssertTrue(guide.content.contains(question))
+        let rows = reports.csv.components(separatedBy: "\r\n").map { $0.components(separatedBy: "\",\"") }
+        XCTAssertEqual(rows.count, 4)
+        for (main, other) in zip(primary, linked) {
+            let conflict = main.id == "M-003"
+            let record = try XCTUnwrap(records.first { ($0["part"] as? [String: Any])?["id"] as? String == main.id })
+            let summary = try XCTUnwrap(record["part"] as? [String: Any])
+            XCTAssertEqual(summary["width"] as? Double, conflict ? nil : 81)
+            let sources = try XCTUnwrap(record["sources"] as? [[String: Any]])
+            XCTAssertEqual(sources.compactMap { $0["id"] as? String }, [main.id, other.id])
+            XCTAssertEqual(sources.first?["width"] as? Double, main.width)
+            XCTAssertEqual(sources.first?["widthSource"] as? String, main.widthSource)
+            XCTAssertEqual(sources.last?["width"] as? Double, 81)
+            let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/\(main.id).json") })
+            let passport = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
+            XCTAssertEqual(passport["aliases"] as? [String], [other.id])
+            let raw = try XCTUnwrap(passport["sources"] as? [[String: Any]])
+            XCTAssertEqual((raw.first?["width"] as? [String: Any])?["value"] as? Double, main.width)
+            XCTAssertEqual((raw.last?["width"] as? [String: Any])?["value"] as? Double, 81)
+            for entry in [record, passport] {
+                let width = try XCTUnwrap(entry["resolvedWidth"] as? [String: Any])
+                XCTAssertEqual(width["status"] as? String, conflict ? "conflicting" : "measured")
+                XCTAssertEqual(width["value"] as? Double, conflict ? nil : 81)
+                XCTAssertEqual(width["sourceID"] as? String, conflict ? nil : other.id)
+                XCTAssertEqual(width["method"] as? String, conflict ? nil : "Målt med laser")
+                XCTAssertEqual(entry["documentationStatus"] as? String, conflict ? "conflicting_control_width" : "documented")
+            }
+            let row = try XCTUnwrap(rows.first { $0[2] == main.id })
+            func cell(_ field: String) throws -> String { row[try XCTUnwrap(rows[0].firstIndex(of: field))] }
+            XCTAssertEqual(try cell("Bredde (cm)"), conflict ? "" : "81.0")
+            XCTAssertEqual(try cell("Målemetode"), conflict ? "" : "Målt med laser")
+            XCTAssertEqual(try cell("Breddens kilde-ID"), conflict ? "" : other.id)
+            XCTAssertEqual(try cell("Åbne spørgsmål"), conflict ? question : "")
+            XCTAssertEqual(try cell("Uafklarede felter").contains("Modstridende kontrolmål"), conflict)
+            XCTAssertFalse(try cell("Uafklarede felter").contains("Bredde "))
+            let article = try XCTUnwrap(reports.html.components(separatedBy: "<article>").first {
+                $0.hasPrefix("<h3>Dør · \(main.id)</h3>")
+            })
+            let text = conflict ? "Modstridende kontrolmål" : "81 cm · Målt med laser · \(other.id)"
+            XCTAssertTrue(article.components(separatedBy: "<details>")[0].contains("<dt>Bredde</dt><dd>\(text)</dd>"))
+            XCTAssertTrue(article.contains("<summary>Kilderegistrering · \(main.id)</summary>"))
+            XCTAssertTrue(article.contains("<summary>Kilderegistrering · \(other.id)</summary>"))
+        }
+    }
+
     func testCSVQuestionsFollowExactPartIDsAndGroupedAliases() throws {
         let motor = try LocalMotor(directory: directory)
         let radiator = Part(id: "M-1000", name: "Radiator", wall: "Vest", position: "", kind: "Radiator",

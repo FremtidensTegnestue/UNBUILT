@@ -70,6 +70,54 @@ final class PartDocumentationTests: XCTestCase {
     }
 
     @MainActor
+    func testLinkedControlWidthKeepsItsProvenanceAndConflictsBlockExistingAndNewMarks() throws {
+        let first = Part(id: "M-001", name: "Dør", wall: "Vest", position: "", kind: "Dør",
+                         width: 78, widthSource: "Estimat · RoomPlan", condition: "", photo: "skolestue",
+                         requiresControlWidth: true)
+        let second = Part(id: "M-002", name: "Dør", wall: "Vest", position: "", kind: "Dør",
+                          width: 81, widthSource: "Målt med laser", condition: "")
+        let room = Room(name: "Gang", parts: [first, second], pair: [first.id, second.id], duplicateAnswer: .same)
+        let project = Project(name: "Ejendom", rooms: [room])
+        let motor = try seed(project)
+        var book = open(using: motor)
+        func current() throws -> Room { try XCTUnwrap(book.room(project.id, room.id)) }
+        func mark() -> Bool { book.setPartDocumented(true, projectID: project.id, roomID: room.id, partID: second.id) }
+
+        XCTAssertEqual(try documentation(book, project, room).statuses, [first.id: .readyToMark])
+        XCTAssertTrue(mark())
+        let control = try XCTUnwrap(current().documentationMarks?.first?.controlWidth)
+        XCTAssertEqual(control.sourceID, second.id)
+        XCTAssertEqual(control.method, "Målt med laser")
+        XCTAssertEqual(control.centimeters, 81)
+        XCTAssertEqual(try current().sources(for: first.id), [first, second])
+        XCTAssertTrue(try current().openQuestions.isEmpty)
+        XCTAssertTrue(book.updateRoom(project.id, room.id) { stored in
+            stored.changeSource(first.id) { $0.widthSource = "Målt med målebånd" }
+        })
+        book = open(using: motor)
+        let conflict = try documentation(book, project, room)
+        XCTAssertEqual(conflict.statuses[first.id]?.label, "Modstridende kontrolmål")
+        XCTAssertEqual(conflict.documentedCount, 0)
+        XCTAssertEqual(try current().openQuestions, ["Modstridende kontrolmål · M-001"])
+        XCTAssertFalse(mark())
+        XCTAssertTrue(book.updateRoom(project.id, room.id) { stored in
+            stored.changeSource(first.id) { $0.width = 81 }
+        })
+        XCTAssertEqual(try documentation(book, project, room).documentedCount, 1)
+        XCTAssertTrue(try current().openQuestions.isEmpty)
+        XCTAssertTrue(book.updateRoom(project.id, room.id) { stored in
+            stored.changeSource(second.id) { $0.widthSource = Part.unspecifiedWidthMethod }
+        })
+        XCTAssertEqual(try documentation(book, project, room).statuses, [first.id: .readyToMark])
+        XCTAssertTrue(book.updateRoom(project.id, room.id) { stored in
+            stored.changeSource(first.id) { $0.widthSource = "Anslået af registrant" }
+        })
+        XCTAssertEqual(try documentation(book, project, room).statuses, [first.id: .missingControlWidth])
+        XCTAssertEqual(try current().openQuestions, ["Mangler kontrolmål · M-001"])
+        XCTAssertFalse(mark())
+    }
+
+    @MainActor
     func testOriginalMeasuredWidthAndExplicitPlateEvidenceAreIndependent() throws {
         let photo = UUID(), nearPhoto = UUID(), nearOther = UUID(), surfaceCopy = UUID()
         let first = Part(id: "M-001", name: "Dør", wall: "Vest", position: "Ved trappen", kind: "Dør",

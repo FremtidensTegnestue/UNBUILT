@@ -44,13 +44,15 @@ struct Part: Codable, Identifiable, Hashable {
 
     var asksForPlate: Bool { needsPlate && plateAnswer == nil }
     var shortLocation: String { [wall, id].filter { !$0.isEmpty }.joined(separator: " · ") }
-    var widthText: String { width.map { $0.formatted(.number.locale(Locale(identifier: "da_DK"))) + " cm" } ?? "Ukendt" }
-    var widthStatus: String {
-        guard width != nil else { return "unknown" }
+    var widthText: String { ResolvedWidth.text(width) }
+    var widthStatus: String { widthState.rawValue }
+    var widthState: ResolvedWidth.Status {
+        guard let width else { return .unknown }
+        guard width.isFinite && width > 0 else { return .invalid }
         switch widthSource {
-        case "Målt med målebånd", "Målt med laser": return "measured"
-        case "Estimat · RoomPlan", Self.lidarWidthMethod, "Anslået af registrant": return "estimated"
-        default: return "method_unverified"
+        case "Målt med målebånd", "Målt med laser": return .measured
+        case "Estimat · RoomPlan", Self.lidarWidthMethod, "Anslået af registrant": return .estimated
+        default: return .methodUnverified
         }
     }
     var visibleColor: VisibleColor? {
@@ -93,6 +95,7 @@ struct Room: Identifiable, Codable {
     var previousTypes: [String: FormerType] = [:]
     var openQuestions: [String] {
         var result = plateQuestions.map { "Kan mærkepladen aflæses? · " + $0.id }
+        result += widthQuestions.map(\.question)
         for question in identity?.reviews ?? [] {
             result.append("Samme del? · " + question.display)
         }

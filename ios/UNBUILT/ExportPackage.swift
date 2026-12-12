@@ -43,6 +43,7 @@ enum ExportPackage {
     }
     struct Record: Codable {
         let part: Part
+        let resolvedWidth: ResolvedWidth?
         let mergedObservation: Part?
         let sources: [Part]
         let photos: [Photo]
@@ -201,9 +202,15 @@ enum ExportPackage {
             if sources.count < 2 { assessment = nil }
             else if confirmations.isEmpty { assessment = "Automatisk rumligt genfund" }
             else { assessment = "Samme del ifølge registranten: " + confirmations.map { $0.pair.display }.joined(separator: ", ") }
-            return Record(part: part, mergedObservation: sources.dropFirst().first, sources: sources, photos: photos, ocr: ocr,
+            let width = ResolvedWidth(sources: sources)
+            // Older readers use part.width. Keep that summary consistent and preserve all raw values in sources.
+            var summary = part
+            summary.width = width.value
+            summary.widthSource = width.method ?? Part.unspecifiedWidthMethod
+            return Record(part: summary, resolvedWidth: width,
+                          mergedObservation: sources.dropFirst().first, sources: sources, photos: photos, ocr: ocr,
                           surfaces: sources.map { SurfacePassport(source: $0, evidence: surfaces) },
-                          differingFields: room.differingFields(for: part.id), uncheckedFields: unchecked(sources),
+                          differingFields: room.differingFields(for: part.id), uncheckedFields: unchecked(sources, width: width),
                           identityAssessment: assessment, documentationStatus: status)
         }
         let pair = room.pair.count == 2 ? PartPair(room.pair[0], room.pair[1]) : nil
@@ -215,21 +222,29 @@ enum ExportPackage {
                           originals: evidence.photos, spatialFiles: evidence.files.filter { $0.hasPrefix("spatial/") })
     }
 
-    private static func unchecked(_ sources: [Part]) -> [String] {
+    private static func unchecked(_ sources: [Part], width: ResolvedWidth) -> [String] {
         let plateAnswered = sources.contains { $0.plateAnswer != nil }
-        return sources.flatMap { p -> [String] in
+        var unresolved = sources.flatMap { p -> [String] in
             var fields: [String] = []
             if p.kind.isEmpty || p.kind == "Ukendt" || p.typeSource.localizedCaseInsensitiveContains("forslag") {
                 fields.append("Type ikke bekræftet")
             }
-            if p.width == nil { fields.append("Bredde ikke målt") }
-            if p.widthStatus == "estimated" { fields.append("Bredde kun estimeret") }
-            if p.widthStatus == "method_unverified" { fields.append("Breddens målemetode er uafklaret") }
+            if width.status != .measured && width.status != .conflicting {
+                switch p.widthState {
+                case .unknown: fields.append("Bredde ikke målt")
+                case .estimated: fields.append("Bredde kun estimeret")
+                case .methodUnverified: fields.append("Breddens målemetode er uafklaret")
+                case .invalid: fields.append("Ugyldig bredde")
+                case .measured, .conflicting: break
+                }
+            }
             if p.surface?.value == nil { fields.append("Synlig overflade ikke fastlagt") }
             if p.condition.isEmpty || p.condition == "Ikke vurderet" { fields.append("Tilstand ikke vurderet") }
             if p.asksForPlate && !plateAnswered { fields.append("Mærkeplade ikke afklaret") }
             return fields.map { p.id + " · " + $0 }
         }
+        if width.status == .conflicting { unresolved.append(ResolvedWidth.conflictLabel) }
+        return unresolved
     }
 
     private static func answer(_ value: DuplicateAnswer) -> String {
@@ -246,6 +261,9 @@ enum ExportPackage {
             if let id = room.canonicalID(for: source.id) {
                 questions[id, default: []].append("Kan mærkepladen aflæses? · " + source.id)
             }
+        }
+        for item in room.widthQuestions {
+            questions[item.partID, default: []].append(item.question)
         }
         for review in room.identity?.reviews ?? [] {
             let ids = Set([review.first, review.second].compactMap { room.canonicalID(for: $0) })
@@ -275,7 +293,7 @@ enum ExportPackage {
 
     private static func csv(_ manifest: Manifest, rooms: [Room]) -> String {
         let columns = ["Projekt", "Rum", "Del-ID", "Navn", "Væg", "Placering", "Type", "Typekilde", "Bredde (cm)",
-                     "Målemetode", "Tilstand", "Note", "Mærkeplade", "Originalfotos", "Samlet med", "Dubletvurdering",
+                     "Målemetode", "Breddens kilde-ID", "Tilstand", "Note", "Mærkeplade", "Originalfotos", "Samlet med", "Dubletvurdering",
                      "Åbne spørgsmål", "Kilde-ID’er", "Forskelle", "Uafklarede felter", "Tekstforslag · OCR", "Registreret af", "Sammenhold af observationer",
                      "Synlig overflade", "Status for overflade", "Overfladens fotokilde og udsnit", "Beskrivelse af synlig overflade",
                      "Synlig farve og kilde", "LiDAR-estimat · bredde × højde (cm) og fotokilde", "Bekræftede billedforslag fra rumfoto",
@@ -307,7 +325,7 @@ enum ExportPackage {
                 let identification = [manifest.project, room.name, p.id, p.name, p.wall, p.position, p.kind, p.typeSource]
                 let width = csvQuote(p.width.map { String($0) } ?? "")
                 let details: [String] = [
-                    p.width == nil ? "" : p.widthSource, p.condition, p.note,
+                    p.width == nil ? "" : p.widthSource, record.resolvedWidth?.sourceID ?? "", p.condition, p.note,
                     plateAnswers.joined(separator: " | "), Set(record.photos.map(\.path)).sorted().joined(separator: " | "),
                     sourceIDs.dropFirst().joined(separator: " | "), decisions.map { $0.pair.display + " · " + answer($0.answer) }.joined(separator: " | "),
                     questions[p.id, default: []].joined(separator: " | "), sourceIDs.joined(separator: " | "), differences.joined(separator: " | "),
@@ -364,9 +382,9 @@ enum ExportPackage {
         guard !values.isEmpty else { return "" }
         return "<h4>\(escape(title))</h4><ul>" + values.map { "<li>\(escape($0))</li>" }.joined() + "</ul>"
     }
-    private static func sourceDetails(_ p: Part) -> String {
+    private static func sourceDetails(_ p: Part, width: String? = nil) -> String {
         let fields = [("Navn", p.name), ("Væg", p.wall), ("Placering", p.position), ("Type", p.kind + " · " + p.typeSource),
-                      ("Bredde", p.widthText + (p.width == nil ? "" : " · " + p.widthSource)), ("Tilstand", p.condition),
+                      ("Bredde", width ?? p.widthText + (p.width == nil ? "" : " · " + p.widthSource)), ("Tilstand", p.condition),
                       ("Synlig farve", p.visibleColor?.description ?? "Ukendt"),
                       ("Note", p.note), ("Mærkeplade · angivet af registrant", p.plateAnswer ?? ""),
                       ("Bekræftet billedforslag", p.photoConfirmation?.description ?? "")]
@@ -389,13 +407,14 @@ enum ExportPackage {
             for record in room.parts {
                 let p = record.part
                 document += "<article><h3>\(escape(p.name)) · \(escape(p.id))</h3>"
-                document += "<p><strong>\(escape(record.documentationLabel))</strong></p>" + sourceDetails(p)
+                let width = record.resolvedWidth?.detail(includeSource: record.sources.count > 1)
+                document += "<p><strong>\(escape(record.documentationLabel))</strong></p>" + sourceDetails(p, width: width)
                 if let assessment = record.identityAssessment { document += "<p>" + escape(assessment) + "</p>" }
                 document += list("Forskelle mellem kilder", record.differingFields.map { field in
                     field + ": " + record.sources.map { $0.id + " = " + sourceValue(field, $0) }.joined(separator: " / ")
                 })
                 document += list("Uafklarede felter", record.uncheckedFields)
-                for source in record.sources.dropFirst() {
+                for source in record.sources where record.sources.count > 1 {
                     document += "<details><summary>Kilderegistrering · \(escape(source.id))</summary>\(sourceDetails(source))</details>"
                 }
                 for source in record.sources {

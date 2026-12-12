@@ -35,7 +35,8 @@ struct PartView: View {
     @Environment(FieldBook.self) private var book
     @Environment(Navigation.self) private var navigation
     @Environment(\.dismiss) private var dismiss
-    @State private var edit = false
+    @State private var edit: Part?
+    @State private var chooseWidthSource = false
     @State private var surface = false
     @State private var photo: PhotoSelection?
     @State private var deletion: DeletionRequest?
@@ -44,7 +45,7 @@ struct PartView: View {
     private var isRepresentative: Bool { room.canonicalID(for: part.id) == part.id }
     private var cover: Part { part.photo == nil && isRepresentative ? sources.first { $0.photo != nil } ?? part : part }
     private var coverIsExample: Bool { cover.photo.map { !$0.hasPrefix("originals/") } == true }
-    private var editableWallPhotos: [MotorPhoto] {
+    private func editableWallPhotos(for part: Part) -> [MotorPhoto] {
         guard part.detection == nil, part.photoConfirmation == nil,
               part.photo?.hasPrefix("originals/") != false else { return [] }
         return PhotoJob.wallPhotos(in: book.photoJobs[room.id] ?? [])
@@ -57,7 +58,7 @@ struct PartView: View {
                 MoreMenu {
                     Button("Tag nærfoto") { navigation.push(.closeup(pid, room.id, part.id)) }
                     if cover.photo != nil { Button("Vis vægfoto") { openWallPhoto(cover) } }
-                    Button("Ret note") { edit = true }
+                    Button("Ret note") { edit = part }
                     if part.detection != nil || part.geometry != nil {
                         Button("Afvis forslag · " + part.id) {
                             if book.updateRoom(pid, room.id, { $0.excludeSource(part.id, excluded: true) }) { dismiss() }
@@ -129,6 +130,7 @@ struct PartView: View {
                         VStack(alignment: .leading) {
                             Text(source.id + " · " + source.name)
                             Text(source.typeSource).font(.caption)
+                            Text(ResolvedWidth(sources: [source]).detail(includeSource: false)).font(.caption)
                             if let color = source.visibleColor { Text(color.description).font(.caption) }
                             if source.id != part.id {
                                 Button("Vis registrering") { navigation.push(.part(pid, room.id, source.id)) }
@@ -146,8 +148,7 @@ struct PartView: View {
                 Divider()
             }
             VStack(spacing: 0) {
-                LineRow(title: "Bredde", value: part.widthText, bold: true,
-                        source: part.width == nil ? "Ikke målt" : part.widthSource, height: 71) { edit = true }
+                widthRow(visibleSources)
                 ForEach(visibleSources) { source in
                     if let ref = source.detection, let estimate = ref.detection.lidarFrontEstimate {
                         LineRow(title: "LiDAR-estimat", value: estimate.dimensions, bold: true,
@@ -158,14 +159,14 @@ struct PartView: View {
                         }
                     }
                 }
-                LineRow(title: "Type", value: part.kind, bold: true, source: part.typeSource, height: 71) { edit = true }
+                LineRow(title: "Type", value: part.kind, bold: true, source: part.typeSource, height: 71) { edit = part }
                 if let confirmation = part.photoConfirmation {
                     Text(confirmation.description).font(.footnote).foregroundStyle(Palette.secondary)
                 }
                 LineRow(title: "Synlig farve", value: part.visibleColor?.value ?? "Ukendt", bold: true,
-                        source: part.visibleColor?.origin.label) { edit = true }
-                LineRow(title: "Tilstand", value: part.condition, bold: true, height: 50) { edit = true }
-                if !part.note.isEmpty { LineRow(title: "Note", value: part.note, bold: true) { edit = true } }
+                        source: part.visibleColor?.origin.label) { edit = part }
+                LineRow(title: "Tilstand", value: part.condition, bold: true, height: 50) { edit = part }
+                if !part.note.isEmpty { LineRow(title: "Note", value: part.note, bold: true) { edit = part } }
                 ForEach((book.photoJobs[room.id] ?? []).filter { job in
                     guard let owner = job.photo.partID else { return false }
                     return job.task == PhotoAnalysis.ocrTask.task && (owner == part.id || (isRepresentative && room.canonicalID(for: owner) == part.id))
@@ -187,15 +188,20 @@ struct PartView: View {
                     }
                 }
                 if let answer = part.plateAnswer {
-                    LineRow(title: "Mærkeplade", value: answer, bold: true, source: "Angivet af registrant") { edit = true }
+                    LineRow(title: "Mærkeplade", value: answer, bold: true, source: "Angivet af registrant") { edit = part }
                 }
             }.padding(.horizontal, 6)
-        } footer: { ActionButton("Ret") { edit = true } }
+        } footer: { ActionButton("Ret") { edit = part } }
         .sheet(isPresented: $surface) { SurfaceSheet(pid: pid, room: room, part: part) }
-        .sheet(isPresented: $edit) {
-            PartEditor(room: room.name, part: part, creating: false, wallPhotos: editableWallPhotos) { updated in
+        .confirmationDialog("Vælg det kontrolmål, du vil rette", isPresented: $chooseWidthSource, titleVisibility: .visible) {
+            ForEach(sources.filter { $0.widthState == .measured }) { source in
+                Button(source.id + " · " + source.widthText + " · " + source.widthSource) { edit = source }
+            }
+        }
+        .sheet(item: $edit) { source in
+            PartEditor(room: room.name, part: source, creating: false, wallPhotos: editableWallPhotos(for: source)) { updated in
                 let saved = book.updateRoom(pid, room.id) { stored in
-                    if updated.kind != part.kind { stored.previousTypes.removeValue(forKey: updated.id) }
+                    if updated.kind != source.kind { stored.previousTypes.removeValue(forKey: updated.id) }
                     stored.changeSource(updated.id) { previous in
                         var revised = updated
                         if updated.plateAnswer != previous.plateAnswer { revised.plateConfirmationPhotoID = nil }
@@ -209,19 +215,33 @@ struct PartView: View {
         .fullScreenCover(item: $photo) { selection in PhotoView(photo: selection) }
     }
 
+    private func widthRow(_ visibleSources: [Part]) -> some View {
+        let width = ResolvedWidth(sources: visibleSources)
+        let source = visibleSources.first { $0.id == width.sourceID }
+        let origin = [width.method, visibleSources.count > 1 ? width.sourceID : nil].compactMap { $0 }
+        let hint = width.status == .conflicting ? "Vælg observation" : "Ikke målt"
+        return LineRow(title: "Bredde", value: width.label, bold: true,
+                       source: origin.isEmpty ? hint : origin.joined(separator: " · "), height: 71) {
+            if width.status == .conflicting { chooseWidthSource = true }
+            else { edit = source ?? part }
+        }
+    }
+
     private func documentationControls(_ status: PartDocumentationStatus, plateChecks: [Part]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(status.label).font(.headline).accessibilityLabel(status.accessibilityLabel)
                 .accessibilityIdentifier("part-documentation-status")
             switch status {
             case .missingPhoto:
-                if editableWallPhotos.isEmpty {
+                if editableWallPhotos(for: part).isEmpty {
                     ActionButton("Åbn rumregistrering", .outline) { navigation.push(.scan(pid, room.id)) }
                 } else {
-                    ActionButton("Tilknyt vægfoto", .outline) { edit = true }
+                    ActionButton("Tilknyt vægfoto", .outline) { edit = part }
                 }
             case .missingControlWidth:
-                ActionButton("Angiv kontrolmål", .outline) { edit = true }
+                ActionButton("Angiv kontrolmål", .outline) { edit = part }
+            case .conflictingControlWidth:
+                ActionButton("Ret kontrolmål", .outline) { chooseWidthSource = true }
             case .missingCloseup:
                 ActionButton("Tag nærfoto", .outline) {
                     let requested = plateChecks.first { question in sources.contains { $0.id == question.id } }

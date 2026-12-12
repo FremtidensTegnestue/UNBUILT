@@ -3,6 +3,7 @@ import Foundation
 enum PartDocumentationStatus: String, Codable {
     case missingPhoto = "missing_photo"
     case missingControlWidth = "missing_control_width"
+    case conflictingControlWidth = "conflicting_control_width"
     case missingCloseup = "missing_closeup"
     case readyToMark = "ready_to_mark"
     case documented
@@ -11,6 +12,7 @@ enum PartDocumentationStatus: String, Codable {
         switch self {
         case .missingPhoto: "Mangler foto"
         case .missingControlWidth: "Mangler kontrolmål"
+        case .conflictingControlWidth: ResolvedWidth.conflictLabel
         case .missingCloseup: "Mangler nærfoto"
         case .readyToMark: "Klar til at markere"
         case .documented: "✓ Dokumenteret"
@@ -107,7 +109,8 @@ private struct DocumentationPhotos {
 private struct DocumentationEvidence {
     let sourceIDs: Set<String>
     let originals: [DocumentationPhoto]
-    let widths: [DocumentationMark.ControlWidth]
+    let width: ResolvedWidth
+    let controls: [DocumentationMark.ControlWidth]
     let plateEvidence: [DocumentationMark.Plate]
     let requiresWidth: Bool
     let plateRequest: Part?
@@ -116,8 +119,10 @@ private struct DocumentationEvidence {
         sourceIDs = Set(sources.map(\.id))
         requiresWidth = sources.contains { $0.requiresControlWidth == true }
         plateRequest = sources.first(where: \.needsPlate)
-        widths = sources.compactMap { source in
-            guard let width = source.width, width.isFinite, width > 0, source.widthStatus == "measured" else { return nil }
+        width = ResolvedWidth(sources: sources)
+        // A saved mark can cite any agreeing source, even if the representative later changes.
+        controls = sources.compactMap { source in
+            guard let width = source.width, source.widthState == .measured else { return nil }
             return .init(sourceID: source.id, centimeters: width, method: source.widthSource)
         }
 
@@ -133,12 +138,13 @@ private struct DocumentationEvidence {
     var outstandingPlate: Part? { plateEvidence.isEmpty ? plateRequest : nil }
 
     func status(marks: [DocumentationMark]) -> PartDocumentationStatus {
+        if width.status == .conflicting { return .conflictingControlWidth }
         if originals.isEmpty { return .missingPhoto }
-        if requiresWidth && widths.isEmpty { return .missingControlWidth }
+        if requiresWidth && width.status != .measured { return .missingControlWidth }
         if outstandingPlate != nil { return .missingCloseup }
         let marked = marks.contains { mark in
             sourceIDs.contains(mark.partID) && originals.contains(mark.original) &&
-                (mark.controlWidth.map(widths.contains) ?? !requiresWidth) &&
+                (mark.controlWidth.map(controls.contains) ?? !requiresWidth) &&
                 (mark.plate.map(plateEvidence.contains) ?? (plateRequest == nil))
         }
         return marked ? .documented : .readyToMark
@@ -147,7 +153,7 @@ private struct DocumentationEvidence {
     func mark(partID: String) -> DocumentationMark? {
         guard status(marks: []) == .readyToMark, let original = originals.first else { return nil }
         return DocumentationMark(partID: partID, original: original,
-                                 controlWidth: requiresWidth ? widths.first : nil,
+                                 controlWidth: requiresWidth ? controls.first : nil,
                                  plate: plateRequest != nil ? plateEvidence.first : nil)
     }
 }
