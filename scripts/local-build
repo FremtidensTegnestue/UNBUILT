@@ -19,6 +19,7 @@ REPO = Path(__file__).resolve().parents[1]
 STORE = Path.home() / 'Library/Application Support/UNBUILT/DiskBudget'
 LIMIT = 8 * 1024**3
 CHECKOUT = hashlib.sha256(os.fsencode(REPO)).hexdigest()[:16]
+APP_ID = 'dk.fremtidenstegnestue.unbuilt'
 
 
 def fail(message):
@@ -150,33 +151,77 @@ def phase():
     bounded(root, Path(os.environ['PROJECT_TEMP_DIR']) / 'rust')
 
 
-def simulator(sim_volume, env, create):
+def clean_coreml_cache(sim, udid):
+    # Container UUIDs can change on install. Verify ownership even when the
+    # simulator is shut down, without starting it or launching the app.
+    apps = sim / 'Devices' / udid / 'data/Containers/Data/Application'
+    if bounded(sim, apps) != apps:
+        fail('unexpected simulator application directory')
+    matches = list(apps.glob(f'*/Library/Caches/{APP_ID}/com.apple.e5rt.e5bundlecache'))
+    if not matches:
+        return
+    if len(matches) != 1:
+        fail('ambiguous UNBUILT Core ML cache')
+    cache = matches[0]
+    container = cache.parents[3]
+    metadata = container / '.com.apple.mobile_container_manager.metadata.plist'
+    if (str(uuid.UUID(container.name)).upper() != container.name or
+            bounded(sim, cache) != cache or bounded(sim, metadata) != metadata):
+        fail('unexpected UNBUILT Core ML cache location')
+    owner = plistlib.loads(metadata.read_bytes())
+    if not isinstance(owner, dict) or owner.get('MCMMetadataIdentifier') != APP_ID:
+        fail('unexpected Core ML cache owner')
+    device = sim.stat().st_dev
+    if any(p.is_symlink() or p.stat().st_dev != device for p in cache.rglob('*')):
+        fail('unsafe entry in UNBUILT Core ML cache')
+
+    processes = subprocess.check_output(['/bin/ps', '-A', '-o', 'comm='], timeout=5)
+    busy = ('UNBUILT', 'UNBUILTUITests-Runner', 'xctest', 'xcodebuild')
+    if any(Path(p.strip()).name in busy for p in os.fsdecode(processes).splitlines()):
+        fail('app or test in progress. Leaving Core ML cache intact.')
+    opened = subprocess.run(['/usr/sbin/lsof', '-nP', '-Fp', '+D', cache], capture_output=True, timeout=10)
+    if opened.returncode != 1 or opened.stdout or opened.stderr:
+        fail('could not verify that the UNBUILT Core ML cache is idle')
+    shutil.rmtree(cache)
+    print('UNBUILT: removed simulator Core ML cache', flush=True)
+
+
+def try_clean_coreml_cache(sim, udid):
+    # Cleanup must not change the test result or hide a test failure.
+    try:
+        clean_coreml_cache(sim, udid)
+    except (SystemExit, Exception) as error:
+        print(f'warning: Core ML cleanup deferred ({error}). Retry scripts/local-build clean-coreml-cache.',
+              file=sys.stderr)
+
+
+def simulator(sim_volume, env, action):
+    if (sim_volume / 'Devices').is_symlink():
+        fail('unexpected simulator device set')
     devices = directory(sim_volume, sim_volume / 'Devices')
     cmd = ['/usr/bin/xcrun', 'simctl', '--set', str(devices)]
     def listed():
         data = json.loads(subprocess.check_output([*cmd, 'list', '-j', 'devices', 'available'], env=env))
         return [d for group in data['devices'].values() for d in group if d['name'] == 'UNBUILT']
-    # One named device per user, shared by worktrees.
-    with (sim_volume / '.device-lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    rows = listed()
+    if not rows and action in ('shutdown', 'delete-simulator', 'clean-coreml-cache'):
+        return cmd, None
+    if not rows:
+        subprocess.run([*cmd, 'create', 'UNBUILT', 'iPhone 17'], check=True, stdout=subprocess.DEVNULL, env=env)
         rows = listed()
-        if not rows and not create:
-            return cmd, None
-        if not rows:
-            subprocess.run([*cmd, 'create', 'UNBUILT', 'iPhone 17'], check=True, stdout=subprocess.DEVNULL, env=env)
-            rows = listed()
-        if len(rows) != 1:
-            fail('expected one available UNBUILT device in the private device set')
-        device = rows[0]
-        udid = str(uuid.UUID(device['udid'])).upper()
-        if bounded(sim_volume, device['dataPath']) != devices / udid / 'data':
-            fail('unexpected simulator data path')
+    if len(rows) != 1:
+        fail('expected one available UNBUILT device in the private device set')
+    device = rows[0]
+    udid = str(uuid.UUID(device['udid'])).upper()
+    if bounded(sim_volume, device['dataPath']) != devices / udid / 'data':
+        fail('unexpected simulator data path')
+    if action != 'clean-coreml-cache':
         log = Path(device['logPath'])
         if log != Path.home() / 'Library/Logs/CoreSimulator' / udid:
             fail(f'unexpected simulator log location {log}')
         log.parent.mkdir(parents=True, exist_ok=True)
         managed_link(log, directory(sim_volume, sim_volume / 'Logs' / udid))
-        return cmd, udid
+    return cmd, udid
 
 
 def xcode(root, env, action, destination, options):
@@ -195,7 +240,8 @@ def xcode(root, env, action, destination, options):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='command', required=True)
-    for name in ('status', 'cargo-test', 'build', 'run', 'simulator', 'shutdown', 'delete-simulator', 'shell', 'phase'):
+    for name in ('status', 'cargo-test', 'build', 'run', 'simulator', 'shutdown', 'delete-simulator',
+                 'clean-coreml-cache', 'shell', 'phase'):
         sub.add_parser(name)
     for name in ('test', 'device-test', 'device-build'):
         cmd = sub.add_parser(name)
@@ -236,7 +282,20 @@ def main():
     if args.command == 'status':
         subprocess.run(['/bin/df', '-h', build, sim], check=True)
         return
-    cmd, udid = simulator(sim, env, create=args.command not in ('shutdown', 'delete-simulator'))
+    # Keep the shared device locked through tests and cleanup across worktrees.
+    lock_path = sim / '.device-lock'
+    if lock_path.is_symlink():
+        fail('unexpected simulator lock path')
+    with lock_path.open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            fail('another command is using the UNBUILT simulator')
+        use_simulator(args, build, env, sim)
+
+
+def use_simulator(args, build, env, sim):
+    cmd, udid = simulator(sim, env, args.command)
     if udid is None:
         return
     if args.command == 'simulator':
@@ -251,21 +310,27 @@ def main():
             log.unlink()
         if target.is_dir():
             shutil.rmtree(target)
+    elif args.command == 'clean-coreml-cache':
+        clean_coreml_cache(sim, udid)
     elif args.command == 'test':
         # If Xcode stops supporting this per-process preference, the exact private
         # UDID still prevents selection of a default-set simulator.
-        xcode(build, env, 'test', f'platform=iOS Simulator,id={udid}',
-              [f'-DVTSimulatorSetLocation={sim}/Devices', '-destination-timeout', '5', *[f'-only-testing:{case}' for case in args.only]])
+        try_clean_coreml_cache(sim, udid)
+        try:
+            xcode(build, env, 'test', f'platform=iOS Simulator,id={udid}',
+                  [f'-DVTSimulatorSetLocation={sim}/Devices', '-destination-timeout', '5', *[f'-only-testing:{case}' for case in args.only]])
+        finally:
+            try_clean_coreml_cache(sim, udid)
     elif args.command == 'run':
         derived = xcode(build, env, 'build', 'generic/platform=iOS Simulator', [f'ARCHS={platform.machine()}'])
         app = bounded(build, derived / 'Build/Products/Debug-iphonesimulator/UNBUILT.app')
         for action in (['bootstatus', udid, '-b'], ['install', udid, app],
-                       ['launch', udid, 'dk.fremtidenstegnestue.unbuilt']):
+                       ['launch', udid, APP_ID]):
             subprocess.run([*cmd, *action], check=True, env=env)
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         fail(error)

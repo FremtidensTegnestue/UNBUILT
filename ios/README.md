@@ -20,12 +20,15 @@ Kør følgende fra repo-roden. Første kørsel opretter APFS-diskbilleder efter 
 | Kør Rust-test | `scripts/local-build cargo-test` |
 | Kør Swift- og UI-test | `scripts/local-build test` |
 | Vælg en testklasse | `scripts/local-build test --only UNBUILTTests/LocalMotorTests` |
+| Ryd appens Core ML-cache på simulatoren | `scripts/local-build clean-coreml-cache` |
 | Byg signeret Release til iPhone | `scripts/local-build device-build "$PHONE_UDID" "$SIGNING_TEAM"` |
 | Sluk projektets simulator | `scripts/local-build shutdown` |
 | Slet projektets simulator med apps og data | `scripts/local-build delete-simulator` |
 | Åbn en shell til midlertidigt arbejde | `scripts/local-build shell` |
 
 Shellen bruger `$TMPDIR` på byggedisken. Brug `mktemp -d "${TMPDIR%/}/job.XXXXXX"` til en ny arbejdsmappe. `exit` afslutter shellen. Sandkassen forhindrer direkte skrivning til f.eks. `/tmp`, Downloads og kildekoden. Gem ønskede resultater fra den almindelige shell efter kørslen. Xcode bruger diskbilledet til DerivedData, Rust-arkiver, modulcacher og `.xcresult`. Test bruger projektets private enhedssæt og én simulator ad gangen. Appen kan læses og redigeres i Xcode. Start builds og test med kommandoerne i tabellen.
+
+`test` forsøger at rydde UNBUILTs gendannelige Core ML-cache på projektets simulator før og efter testen, også ved fejl. Fotos og databaser bevares. Hvis appen, en test eller et Xcode-build kører, eller cachen er i brug, udsættes oprydningen med en advarsel. Testresultatet ændres ikke. Kør `scripts/local-build clean-coreml-cache` igen, når alt er afsluttet. Kommandoen afviser at rydde en optaget cache.
 
 Simulatorens installerede iOS-runtime, SDK’er og Rust-værktøjskæder er fælles systeminstallationer. De to grænser gælder for projektets arbejdsvolumener. Xcode og Apple-hjælpeprocesser kan desuden bruge macOS’ fælles midlertidige katalog til interne filer. Cargo får efter første opsætning et link fra en ledig `motor/target` til byggedisken. En eksisterende mappe bevares. Andre terminaler og programmer har deres normale adgang til Mac’en. Xcode kan skrive lidt metadata, før en direkte GUI-kørsel når projektets kontrol.
 

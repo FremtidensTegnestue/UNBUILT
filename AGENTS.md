@@ -2,6 +2,9 @@
 
 On macOS run project builds, tests and simulator work through `scripts/local-build` from the checkout root. Use `scripts/local-build shell` for ad hoc Cargo, model tools, downloads and temporary exports. In that shell create jobs with `mktemp -d "${TMPDIR%/}/job.XXXXXX"`. Save desired results before clearing a job. If a volume is full or a sandbox write is denied, use `status` and inspect the managed directories. Preserve existing work and use the documented cleanup procedure. Raw `cargo`, `xcodebuild`, `simctl`, GUI Run/Test, `/tmp` and Downloads bypass project routing. The two 8 GiB limits are shared across worktrees. [Commands and scope](ios/README.md#diskplads-til-lokal-udvikling)
 
+Always save required results, then remove this task's own completed temporary jobs and redundant test artifacts.
+Use `scripts/local-build status` to check space and `scripts/local-build clean-coreml-cache` to clear any remaining idle simulator model cache. Preserve app data and other jobs.
+
 <!-- OPENWIKI:START -->
 
 ## OpenWiki
