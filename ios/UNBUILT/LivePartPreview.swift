@@ -309,6 +309,14 @@ final class LivePartPreview: ObservableObject {
         render(displayed, resolve: true, allowNewTracks: false)
     }
 
+    func avoidCameraControls(_ rects: [CGRect]) {
+        guard overlay.excludedLabelRects != rects else { return }
+        overlay.excludedLabelRects = rects
+        guard let displayed else { return }
+        guard displayed.stillMatches(displayed, now: now()) else { invalidate(); return }
+        render(displayed, resolve: false, allowNewTracks: false)
+    }
+
     func setMissingOnly(_ value: Bool) {
         refreshPreferences()
         checklist?.missingOnly = value
@@ -542,6 +550,7 @@ final class LivePartOverlay: UIView {
     }
 
     private var marks: [Mark] = []
+    fileprivate var excludedLabelRects: [CGRect] = []
     private var frameInfo: LivePartFrame?
     private var font: UIFont { .preferredFont(forTextStyle: .caption1) }
 
@@ -588,7 +597,8 @@ final class LivePartOverlay: UIView {
             let positions = [box.minY, box.maxY - height, box.midY - height / 2]
             let candidates = positions.map { CGRect(x: x, y: min(max(2, $0), viewport.maxY - height - 2), width: width, height: height) }
             guard let label = candidates.first(where: { candidate in
-                !marks.contains { $0.label.insetBy(dx: -3, dy: -3).intersects(candidate) }
+                let padded = candidate.insetBy(dx: -3, dy: -3)
+                return !excludedLabelRects.contains { $0.intersects(padded) } && !marks.contains { $0.label.intersects(padded) }
             }) else { continue }
             marks.append(Mark(part: part, label: label))
         }

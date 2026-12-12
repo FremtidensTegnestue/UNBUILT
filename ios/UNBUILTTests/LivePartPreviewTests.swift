@@ -161,6 +161,20 @@ final class LivePartPreviewTests: XCTestCase {
         }
         let sparse = LivePartOverlay()
         XCTAssertNil(sparse.show([parts[0]], frame: roomFrame))
+
+        var time = 1.0
+        let camera = LivePartPreview(defaults: try settings(), now: { time })
+        camera.refresh(photoFrame, analyze: { [parts[0]] }, currentFrame: { photoFrame })
+        try await waitUntil { camera.overlay.accessibilityValue == "Stol" }
+        camera.avoidCameraControls([CGRect(x: 0, y: 0, width: 120, height: 10)])
+        XCTAssertEqual(camera.overlay.accessibilityValue, "Stol") // Alternate placement.
+        camera.avoidCameraControls([CGRect(x: 0, y: 0, width: 120, height: 90)])
+        XCTAssertFalse(camera.overlay.isAccessibilityElement)
+        XCTAssertEqual(camera.overflow?.names, ["Stol"])
+        time += 1
+        camera.avoidCameraControls([])
+        XCTAssertNil(camera.overflow)
+        XCTAssertNil(camera.displayed)
     }
 
     func testSingleFlightVisibilityPersistenceAndStaleResults() async throws {
@@ -1096,6 +1110,7 @@ private final class ReplayPhotoCamera: PhotoCameraDevice {
     private var receiver: PhotoCameraFrames?
     private var sample: CMSampleBuffer?
     private var shots = 0
+    private var sessions = 0
     private var pendingDelivery: ((Result<Data, Error>) -> Void)?
 
     init(original: Data, videoAvailable: Bool = true, delaysPhoto: Bool = false) {
@@ -1105,8 +1120,12 @@ private final class ReplayPhotoCamera: PhotoCameraDevice {
     }
     var receivedFrames: Bool { lock.withLock { receiver != nil } }
     var captures: Int { lock.withLock { shots } }
+    var starts: Int { lock.withLock { sessions } }
 
-    func start(roomSuggestions: Bool) throws -> Bool { roomSuggestions && videoAvailable }
+    func start(roomSuggestions: Bool) throws -> Bool {
+        lock.withLock { sessions += 1 }
+        return roomSuggestions && videoAvailable
+    }
     func deliverFrames(to receiver: PhotoCameraFrames?) { lock.withLock { self.receiver = receiver } }
 
     func point(at sample: CMSampleBuffer?) { lock.withLock { self.sample = sample } }
@@ -1127,12 +1146,13 @@ private final class ReplayPhotoCamera: PhotoCameraDevice {
         if !delaysPhoto { completion(.success(original)) }
     }
 
-    func deliverPendingPhoto(_ result: Result<Data, Error>) {
+    func deliverPendingPhoto(_ result: Result<Data, Error>, duplicate: Bool = false) {
         let completion = lock.withLock {
             defer { pendingDelivery = nil }
             return pendingDelivery
         }
         completion?(result)
+        if duplicate { completion?(result) }
     }
 }
 
@@ -1176,6 +1196,172 @@ final class PhotoViewfinderTests: XCTestCase {
         let window = try replayWindow(controller)
         let shutter = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? UIButton }.first { $0.currentTitle == "Tag foto" })
         return (window, shutter)
+    }
+
+    private func photoStatus(_ controller: CameraController) throws -> UILabel {
+        try XCTUnwrap(controller.view.subviews.flatMap(\.subviews).compactMap { $0 as? UILabel }
+            .first { $0.accessibilityIdentifier == "room-photo-status" })
+    }
+
+    func testThreeRoomPhotosInOneSessionWhileAnalysisWaits() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let originals = try ["radiator-door", "radiator-window", "music-room"].map {
+            try Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: $0, withExtension: "jpg")))
+        }
+        let roomID: UUID
+        var ids: [UUID] = []
+        weak var firstMotor: LocalMotor?
+        do {
+            let first = AsyncStream<Void>.makeStream(), second = AsyncStream<Void>.makeStream()
+            defer { first.continuation.finish(); second.continuation.finish() }
+            let book = FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil) { job, motor in
+                let bytes = try Data(contentsOf: motor.assetURL(for: job.photo.assetPath))
+                if bytes == originals[0] {
+                    for await _ in first.stream { break }
+                } else if bytes == originals[1] {
+                    for await _ in second.stream { break }
+                }
+                return try MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [Detection]())
+            }
+            firstMotor = book.motor
+            let projectID = try XCTUnwrap(book.projects.last?.id)
+            roomID = try XCTUnwrap(book.startRoom(projectID))
+            let camera = ReplayPhotoCamera(original: Data(), delaysPhoto: true)
+            let live = try replayPreview()
+            var finishes = 0
+            let controller = CameraController(camera: camera, liveParts: live, roomID: roomID,
+                                              closeOnInterruption: true, saveRoomPhoto: { [weak book] photo in
+                let book = try XCTUnwrap(book)
+                ids.append(photo.id)
+                try await book.ingest(photo.bytes, photoID: photo.id, projectID: projectID, roomID: roomID,
+                                      metadata: photo.metadata, depthSidecar: photo.depthSidecar)
+            }) { result in
+                XCTAssertNil(result)
+                finishes += 1
+            }
+            let (window, shutter) = try open(controller)
+            defer { window.isHidden = true }
+            try await waitFor { camera.receivedFrames && shutter.isEnabled }
+            let status = try photoStatus(controller)
+            let exit = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? UIButton }.first { $0.currentTitle == "Annuller" })
+            for (index, bytes) in originals.enumerated() {
+                shutter.sendActions(for: .touchUpInside)
+                shutter.sendActions(for: .touchUpInside)
+                try await waitFor { camera.captures == index + 1 }
+                XCTAssertFalse(exit.isEnabled)
+                XCTAssertEqual(status.text, "Gemmer foto …")
+                camera.deliverPendingPhoto(.success(bytes), duplicate: true)
+                try await waitFor { shutter.isEnabled && ids.count == index + 1 }
+                XCTAssertEqual(status.text, index == 0 ? "1 foto gemt" : "\(index + 1) fotos gemt")
+                XCTAssertEqual(exit.currentTitle, "Færdig")
+                XCTAssertTrue(camera.receivedFrames)
+                XCTAssertEqual(finishes, 0)
+            }
+            XCTAssertEqual(camera.starts, 1)
+            XCTAssertEqual(Set(ids).count, 3)
+            XCTAssertEqual(book.photoJobs[roomID]?.map(\.state), [.running, .running, .pending])
+
+            // Replay the final wall through the live video path while stored-photo analysis is held.
+            let image = try XCTUnwrap(UIImage(data: originals[2]))
+            let backing = UIImageView(image: image)
+            backing.frame = controller.view.bounds
+            backing.contentMode = .scaleAspectFill
+            backing.clipsToBounds = true
+            controller.view.insertSubview(backing, belowSubview: live.overlay)
+            camera.point(at: try sample(XCTUnwrap(image.cgImage)))
+            let stream = Task { try await camera.replay() }
+            defer { stream.cancel() }
+            try await waitFor({ live.overlay.accessibilityValue?.contains("Radiator") == true }, timeout: 45)
+            let screenshot = UIGraphicsImageRenderer(size: controller.view.bounds.size).image { _ in
+                controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
+            }
+            let proof = XCTAttachment(image: screenshot)
+            proof.name = "Rumkamera – tre fotos gemt med aktive billedforslag"
+            proof.lifetime = .keepAlways
+            add(proof)
+            exit.sendActions(for: .touchUpInside)
+            exit.sendActions(for: .touchUpInside)
+            shutter.sendActions(for: .touchUpInside)
+            try await waitFor { !camera.receivedFrames }
+            XCTAssertEqual(finishes, 1)
+            XCTAssertEqual(camera.captures, 3)
+            first.continuation.finish()
+            second.continuation.finish()
+            try await book.resumePhotos()
+        }
+        // The motor holds an exclusive catalogue lock until the prior session is gone.
+        try await waitFor { firstMotor == nil }
+        let reopened = FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
+        XCTAssertNil(reopened.storageError)
+        let jobs = try XCTUnwrap(reopened.photoJobs[roomID])
+        XCTAssertEqual(jobs.map(\.photo.id), ids)
+        let motor = try XCTUnwrap(reopened.motor)
+        XCTAssertEqual(try jobs.map { try Data(contentsOf: motor.assetURL(for: $0.photo.assetPath)) }, originals)
+    }
+
+    func testRoomSaveRetriesSelectedBytesAfterInterruptionWithoutAnotherShutter() async throws {
+        let original = Data([4, 5, 6])
+        for closeOnInterruption in [false, true] {
+            let camera = ReplayPhotoCamera(original: original, delaysPhoto: true)
+            var attempts: [AcquiredPhoto] = []
+            var finishes = 0
+            let controller = CameraController(camera: camera, liveParts: try replayPreview(), roomID: UUID(),
+                                              closeOnInterruption: closeOnInterruption, saveRoomPhoto: { photo in
+                attempts.append(photo)
+                if attempts.count == 1 { throw MotorError("Ikke nok plads.") }
+            }) { result in
+                XCTAssertNil(result)
+                finishes += 1
+            }
+            let (window, shutter) = try open(controller)
+            defer { window.isHidden = true }
+            let status = try photoStatus(controller)
+            try await waitFor { shutter.isEnabled }
+            shutter.sendActions(for: .touchUpInside)
+            try await waitFor { camera.captures == 1 }
+            NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+            NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+            camera.deliverPendingPhoto(.success(original), duplicate: true)
+            try await waitFor { shutter.currentTitle == "Gem igen" && shutter.isEnabled }
+            XCTAssertTrue(status.text?.contains("Ikke nok plads.") == true)
+            XCTAssertFalse(status.text?.contains("gemt") == true)
+            XCTAssertEqual(finishes, 0)
+            XCTAssertEqual(attempts.count, 1)
+            shutter.sendActions(for: .touchUpInside)
+            try await waitFor { status.text == "1 foto gemt" }
+            XCTAssertEqual(attempts.map(\.bytes), [original, original])
+            XCTAssertEqual(attempts.first?.id, attempts.last?.id)
+            XCTAssertEqual(attempts.first?.metadata, attempts.last?.metadata)
+            XCTAssertEqual(camera.captures, 1)
+            if !closeOnInterruption {
+                try await waitFor { shutter.isEnabled && camera.receivedFrames }
+                XCTAssertEqual(finishes, 0)
+                let exit = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? UIButton }.first { $0.currentTitle == "Færdig" })
+                exit.sendActions(for: .touchUpInside)
+            }
+            XCTAssertEqual(finishes, 1)
+            XCTAssertFalse(shutter.isEnabled)
+        }
+    }
+
+    func testCloseupReturnsOnePhotoForApprovalWithoutSavingIt() async throws {
+        let original = Data([1, 2, 3])
+        let camera = ReplayPhotoCamera(original: original)
+        var delivered: [Data] = []
+        let controller = CameraController(camera: camera, liveParts: nil, roomID: nil, closeOnInterruption: false,
+                                          saveRoomPhoto: { _ in XCTFail("Nærfotoet kræver godkendelse.") }) { result in
+            if let photo = try? result?.get() { delivered.append(photo.bytes) }
+        }
+        let (window, shutter) = try open(controller)
+        defer { window.isHidden = true }
+        try await waitFor { shutter.isEnabled }
+        shutter.sendActions(for: .touchUpInside)
+        try await waitFor { !delivered.isEmpty }
+        shutter.sendActions(for: .touchUpInside)
+        XCTAssertEqual(camera.captures, 1)
+        XCTAssertEqual(delivered, [original])
+        XCTAssertFalse(shutter.isEnabled)
     }
 
     func testRoomCameraLabelsBeforeShutterThenPersistsOnlyTheCapturedOriginal() async throws {
@@ -1338,7 +1524,8 @@ final class PhotoViewfinderTests: XCTestCase {
         for interruption in interruptions {
             let camera = ReplayPhotoCamera(original: Data()), live = LivePartPreview()
             var closes = 0
-            let controller = CameraController(camera: camera, liveParts: live, closeOnInterruption: true) { result in
+            let controller = CameraController(camera: camera, liveParts: live, roomID: UUID(), closeOnInterruption: true,
+                                              saveRoomPhoto: { _ in XCTFail("Intet foto er valgt.") }) { result in
                 XCTAssertNil(result)
                 closes += 1
             }

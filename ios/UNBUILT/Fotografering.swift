@@ -78,7 +78,8 @@ struct PhotoAcquisition: View {
             }
         }
         .fullScreenCover(item: $camera) { opening in
-            CameraCapture(roomID: roomID, closeOnInterruption: opening == .newRoom) { result in
+            CameraCapture(roomID: roomID, closeOnInterruption: opening == .newRoom,
+                          saveRoomPhoto: { try await save($0, nil) }) { result in
                 camera = nil
                 if let result {
                     Task { await acquire { (try result.get(), nil) } }
@@ -110,6 +111,7 @@ struct PhotoAcquisition: View {
             error = "Giv adgang til kameraet i Indstillinger, eller vælg et eksisterende foto."
             return
         }
+        error = nil
         camera = opening
     }
 }
@@ -117,11 +119,12 @@ struct PhotoAcquisition: View {
 private struct CameraCapture: UIViewControllerRepresentable {
     let roomID: UUID?
     let closeOnInterruption: Bool
+    let saveRoomPhoto: (AcquiredPhoto) async throws -> Void
     let finish: (Result<AcquiredPhoto, Error>?) -> Void
 
     func makeUIViewController(context: Context) -> CameraController {
         CameraController(liveParts: roomID.map { _ in LivePartPreview() }, roomID: roomID,
-                         closeOnInterruption: closeOnInterruption, onCapture: finish)
+                         closeOnInterruption: closeOnInterruption, saveRoomPhoto: saveRoomPhoto, onCapture: finish)
     }
     func updateUIViewController(_ controller: CameraController, context: Context) {}
 }
@@ -192,7 +195,8 @@ private final class RearPhotoCamera: NSObject, PhotoCameraDevice, AVCapturePhoto
     private let photo = AVCapturePhotoOutput()
     private let video = AVCaptureVideoDataOutput()
     private let framesQueue = DispatchQueue(label: "dk.unbuilt.camera.frames", qos: .userInitiated)
-    private var completion: ((Result<Data, Error>) -> Void)?
+    private let lock = NSLock()
+    private var completions: [Int64: (Result<Data, Error>) -> Void] = [:]
 
     func start(roomSuggestions: Bool) throws -> Bool {
         if session.inputs.isEmpty { try configure(roomSuggestions: roomSuggestions) }
@@ -247,15 +251,19 @@ private final class RearPhotoCamera: NSObject, PhotoCameraDevice, AVCapturePhoto
         if let connection = photo.connection(with: .video), connection.isVideoRotationAngleSupported(rotation.angle) {
             connection.videoRotationAngle = rotation.angle
         }
-        self.completion = completion
-        photo.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
+        let settings = AVCapturePhotoSettings()
+        lock.withLock { completions[settings.uniqueID] = completion }
+        photo.capturePhoto(with: settings, delegate: self)
     }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor settings: AVCaptureResolvedPhotoSettings, error: Error?) {
-        if let error { completion?(.failure(error)) }
+        // A late final callback for a processed photo must never complete the next shutter.
+        let completion = lock.withLock { completions.removeValue(forKey: settings.uniqueID) }
+        completion?(.failure(error ?? MotorError("Kameraet leverede ikke et foto.")))
     }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        let completion = lock.withLock { completions.removeValue(forKey: photo.resolvedSettings.uniqueID) }
         completion?(Result {
             if let error { throw error }
             guard let data = photo.fileDataRepresentation() else { throw MotorError("Fotoet kunne ikke gemmes.") }
@@ -265,11 +273,21 @@ private final class RearPhotoCamera: NSObject, PhotoCameraDevice, AVCapturePhoto
 }
 
 final class CameraController: UIViewController {
+    private enum Shot {
+        case ready
+        case capturing(UUID)
+        case saving
+        case retry(AcquiredPhoto, String)
+    }
+
     private let camera: PhotoCameraDevice
     private let queue = DispatchQueue(label: "dk.unbuilt.camera", qos: .userInitiated)
+    private let saveRoomPhoto: ((AcquiredPhoto) async throws -> Void)?
     private let finish: (Result<AcquiredPhoto, Error>?) -> Void
     private lazy var preview = AVCaptureVideoPreviewLayer(session: camera.session)
+    private let exit = UIButton(type: .system)
     private let shutter = UIButton(type: .system)
+    private let status = UILabel()
     private let visibility = UISwitch()
     private let suggestionsLabel = UILabel()
     private let liveParts: LivePartPreview?
@@ -283,7 +301,10 @@ final class CameraController: UIViewController {
     private var runID: UUID?
     private var sessionReady = false
     private var canShowSuggestions = false
-    private var takingPhoto = false
+    private var shot = Shot.ready { didSet { updateControls() } }
+    private var savedPhotos = 0
+    private var closeAfterShot = false
+    private var active = false
     private var finished = false
     #if !targetEnvironment(simulator)
     private var depthPreview: ARView?
@@ -293,10 +314,12 @@ final class CameraController: UIViewController {
     #endif
 
     init(camera: PhotoCameraDevice = RearPhotoCamera(), liveParts: LivePartPreview?, roomID: UUID?, closeOnInterruption: Bool,
+         saveRoomPhoto: ((AcquiredPhoto) async throws -> Void)? = nil,
          onCapture: @escaping (Result<AcquiredPhoto, Error>?) -> Void) {
         self.camera = camera
         self.liveParts = liveParts
         self.roomID = roomID
+        self.saveRoomPhoto = roomID == nil ? nil : saveRoomPhoto
         self.closeOnInterruption = closeOnInterruption
         self.finish = onCapture
         super.init(nibName: nil, bundle: nil)
@@ -315,24 +338,27 @@ final class CameraController: UIViewController {
         preview.videoGravity = .resizeAspectFill
         view.layer.addSublayer(preview)
         if let liveParts { view.addSubview(liveParts.overlay) }
-        let cancel = UIButton(type: .system)
-        cancel.setTitle("Annuller", for: .normal)
-        cancel.addAction(UIAction { [weak self] _ in self?.finishOnce(nil) }, for: .touchUpInside)
+        exit.setTitle("Annuller", for: .normal)
+        exit.addAction(UIAction { [weak self] _ in
+            guard let self, self.exit.isEnabled else { return }
+            self.finishOnce(nil)
+        }, for: .touchUpInside)
         shutter.setTitle("Tag foto", for: .normal)
         shutter.isEnabled = false
         shutter.addTarget(self, action: #selector(capture), for: .touchUpInside)
-        for button in [cancel, shutter] {
+        for button in [exit, shutter] {
             button.configuration = .filled()
             button.configuration?.baseBackgroundColor = .darkGray
             button.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(button)
         }
         NSLayoutConstraint.activate([
-            cancel.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            cancel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
+            exit.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            exit.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
+            exit.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
             shutter.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             shutter.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
-            shutter.heightAnchor.constraint(equalToConstant: 54), shutter.widthAnchor.constraint(equalToConstant: 140)
+            shutter.heightAnchor.constraint(greaterThanOrEqualToConstant: 54), shutter.widthAnchor.constraint(greaterThanOrEqualToConstant: 140)
         ])
         if let liveParts {
             addVisibilitySwitch(liveParts)
@@ -346,9 +372,10 @@ final class CameraController: UIViewController {
             NSLayoutConstraint.activate([
                 findings.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
                 findings.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
-                findings.view.leadingAnchor.constraint(greaterThanOrEqualTo: cancel.trailingAnchor, constant: 8)
+                findings.view.leadingAnchor.constraint(greaterThanOrEqualTo: exit.trailingAnchor, constant: 8)
             ])
         }
+        if saveRoomPhoto != nil { addPhotoStatus() }
         NotificationCenter.default.addObserver(self, selector: #selector(activate), name: UIApplication.didBecomeActiveNotification, object: nil)
         let inactive = closeOnInterruption ? #selector(closeInterruptedCamera) : #selector(deactivate)
         NotificationCenter.default.addObserver(self, selector: inactive, name: UIApplication.willResignActiveNotification, object: nil)
@@ -356,6 +383,49 @@ final class CameraController: UIViewController {
             NotificationCenter.default.addObserver(self, selector: #selector(closeInterruptedCamera),
                                                    name: AVCaptureSession.wasInterruptedNotification, object: camera.session)
         }
+    }
+
+    private func addPhotoStatus() {
+        status.accessibilityIdentifier = "room-photo-status"
+        status.font = .preferredFont(forTextStyle: .subheadline)
+        status.adjustsFontForContentSizeCategory = true
+        status.numberOfLines = 0
+        status.textColor = .white
+        let badge = UIStackView(arrangedSubviews: [status])
+        badge.isHidden = true
+        badge.backgroundColor = UIColor(white: 0.1, alpha: 0.9)
+        badge.layer.cornerRadius = 12
+        badge.isLayoutMarginsRelativeArrangement = true
+        badge.directionalLayoutMargins = .init(top: 7, leading: 12, bottom: 7, trailing: 12)
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(badge)
+        NSLayoutConstraint.activate([
+            badge.leadingAnchor.constraint(equalTo: exit.leadingAnchor),
+            badge.topAnchor.constraint(equalTo: exit.bottomAnchor, constant: 8),
+            badge.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16)
+        ])
+    }
+
+    private func updateControls() {
+        switch shot {
+        case .ready:
+            exit.isEnabled = !finished
+            exit.setTitle(savedPhotos == 0 ? "Annuller" : "Færdig", for: .normal)
+            shutter.setTitle("Tag foto", for: .normal)
+            shutter.isEnabled = sessionReady && !finished
+            status.text = savedPhotos == 0 ? nil : (savedPhotos == 1 ? "1 foto gemt" : "\(savedPhotos) fotos gemt")
+        case .capturing, .saving:
+            exit.isEnabled = false
+            shutter.isEnabled = false
+            status.text = "Gemmer foto …"
+        case .retry(_, let message):
+            exit.isEnabled = !finished
+            exit.setTitle("Luk kamera", for: .normal)
+            shutter.setTitle("Gem igen", for: .normal)
+            shutter.isEnabled = !finished
+            status.text = "Fotoet kunne ikke gemmes.\n" + message
+        }
+        status.superview?.isHidden = status.text == nil
     }
 
     private func addVisibilitySwitch(_ liveParts: LivePartPreview) {
@@ -392,6 +462,17 @@ final class CameraController: UIViewController {
         depthPreview?.frame = view.bounds
         #endif
         updateViewfinderGeometry()
+        if let liveParts, roomID != nil {
+            let controls: [UIView?] = [exit, shutter, visibility.superview, status.superview, children.first?.viewIfLoaded]
+            var exclusions = controls.compactMap { control -> CGRect? in
+                guard let control, !control.isHidden, !control.bounds.isEmpty else { return nil }
+                return control.convert(control.bounds, to: liveParts.overlay)
+            }
+            let safe = view.safeAreaLayoutGuide.layoutFrame
+            exclusions.append(CGRect(x: 0, y: 0, width: view.bounds.width, height: safe.minY))
+            exclusions.append(CGRect(x: 0, y: safe.maxY, width: view.bounds.width, height: view.bounds.maxY - safe.maxY))
+            liveParts.avoidCameraControls(exclusions)
+        }
     }
 
     @discardableResult
@@ -433,7 +514,8 @@ final class CameraController: UIViewController {
     }
 
     @objc private func activate() {
-        guard presented, runID == nil, !takingPhoto, !finished else { return }
+        active = true
+        guard presented, runID == nil, case .ready = shot, !finished else { return }
         let id = UUID()
         runID = id
         #if !targetEnvironment(simulator)
@@ -461,35 +543,41 @@ final class CameraController: UIViewController {
                 }
                 self.updateViewfinderGeometry()
                 self.sessionReady = true
-                self.shutter.isEnabled = !self.takingPhoto
+                self.updateControls()
                 self.updateFrameDelivery()
             }
         }
     }
 
     @objc private func deactivate() {
+        active = false
         runID = nil
         sessionReady = false
-        shutter.isEnabled = false
+        updateControls()
         updateFrameDelivery()
         #if !targetEnvironment(simulator)
         stopDepthCamera()
         #endif
+        // Do not stop AVFoundation between a shutter press and its delegate callback.
+        if case .capturing = shot, !finished { return }
+        stopStillCamera()
+    }
+
+    private func stopStillCamera() {
         queue.async { [camera] in if camera.session.isRunning { camera.session.stopRunning() } }
     }
 
     @objc nonisolated private func closeInterruptedCamera() {
         DispatchQueue.main.async { [weak self] in
             guard let self, self.presented else { return }
-            if self.takingPhoto {
-                // The shutter has already selected a photo. Let that attempt finish.
-                self.preview.isHidden = true
-                #if !targetEnvironment(simulator)
-                self.depthPreview?.isHidden = true
-                #endif
+            if case .ready = self.shot {
+                self.finishOnce(nil)
                 return
             }
-            self.finishOnce(nil)
+            // Keep the selected original through delivery, durable save and any retry.
+            self.closeAfterShot = true
+            self.preview.isHidden = true
+            self.deactivate()
         }
     }
 
@@ -504,7 +592,7 @@ final class CameraController: UIViewController {
     private func updateFrameDelivery() {
         polling?.cancel()
         liveParts?.invalidate()
-        let feed = sessionReady && canShowSuggestions && !takingPhoto && liveParts?.isVisible == true ? PhotoCameraFrames() : nil
+        let feed = sessionReady && canShowSuggestions && liveParts?.isVisible == true ? PhotoCameraFrames() : nil
         receiver = feed
         queue.async { [camera] in camera.deliverFrames(to: feed) }
         guard let feed, let liveParts else { return }
@@ -550,7 +638,12 @@ final class CameraController: UIViewController {
     }
 
     @objc private func capture() {
-        guard sessionReady, !takingPhoto, !finished else { return }
+        guard !finished else { return }
+        if case .retry(let photo, _) = shot {
+            save(photo)
+            return
+        }
+        guard sessionReady, case .ready = shot else { return }
         #if !targetEnvironment(simulator)
         if let depthPreview, let roomID {
             captureDepthPhoto(from: depthPreview, roomID: roomID)
@@ -558,17 +651,51 @@ final class CameraController: UIViewController {
         }
         #endif
         guard let geometry = updateViewfinderGeometry() else { return }
-        takingPhoto = true
-        shutter.isEnabled = false
-        updateFrameDelivery()
+        let photoID = UUID()
+        shot = .capturing(photoID)
         queue.async { [weak self, camera] in
             camera.capture(rotation: geometry.rotation) { [weak self] result in
                 DispatchQueue.main.async {
-                    self?.finishOnce(result.map {
-                        AcquiredPhoto(id: UUID(), bytes: $0, metadata: PhotoCaptureMetadata(source: PhotoCaptureMetadata.cameraSource))
+                    self?.receive(photoID, result.map {
+                        AcquiredPhoto(id: photoID, bytes: $0, metadata: PhotoCaptureMetadata(source: PhotoCaptureMetadata.cameraSource))
                     })
                 }
             }
+        }
+    }
+
+    private func receive(_ photoID: UUID, _ result: Result<AcquiredPhoto, Error>) {
+        guard case .capturing(let current) = shot, current == photoID, !finished else { return }
+        switch result {
+        case .success(let photo):
+            if runID == nil { stopStillCamera() }
+            save(photo)
+        case .failure: finishOnce(result)
+        }
+    }
+
+    private func save(_ photo: AcquiredPhoto) {
+        guard let saveRoomPhoto else {
+            // Close-ups still need the registrant's approval before they are stored.
+            finishOnce(.success(photo))
+            return
+        }
+        shot = .saving
+        Task {
+            do {
+                try await saveRoomPhoto(photo)
+                savedPhotos += 1
+                shot = .ready
+                if closeAfterShot {
+                    finishOnce(nil)
+                    return
+                }
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                if active && runID == nil { activate() }
+            } catch {
+                shot = .retry(photo, error.localizedDescription)
+            }
+            UIAccessibility.post(notification: .announcement, argument: status.text)
         }
     }
 }
@@ -576,7 +703,7 @@ final class CameraController: UIViewController {
 #if !targetEnvironment(simulator)
 extension CameraController: ARSessionDelegate {
     private func startDepthCamera(runID id: UUID) -> Bool {
-        guard roomID != nil, !useStillCamera, ARWorldTrackingConfiguration.isSupported,
+        guard roomID != nil, camera is RearPhotoCamera, !useStillCamera, ARWorldTrackingConfiguration.isSupported,
               ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) else { return false }
         let cameraView = ARView(frame: view.bounds, cameraMode: .ar, automaticallyConfigureSession: false)
         cameraView.environment.background = .cameraFeed(exposureCompensation: 0)
@@ -591,17 +718,21 @@ extension CameraController: ARSessionDelegate {
         depthPolling = Task { [weak self, weak cameraView] in
             var lastFrameAt = CACurrentMediaTime()
             while !Task.isCancelled {
-                guard let self, let cameraView, self.runID == id, !self.takingPhoto else { return }
+                guard let self, let cameraView, self.runID == id, !self.closeAfterShot else { return }
                 if let frame = self.freshFrame(in: cameraView) {
                     lastFrameAt = CACurrentMediaTime()
-                    self.sessionReady = true
-                    self.shutter.isEnabled = true
+                    if !self.sessionReady {
+                        self.sessionReady = true
+                        self.updateControls()
+                    }
                     self.updateDepthSuggestions(frame, in: cameraView)
                 } else {
-                    self.sessionReady = false
-                    self.shutter.isEnabled = false
+                    if self.sessionReady {
+                        self.sessionReady = false
+                        self.updateControls()
+                    }
                     self.liveParts?.invalidate()
-                    if CACurrentMediaTime() - lastFrameAt >= 2.5 {
+                    if CACurrentMediaTime() - lastFrameAt >= 2.5, case .ready = self.shot {
                         self.fallBackToStillCamera(runID: id)
                         return
                     }
@@ -622,7 +753,7 @@ extension CameraController: ARSessionDelegate {
     }
 
     private func fallBackToStillCamera(runID id: UUID) {
-        guard runID == id, depthPreview != nil, !takingPhoto else { return }
+        guard runID == id, depthPreview != nil, case .ready = shot else { return }
         useStillCamera = true
         sessionReady = false
         shutter.isEnabled = false
@@ -664,7 +795,7 @@ extension CameraController: ARSessionDelegate {
             calibration = { SpatialProjector(frame: evidence, depth: ARPhotoFrame.snapshotDepth(scene, nil).depth, surfaces: []) }
         }
         liveParts.refresh(stamp, pixels: frame.capturedImage, calibration: calibration) { [weak self, weak cameraView] in
-            guard let self, let cameraView, self.depthPreview === cameraView, !self.takingPhoto,
+            guard let self, let cameraView, self.depthPreview === cameraView, !self.closeAfterShot,
                   let current = self.freshFrame(in: cameraView) else { return nil }
             return ARPhotoFrame.preview(current, in: cameraView)
         }
@@ -676,23 +807,20 @@ extension CameraController: ARSessionDelegate {
             return
         }
         guard let stamp = ARPhotoFrame.preview(frame, in: cameraView) else { return }
-        takingPhoto = true
-        shutter.isEnabled = false
-        depthPolling?.cancel()
-        liveParts?.invalidate()
         var evidence: FrameEvidence?
         if case .normal = frame.camera.trackingState, !stamp.visibleImageRect.isEmpty {
             evidence = ARPhotoFrame.calibration(frame, stamp: stamp, epochID: depthEpoch)
             evidence?.frameSemantics = cameraView.session.configuration?.frameSemantics.rawValue
         }
         let photoID = UUID()
+        shot = .capturing(photoID)
         Task {
             do {
                 let photo = try await ARPhotoFrame.encode(frame, rotation: stamp.rotation, roomID: roomID, photoID: photoID,
                                                          source: PhotoCaptureMetadata.cameraSource, evidence: evidence)
-                finishOnce(.success(photo))
+                receive(photoID, .success(photo))
             } catch {
-                finishOnce(.failure(error))
+                receive(photoID, .failure(error))
             }
         }
     }
