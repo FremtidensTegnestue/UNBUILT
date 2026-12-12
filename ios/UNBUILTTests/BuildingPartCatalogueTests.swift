@@ -5,6 +5,75 @@ import XCTest
 
 @MainActor
 final class BuildingPartCatalogueTests: XCTestCase {
+    private func colorFrame(_ strips: [(Int, Int, Int)]) throws -> DetectorFrame {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 640, height: 320), format: format).image { context in
+            let width = 640 / CGFloat(strips.count)
+            for (index, rgb) in strips.enumerated() {
+                UIColor(red: CGFloat(rgb.0) / 255, green: CGFloat(rgb.1) / 255, blue: CGFloat(rgb.2) / 255, alpha: 1).setFill()
+                context.fill(CGRect(x: CGFloat(index) * width, y: 0, width: width, height: 320))
+            }
+        }
+        return try DetectorFrame(XCTUnwrap(image.cgImage))
+    }
+
+    func testVisibleColorUsesTheMaskedSurfaceAndAbstainsInDifficultLight() throws {
+        let box = CGRect(x: 0, y: 0, width: 1, height: 1)
+        func mask(_ width: CGFloat) -> CGPath {
+            CGPath(rect: CGRect(x: 0, y: 0, width: width, height: 1), transform: nil)
+        }
+        let white = (229, 228, 223), brown = (142, 99, 60), cream = (220, 202, 172)
+        let samples: [(String, [(Int, Int, Int)], String?)] = [
+            ("Hvid med let skygge", [white, (213, 214, 209), (237, 234, 231)], "Hvid"),
+            ("Creme", [cream], "Creme"), ("Brun", [brown], "Brun"),
+            ("Blandet", [white, brown], nil), ("Blå", [(52, 94, 146)], nil),
+            ("Mørk", [(62, 42, 24)], nil), ("Grå", [(151, 152, 151)], nil),
+            ("Lys grå", [(193, 195, 191)], nil), ("Udbrændt", [(255, 255, 255)], nil),
+            ("Hård skygge", [(103, 72, 41), (159, 111, 66)], nil)
+        ]
+        for (name, strips, expected) in samples {
+            XCTAssertEqual(try PhotoColor.suggestion(in: colorFrame(strips), box: box, mask: mask(1)), expected, name)
+        }
+
+        // Use the entire box as a baseline. Each known foreground covers 2/3 of the box.
+        var comparison: [String] = []
+        for (front, background, expected) in [(white, brown, "Hvid"), (brown, white, "Brun"), (cream, white, "Creme")] {
+            let frame = try colorFrame([front, front, background])
+            let masked = PhotoColor.suggestion(in: frame, box: box, mask: mask(2.0 / 3))
+            let baseline = PhotoColor.suggestion(in: frame, box: box, mask: mask(1))
+            XCTAssertEqual(masked, expected)
+            XCTAssertNil(baseline)
+            XCTAssertNil(PhotoColor.suggestion(in: frame, box: box, mask: nil))
+            XCTAssertNil(PhotoColor.suggestion(in: frame, box: box, mask: mask(0.1)))
+            comparison.append("\(expected) mod RGB \(background) · maske \(masked ?? "–") · hel ramme \(baseline ?? "–")")
+        }
+        let log = XCTAttachment(string: comparison.joined(separator: "\n"))
+        log.name = "Kontrol af synlig farve med og uden afgrænsning"
+        log.lifetime = .keepAlways
+        add(log)
+    }
+
+    func testOnlyLargeConfidentOpaqueYOLOEInstancesUseColorBudget() throws {
+        let frame = try colorFrame([(227, 229, 225)])
+        func item(_ row: Int, label: String = "door", score: Double = 0.9,
+                  height: CGFloat = 0.5, revision: String = PhotoAnalysis.previewRevision) -> Detection {
+            Detection(index: row, label: label, confidence: score,
+                      box: CGRect(x: 0, y: 0, width: 0.4, height: height), modelRevision: revision)
+        }
+        let skipped = [item(0, label: "window"), item(1, label: "mirror"), item(2, score: 0.55),
+                       item(3, height: 0.1), item(300, revision: OpenImagesDetector.revision)]
+        XCTAssertEqual(PhotoColor.candidates(skipped + (4..<20).map { item($0) }, in: frame), Set(4..<12))
+        var door = item(4)
+        door.photoColor = PhotoColor.suggestion(in: frame, box: door.box, mask: CGPath(rect: door.box, transform: nil))
+        var room = Room(name: "Vest")
+        let photo = MotorPhoto(photoID: UUID(), roomID: room.id, assetPath: "originals/vest.jpg")
+        let ref = DetectionReference(photoID: photo.id, detection: door)
+        let part = Part.suggestion(id: "F-001", reference: ref, photo: photo)
+        room.parts = [part]
+        XCTAssertEqual(SearchFilters("hvide døre").hit(part, in: room)?.colorDetail, "Hvid · Foreslået fra foto")
+    }
+
     private func fixture(_ name: String) throws -> URL {
         try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "jpg"))
     }
@@ -68,6 +137,12 @@ final class BuildingPartCatalogueTests: XCTestCase {
             let saved = room.allSources.filter { $0.detection?.jobID == job.id }
             let boxes = try XCTUnwrap(book.photoResults[job.id]?.result.decode([Detection].self))
             XCTAssertEqual(saved.count, boxes.count)
+            XCTAssertTrue(live.allSatisfy { $0.detection.photoColor == nil })
+            for box in boxes where box.modelRevision == OpenImagesDetector.revision ||
+                box.label == "window" || (name == "washroom" && box.label == "urinal") {
+                XCTAssertNil(box.photoColor, name + " · " + box.label)
+            }
+            XCTAssertEqual(saved.compactMap(\.photoColor), boxes.compactMap(\.photoColor))
             for target in targets[name] ?? [] {
                 let found = try XCTUnwrap(live.first { $0.detection.label == target.id && $0.detection.box.contains(target.center) })
                 XCTAssertEqual(found.detection.name, target.name)
@@ -98,7 +173,8 @@ final class BuildingPartCatalogueTests: XCTestCase {
             func describe(_ items: [Detection]) -> String {
                 items.map { "\($0.label) \(String(format: "%.2f", $0.confidence))" }.joined(separator: ", ")
             }
-            observations.append("\(name): live [\(describe(live.map(\.detection)))] · saved [\(describe(boxes))]")
+            let colors = saved.compactMap(\.photoColor)
+            observations.append("\(name): live [\(describe(live.map(\.detection)))] · saved [\(describe(boxes))] · farver \(colors.count)/\(boxes.count)")
         }
         let log = observations.joined(separator: "\n")
         print(log)
@@ -126,6 +202,92 @@ final class BuildingPartCatalogueTests: XCTestCase {
             XCTAssertEqual((record["type"] as? [String: Any])?["status"] as? String, "machine_proposal")
             XCTAssertEqual((detection["analysis"] as? [String: Any])?["modelRevision"] as? String, PhotoAnalysis.detectionTask.revision)
         }
+    }
+
+    func testMusicRoomColorsRetainEvidenceAfterEditingReopeningAndExport() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func open() -> FieldBook {
+            FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
+        }
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "music-room", withExtension: "jpg"))
+        let photo = UUID(), bytes = try Data(contentsOf: url), metadata = PhotoCaptureMetadata(source: "Fotos")
+        let live = try await preview(url)
+        XCTAssertTrue(live.contains { $0.detection.label == "radiator" && $0.mask != nil })
+        XCTAssertTrue(live.allSatisfy { $0.detection.photoColor == nil })
+        var book: FieldBook! = open()
+        let pid = try XCTUnwrap(book.projects.last?.id), rid = try XCTUnwrap(book.startRoom(pid))
+        try await book.ingest(bytes, photoID: photo, projectID: pid, roomID: rid, metadata: metadata)
+        let job = try XCTUnwrap(book.photoJobs[rid]?.first)
+        let parts = try XCTUnwrap(book.room(pid, rid)?.allSources)
+        func source(_ label: String, x: CGFloat, y: CGFloat) throws -> Part {
+            try XCTUnwrap(parts.first { $0.detection?.detection.label == label &&
+                $0.detection?.detection.box.contains(CGPoint(x: x, y: y)) == true })
+        }
+        let left = try source("radiator", x: 0.35, y: 0.62), right = try source("radiator", x: 0.76, y: 0.62)
+        let door = try source("door", x: 0.10, y: 0.48)
+        XCTAssertEqual(left.visibleColor?.description, "Creme · Foreslået fra foto")
+        XCTAssertEqual(right.visibleColor?.description, "Creme · Foreslået fra foto")
+        XCTAssertEqual(door.visibleColor?.description, "Brun · Foreslået fra foto")
+        XCTAssertTrue(parts.filter { $0.detection?.detection.label == "window" }.allSatisfy { $0.photoColor == nil })
+        let frame = try DetectorFrame(OriginalImage.thumbnail(url, maxSize: 640))
+        let comparisons = try [left, right, door].map { part in
+            let box = try XCTUnwrap(part.detection?.detection.box)
+            let baseline = PhotoColor.suggestion(in: frame, box: box, mask: CGPath(rect: box, transform: nil))
+            return "\(part.id) \(part.name) · maske \(part.photoColor ?? "–") · hel ramme \(baseline ?? "–")"
+        }
+        let log = XCTAttachment(string: comparisons.joined(separator: "\n"))
+        log.name = "Musiklokale med og uden afgrænsning"
+        log.lifetime = .keepAlways
+        add(log)
+        XCTAssertTrue(book.updateRoom(pid, rid) {
+            $0.changeSource(left.id) { $0.colorOverride = "Hvid" }
+            $0.changeSource(right.id) { $0.colorOverride = "" }
+        })
+
+        book = nil
+        book = open()
+        try await book.ingest(bytes, photoID: photo, projectID: pid, roomID: rid, metadata: metadata)
+        XCTAssertEqual(book.photoJobs[rid], [job])
+        let motor = try XCTUnwrap(book.motor)
+        XCTAssertEqual(try Data(contentsOf: motor.assetURL(for: job.photo.assetPath)), bytes)
+        let reopened = try XCTUnwrap(book.room(pid, rid)?.allSources)
+        let boxes = try XCTUnwrap(book.photoResults[job.id]?.result.decode([Detection].self))
+        XCTAssertEqual(reopened.map(\.id), parts.map(\.id))
+        let snapshot = try motor.beginExport(projectID: pid, roomID: rid, staging: directory.appendingPathComponent("kontrol.partial"))
+        var fixtures: [String: ExportFixture] = [:]
+        let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
+        let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: rid)
+        let expected: [(Part, String?, String)] = [
+            (door, nil, "machine_proposal"), (left, "Hvid", "human_reported"), (right, "", "unknown")
+        ]
+        for (original, override, status) in expected {
+            let item = try XCTUnwrap(reopened.first { $0.id == original.id })
+            XCTAssertEqual(item.photoColor, original.photoColor)
+            XCTAssertEqual(item.colorOverride, override)
+            XCTAssertEqual(boxes.first { $0.index == item.detection?.detection.index }?.photoColor, original.photoColor)
+            let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/\(item.id).json") })
+            let passport = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(file.content.utf8)) as? [String: Any])
+            let record = try XCTUnwrap((passport["sources"] as? [[String: Any]])?.first)
+            let color = try XCTUnwrap(record["visibleColor"] as? [String: String])
+            XCTAssertEqual(color["status"], status)
+            XCTAssertEqual(color["value"], override == "" ? nil : override ?? original.photoColor)
+            let detection = try XCTUnwrap(record["detection"] as? [String: Any])
+            XCTAssertEqual(detection["photoID"] as? String, photo.uuidString)
+            XCTAssertEqual(detection["jobID"] as? Int64, job.id)
+            XCTAssertEqual(detection["modelRevision"] as? String, PhotoAnalysis.previewRevision)
+            XCTAssertTrue(reports.csv.contains(item.id + " · " + (item.visibleColor?.description ?? "Ukendt")))
+        }
+        XCTAssertFalse(reports.html.contains("Creme · Foreslået fra foto"))
+        XCTAssertTrue(reports.html.contains("Hvid · Angivet af registrant"))
+        XCTAssertTrue(reports.html.contains("Brun · Foreslået fra foto"))
+
+        try book.delete(.photo(pid, rid, photo))
+        let retained = try XCTUnwrap(book.room(pid, rid)?.allSources)
+        XCTAssertEqual(Set(retained.map(\.id)), [left.id, right.id])
+        XCTAssertTrue(retained.allSatisfy { $0.photoColor == nil && $0.detection == nil })
+        XCTAssertEqual(retained.first { $0.id == left.id }?.visibleColor?.value, "Hvid")
+        XCTAssertEqual(retained.first { $0.id == right.id }?.colorOverride, "")
     }
 
     func testSourceNamesSurviveModelUpgradesAndLegacyPhotos() {
@@ -228,6 +390,7 @@ final class BuildingPartCatalogueTests: XCTestCase {
         XCTAssertEqual(failed.revision, current.revision)
         try motor.retry(failed.id)
         let oldPart = try XCTUnwrap(book.room(project.id, room.id)?.parts.first)
+        XCTAssertNil(oldPart.photoColor)
         XCTAssertTrue(book.updateRoom(project.id, room.id) { $0.parts[0].name = "Min vask" })
         try await book.ingest(bytes, photoID: ids[0], projectID: project.id, roomID: room.id,
                               fileExtension: "jpeg", metadata: metadata)
@@ -242,6 +405,7 @@ final class BuildingPartCatalogueTests: XCTestCase {
         XCTAssertTrue(jobs.allSatisfy { $0.state == .done })
         let sources = try XCTUnwrap(book.room(project.id, room.id)?.allSources)
         XCTAssertEqual(sources.first { $0.id == oldPart.id }?.name, "Min vask")
+        XCTAssertNil(sources.first { $0.id == oldPart.id }?.photoColor)
         XCTAssertEqual(sources.filter { $0.detection?.photoID == ids[0] }.map(\.id), [oldPart.id])
         for id in jobIDs.dropFirst() {
             XCTAssertTrue(sources.contains { $0.detection?.jobID == id && $0.detection?.detection.label == "faucet" })

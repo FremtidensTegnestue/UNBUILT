@@ -172,7 +172,8 @@ private extension Room {
             }
             if sources[i].photo.map(removedPaths.contains) == true {
                 sources[i].photo = nil
-                sources[i].photoColor = nil
+                // A different cover photo may have been attached after detection.
+                sources[i].photoColor = sources[i].detection?.detection.photoColor
             }
             if sources[i].plateConfirmationPhotoID.map(removedPhotos.contains) == true {
                 sources[i].plateConfirmationPhotoID = nil
@@ -212,11 +213,12 @@ extension Part {
         return Part(id: id, name: item.name, wall: metadata?.wall ?? item.spatial?.wallLabel ?? "",
                     position: metadata?.position ?? "", kind: item.name, typeSource: item.typeSource,
                     width: width, widthSource: width == nil ? Self.unspecifiedWidthMethod : Self.lidarWidthMethod,
-                    condition: "Ikke vurderet", photo: photo.assetPath, detection: reference)
+                    condition: "Ikke vurderet", photo: photo.assetPath, photoColor: item.photoColor, detection: reference)
     }
 
     fileprivate mutating func detachSuggestion(_ suggestion: Part, keepName: Bool) {
         detection = nil
+        if suggestion.photoColor != nil { photoColor = nil }
         if widthSource == Self.lidarWidthMethod {
             width = nil
             widthSource = Self.unspecifiedWidthMethod

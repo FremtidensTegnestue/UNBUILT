@@ -31,11 +31,13 @@ final class FieldBookDeletionTests: XCTestCase {
 
     private func path(_ photo: UUID) -> String { "originals/" + photo.uuidString + ".jpg" }
 
-    private func original(_ motor: LocalMotor, _ roomID: UUID, _ photoID: UUID, _ labels: [String]) throws -> PhotoJob {
+    private func original(_ motor: LocalMotor, _ roomID: UUID, _ photoID: UUID, _ labels: [String],
+                          color: String? = nil) throws -> PhotoJob {
         try motor.captureOriginal(bytes, photoID: photoID, roomID: roomID, fileExtension: "jpg",
                                   contentType: "public.jpeg", tasks: [PhotoAnalysis.detectionTask])
         let boxes = labels.enumerated().map { Detection(index: $0.offset, label: $0.element, confidence: 0.9,
-                                                         box: CGRect(x: 0.1 * Double($0.offset), y: 0, width: 0.2, height: 0.3)) }
+                                                         box: CGRect(x: 0.1 * Double($0.offset), y: 0, width: 0.2, height: 0.3),
+                                                         photoColor: color) }
         let job = try XCTUnwrap(motor.claim(task: PhotoAnalysis.detectionTask.task))
         return try motor.complete(job, result: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: boxes)).job
     }
@@ -139,6 +141,36 @@ final class FieldBookDeletionTests: XCTestCase {
         XCTAssertEqual(manifest.rooms.first?.parts.flatMap(\.sources).map(\.id), [survivor.id])
         XCTAssertTrue(manifest.rooms.first?.parts.first?.ocr.isEmpty == true)
         XCTAssertEqual(manifest.rooms.last?.parts.first?.photos.first?.photoID, otherRoomCloseup)
+    }
+
+    @MainActor
+    func testPhotoColorFollowsTheDetectionWhenCoverPhotosChange() throws {
+        let room = Room(name: "Vest"), first = UUID(), second = UUID()
+        let project = Project(name: "Farver", rooms: [room])
+        try seed(project)
+        let a = try original(motor, room.id, first, ["door"], color: "Hvid")
+        let b = try original(motor, room.id, second, ["radiator"], color: "Creme")
+        try launch()
+        let parts = try XCTUnwrap(book.room(project.id, room.id)?.parts)
+        let door = try XCTUnwrap(parts.first { $0.detection?.photoID == first })
+        let radiator = try XCTUnwrap(parts.first { $0.detection?.photoID == second })
+        XCTAssertEqual(door.photoColor, "Hvid")
+        XCTAssertTrue(book.updateRoom(project.id, room.id) {
+            $0.changeSource(door.id) { $0.photo = b.photo.assetPath; $0.colorOverride = "Grøn" }
+            $0.changeSource(radiator.id) { $0.photo = a.photo.assetPath }
+        })
+        try book.delete(.photo(project.id, room.id, first))
+        try launch()
+        let saved = try XCTUnwrap(book.room(project.id, room.id)?.parts)
+        let edited = try XCTUnwrap(saved.first { $0.id == door.id })
+        XCTAssertNil(edited.detection)
+        XCTAssertNil(edited.photoColor)
+        XCTAssertEqual(edited.photo, b.photo.assetPath)
+        XCTAssertEqual(edited.visibleColor?.description, "Grøn · Angivet af registrant")
+        let kept = try XCTUnwrap(saved.first { $0.id == radiator.id })
+        XCTAssertNil(kept.photo)
+        XCTAssertEqual(kept.detection?.photoID, second)
+        XCTAssertEqual(kept.visibleColor?.description, "Creme · Foreslået fra foto")
     }
 
     @MainActor

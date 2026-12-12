@@ -28,6 +28,8 @@ struct Detection: Codable, Hashable {
     var viewRay: DetectionRay?
     var projectionVersion: Int?
     var lidarFrontEstimate: RadiatorFrontEstimate?
+    /// Optional observation on a new, saved instance. Older analyses have no colour evidence.
+    var photoColor: String?
 
     /// The original serde_json catalogue round-trip can change a normalized coordinate by one ULP.
     func matchesLegacyBox(_ other: Detection) -> Bool {
@@ -124,6 +126,67 @@ enum OriginalImage {
                 kCGImageSourceThumbnailMaxPixelSize: maxSize
               ] as CFDictionary) else { throw MotorError("Originalfotoet kunne ikke læses.") }
         return image
+    }
+}
+
+/// A coarse description of the visible surface in this exposure. No correction for lighting.
+enum PhotoColor {
+    static func candidates(_ detections: [Detection], in frame: DetectorFrame) -> Set<Int> {
+        let opaque: Set<String> = ["door", "garage door", "radiator", "cabinet", "bathtub", "sink", "toilet", "urinal"]
+        // YOLOE already ranks by confidence. Avoid extra masks for small or uncertain parts.
+        return Set(detections.lazy.filter { item in
+            item.modelRevision == PhotoAnalysis.previewRevision && item.confidence >= 0.70 &&
+                opaque.contains(item.label) && item.box.width * frame.content.width >= 48 &&
+                item.box.height * frame.content.height >= 48
+        }.prefix(8).map(\.index))
+    }
+
+    static func suggestion(in frame: DetectorFrame, box: CGRect, mask: CGPath?) -> String? {
+        guard !box.isEmpty, CGRect(x: 0, y: 0, width: 1, height: 1).contains(box),
+              let mask, !mask.isEmpty, let pixels = frame.input.imageBufferValue,
+              CVPixelBufferGetPixelFormatType(pixels) == kCVPixelFormatType_32BGRA,
+              CVPixelBufferLockBaseAddress(pixels, .readOnly) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+        guard let bytes = CVPixelBufferGetBaseAddress(pixels)?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        let stride = CVPixelBufferGetBytesPerRow(pixels)
+        let width = CVPixelBufferGetWidth(pixels), height = CVPixelBufferGetHeight(pixels)
+        var votes: [String: Int] = [:], brightness: [Int] = []
+        // Leave a margin at the edges. Shadow, glare and unclassified pixels inside the
+        // instance still count against agreement. The frame includes letterbox padding.
+        let side = 16
+        for y in 1...side {
+            // Stagger the grid so that repeated ribs do not all sample the same shadow.
+            let shift: CGFloat = y.isMultiple(of: 2) ? -0.25 : 0.25
+            for x in 1...side {
+                let point = CGPoint(x: box.minX + (CGFloat(x) + shift) * box.width / CGFloat(side + 1),
+                                    y: box.minY + CGFloat(y) * box.height / CGFloat(side + 1))
+                guard mask.contains(point) else { continue }
+                let row = Int(frame.content.minY + point.y * frame.content.height)
+                let col = Int(frame.content.minX + point.x * frame.content.width)
+                guard (0..<height).contains(row), (0..<width).contains(col) else { return nil }
+                let offset = row * stride + col * 4
+                let r = Int(bytes[offset + 2]), g = Int(bytes[offset + 1]), b = Int(bytes[offset])
+                brightness.append(max(r, g, b))
+                if let color = shade(red: r, green: g, blue: b) { votes[color, default: 0] += 1 }
+            }
+        }
+        let count = brightness.count
+        guard count >= side * side / 2, let winner = votes.first(where: { $0.value * 100 >= 85 * count }) else { return nil }
+        brightness.sort()
+        guard brightness[9 * count / 10] - brightness[count / 10] <= 44 else { return nil }
+        return winner.key
+    }
+
+    private static func shade(red: Int, green: Int, blue: Int) -> String? {
+        let high = max(red, green, blue), low = min(red, green, blue)
+        if low >= 200, high < 250, high - low <= 15 { return "Hvid" }
+        // Only use the warm sector of HSV. Leave ambiguous hues and saturations open.
+        guard red > green, green > blue else { return nil }
+        let saturation = Double(red - blue) / Double(red)
+        let hue = 60 * Double(green - blue) / Double(red - blue)
+        if (140...245).contains(red), (0.14...0.28).contains(saturation), (28...50).contains(hue) { return "Creme" }
+        if (95...175).contains(red), (0.45...0.75).contains(saturation), (20...40).contains(hue) { return "Brun" }
+        return nil
     }
 }
 
@@ -254,7 +317,8 @@ actor PhotoAnalysis {
             detections.append(Detection(index: row, label: labels[label], confidence: score,
                                         box: box, modelRevision: Self.previewRevision))
         }
-        guard preview || (measureRadiators && detections.contains { $0.label == "radiator" }) else {
+        let colorRows = preview ? [] : PhotoColor.candidates(detections, in: frame)
+        guard preview || !colorRows.isEmpty || (measureRadiators && detections.contains { $0.label == "radiator" }) else {
             return detections.map { LivePartSegment(detection: $0, mask: nil) }
         }
         guard let prototypes = arrays.first(where: { $0.shape.map(\.intValue) == [1, 32, 160, 160] && $0.dataType == .float32 }) else {
@@ -267,12 +331,15 @@ actor PhotoAnalysis {
                 try Task.checkCancellation()
                 if preview && position >= Self.previewMaskLimit { return LivePartSegment(detection: detection, mask: nil) }
                 let measure = measureRadiators && detection.label == "radiator"
-                if !preview && !measure { return LivePartSegment(detection: detection, mask: nil) }
+                let sampleColor = !preview && colorRows.contains(detection.index)
+                if !preview && !measure && !sampleColor { return LivePartSegment(detection: detection, mask: nil) }
                 let row = NSNumber(value: detection.index)
                 let coefficients = (6..<38).map { rows[[0, row, NSNumber(value: $0)]].floatValue }
                 let mask = Self.mask(box: detection.box, content: frame.content, values: values,
                                      strides: strides, coefficients: coefficients)
-                return LivePartSegment(detection: detection, mask: mask.isEmpty ? nil : mask)
+                var item = detection
+                if sampleColor { item.photoColor = PhotoColor.suggestion(in: frame, box: item.box, mask: mask) }
+                return LivePartSegment(detection: item, mask: mask.isEmpty ? nil : mask)
             }
         }
     }
