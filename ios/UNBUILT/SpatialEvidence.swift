@@ -76,6 +76,8 @@ struct ScanCurve: Codable {
 }
 
 struct RoomGeometry: Codable {
+    enum Stage { case live, final }
+
     let schema: String
     let epochID: UUID
     let roomID: UUID
@@ -333,22 +335,24 @@ extension LocalMotor {
 }
 
 extension FieldBook {
-    /// Preserve registrant edits when a subsequent RoomPlan snapshot refines the same surface.
+    /// Live snapshots provide calibration and crash recovery. RoomPlan can still move or discard openings.
     @MainActor
-    func saveRoomGeometry(_ geometry: RoomGeometry, projectID: UUID, revertingTo previous: RoomGeometry? = nil) throws {
+    func saveRoomGeometry(_ geometry: RoomGeometry, projectID: UUID, stage: RoomGeometry.Stage = .final,
+                          revertingTo previous: RoomGeometry? = nil) throws {
         guard let motor, let room = room(projectID, geometry.roomID) else { throw MotorError("Rummet kunne ikke åbnes.") }
         let reference = RoomGeometryReference(epochID: geometry.epochID,
             assetPath: "spatial/\(room.id.uuidString)/\(geometry.epochID.uuidString)/room.json")
         try motor.writeSpatial(geometry, at: reference.assetPath)
+        if stage == .live, room.geometry?.contains(reference) == true { return }
         do {
-            try projectGeometry(geometry, reference: reference, room: room, projectID: projectID)
+            try projectGeometry(reference, surfaces: stage == .live ? [] : geometry.surfaces, room: room, projectID: projectID)
         } catch {
             if let previous { try motor.writeSpatial(previous, at: reference.assetPath) }
             throw error
         }
     }
 
-    /// Reconcile an atomic geometry replacement followed by an interrupted catalogue transaction.
+    /// On launch no scan is active. The last durable snapshot is authoritative even after an interruption.
     func restoreRoomGeometry() throws {
         guard let motor else { return }
         for project in projects {
@@ -357,26 +361,34 @@ extension FieldBook {
                     let bytes = try Data(contentsOf: motor.spatialURL(for: reference.assetPath))
                     let geometry = try JSONDecoder().decode(RoomGeometry.self, from: bytes)
                     guard geometry.schema == "roomplan-surfaces/1", geometry.roomID == room.id,
-                          geometry.epochID == reference.epochID, let current = self.room(project.id, room.id) else {
+                          geometry.epochID == reference.epochID else {
                         throw MotorError("Den gemte geometri tilhører en anden rumscanning.")
                     }
-                    try projectGeometry(geometry, reference: reference, room: current, projectID: project.id)
+                    try registerSavedOpenings(geometry, projectID: project.id)
                 }
             }
         }
     }
 
-    private func projectGeometry(_ geometry: RoomGeometry, reference: RoomGeometryReference, room: Room, projectID: UUID) throws {
+    func registerSavedOpenings(_ geometry: RoomGeometry, projectID: UUID) throws {
+        guard let room = room(projectID, geometry.roomID),
+              let reference = room.geometry?.first(where: { $0.epochID == geometry.epochID }) else {
+            throw MotorError("Den gemte geometri tilhører en anden rumscanning.")
+        }
+        try projectGeometry(reference, surfaces: geometry.surfaces, room: room, projectID: projectID)
+    }
+
+    private func projectGeometry(_ reference: RoomGeometryReference, surfaces: [ScanSurface], room: Room, projectID: UUID) throws {
         var parts = room.allSources
         var next = Int(nextPartID(prefix: "G").dropFirst(2)) ?? 1
         let deleted = Set(room.deletedSurfaces ?? [])
-        for surface in geometry.surfaces where surface.category == "door" || surface.category == "window" {
+        for surface in surfaces where surface.category == "door" || surface.category == "window" {
             guard surface.confidence != "low", let center = surface.center,
-                  !deleted.contains(RoomSurfaceID(epochID: geometry.epochID, surfaceID: surface.id)) else { continue }
-            let location = SpatialLocation(epochID: geometry.epochID, worldMeters: center, method: "roomplan-center",
+                  !deleted.contains(RoomSurfaceID(epochID: reference.epochID, surfaceID: surface.id)) else { continue }
+            let location = SpatialLocation(epochID: reference.epochID, worldMeters: center, method: "roomplan-center",
                                           wallID: surface.parentID, surfaceID: surface.id)
             let width = (Double(surface.dimensionsMeters.x) * 1000).rounded() / 10
-            if let index = parts.firstIndex(where: { $0.geometry?.epochID == geometry.epochID && $0.geometry?.surfaceID == surface.id }) {
+            if let index = parts.firstIndex(where: { $0.geometry?.epochID == reference.epochID && $0.geometry?.surfaceID == surface.id }) {
                 if parts[index].wall == parts[index].geometry?.wallLabel { parts[index].wall = location.wallLabel }
                 parts[index].geometry = location
                 parts[index].geometryCategory = surface.category

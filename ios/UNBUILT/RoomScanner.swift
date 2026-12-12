@@ -91,7 +91,7 @@ final class RoomScanner: NSObject, ObservableObject, RoomCaptureSessionDelegate,
             throw MotorError("Giv adgang til kameraet i Indstillinger, eller fortsæt med fotos og manuel registrering.")
         }
         // Register the coordinate system before a frame can refer to it, including scans with no surfaces yet.
-        try persistGeometry([])
+        try persistGeometry([], stage: .live)
         let ar = ARSession()
         ar.delegate = self
         let tracking = ARWorldTrackingConfiguration()
@@ -357,8 +357,15 @@ extension RoomScanner {
             book.storageError = error.localizedDescription
             message += " De seneste flader kunne ikke gemmes."
         }
-        if reason != nil, lastGeometry?.surfaces.isEmpty == false {
-            message += " De gemte flader ligger i rummet."
+        // A stop ends the epoch even if the last live update was already saved at the shutter.
+        if let lastGeometry, !lastGeometry.surfaces.isEmpty {
+            do {
+                try book.registerSavedOpenings(lastGeometry, projectID: projectID)
+            } catch {
+                book.storageError = error.localizedDescription
+                message += " Døre og vinduer kunne ikke registreres."
+            }
+            if reason != nil { message += " De gemte flader ligger i rummet." }
         }
         pendingRoom = nil
         status = message
@@ -405,7 +412,7 @@ extension RoomScanner {
                 return
             }
             do {
-                try persistGeometry(surfaces)
+                try persistGeometry(surfaces, stage: .final)
             } catch {
                 book.storageError = error.localizedDescription
                 stop(reason: "Den endelige opmåling kunne ikke gemmes.")
@@ -441,13 +448,13 @@ extension RoomScanner {
 
     private func persistPendingGeometry() throws {
         guard let pendingRoom else { return }
-        try persistGeometry(Self.scanSurfaces(in: pendingRoom))
+        try persistGeometry(Self.scanSurfaces(in: pendingRoom), stage: .live)
         self.pendingRoom = nil
     }
 
-    private func persistGeometry(_ surfaces: [ScanSurface]) throws {
+    private func persistGeometry(_ surfaces: [ScanSurface], stage: RoomGeometry.Stage) throws {
         let geometry = RoomGeometry(schema: "roomplan-surfaces/1", epochID: epochID, roomID: roomID, updatedAt: Date(), surfaces: surfaces)
-        try book.saveRoomGeometry(geometry, projectID: projectID, revertingTo: lastGeometry)
+        try book.saveRoomGeometry(geometry, projectID: projectID, stage: stage, revertingTo: lastGeometry)
         lastGeometry = geometry
         surfaceCount = surfaces.count
         lastGeometrySave = Date()

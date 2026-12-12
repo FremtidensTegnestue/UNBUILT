@@ -65,14 +65,15 @@ final class SpatialCaptureTests: XCTestCase {
         pose.columns.3 = SIMD4(x, y, z, 1)
         return pose.columnMajor
     }
-    private func makeFrame() -> FrameEvidence {
+    private func makeFrame(geometryPath: String = "") -> FrameEvidence {
         FrameEvidence(epochID: epoch, frameTimestamp: 12, cameraTransform: transform(1, 2, 3),
                       intrinsics: [50, 0, 0, 0, 50, 0, 50, 40, 1],
-                      sensorWidth: 100, sensorHeight: 80, sensorToUpright: 6, geometryPath: "")
+                      sensorWidth: 100, sensorHeight: 80, sensorToUpright: 6, geometryPath: geometryPath)
     }
-    private func surface(_ category: String, _ id: UUID, _ parent: UUID? = nil, width: Float = 4) -> ScanSurface {
-        ScanSurface(id: id, category: category, parentID: parent, confidence: "high",
-                    dimensionsMeters: SIMD3(width, 3, 0), transform: transform(1, 2, 0.9), isCurved: false)
+    private func surface(_ category: String, _ id: UUID, _ parent: UUID? = nil, width: Float = 4,
+                         x: Float = 1, confidence: String = "high") -> ScanSurface {
+        ScanSurface(id: id, category: category, parentID: parent, confidence: confidence,
+                    dimensionsMeters: SIMD3(width, 3, 0), transform: transform(x, 2, 0.9), isCurved: false)
     }
     private func detection(_ label: String, box: CGRect = CGRect(x: 0.15, y: 0.6, width: 0.2, height: 0.2)) -> Detection {
         Detection(index: 0, label: label, confidence: 0.9, box: box)
@@ -330,6 +331,139 @@ final class SpatialCaptureTests: XCTestCase {
         XCTAssertGreaterThan((xs.max() ?? 0) - (xs.min() ?? 0), 0.5)
         let parts = try XCTUnwrap(book.room(projectID, roomID)).parts.compactMap(\.detection)
         XCTAssertEqual(parts.filter { $0.detection.label == "radiator" }.compactMap { $0.detection.spatial }, locations)
+    }
+
+    @MainActor
+    private func scanAndReopen(_ capture: (FieldBook, UUID, UUID) throws -> Void) throws -> (saved: Room, reopened: Room) {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func open() -> FieldBook { FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil) }
+        let pid: UUID, saved: Room
+        do {
+            let book = open()
+            pid = try XCTUnwrap(book.projects.last?.id)
+            let rid = try XCTUnwrap(book.startRoom(pid))
+            try capture(book, pid, rid)
+            saved = try XCTUnwrap(book.room(pid, rid))
+        }
+        let reopened = open()
+        XCTAssertNil(reopened.storageError)
+        return (saved, try XCTUnwrap(reopened.room(pid, saved.id)))
+    }
+
+    private func scan(_ roomID: UUID, _ surfaces: [ScanSurface], epochID: UUID? = nil) -> RoomGeometry {
+        RoomGeometry(schema: "roomplan-surfaces/1", epochID: epochID ?? epoch, roomID: roomID, updatedAt: Date(), surfaces: surfaces)
+    }
+
+    @MainActor
+    func testOnlyFinalOpeningsSurviveMovementRemovalAndLowerConfidence() throws {
+        let moved = UUID(), removed = UUID(), uncertain = UUID(), wall = UUID()
+        let (room, restored) = try scanAndReopen { book, pid, rid in
+            try book.saveRoomGeometry(scan(rid, []), projectID: pid, stage: .live)
+            let revision = book.revision
+            let draft = scan(rid, [surface("door", moved, width: 0.83), surface("window", removed),
+                                   surface("window", uncertain)])
+            try book.saveRoomGeometry(draft, projectID: pid, stage: .live)
+            XCTAssertEqual(book.revision, revision)
+            XCTAssertTrue(try XCTUnwrap(book.room(pid, rid)).allSources.isEmpty)
+
+            let final = scan(rid, [surface("wall", wall), surface("door", moved, wall, width: 0.92, x: 2),
+                                   surface("window", uncertain, wall, confidence: "low")])
+            try book.saveRoomGeometry(final, projectID: pid, stage: .final, revertingTo: draft)
+        }
+        XCTAssertEqual(room.allSources.compactMap { $0.geometry?.surfaceID }, [moved])
+        let door = try XCTUnwrap(room.parts.first)
+        XCTAssertEqual(door.geometry?.wallID, wall)
+        XCTAssertEqual(door.geometry?.worldMeters.x, 2)
+        XCTAssertEqual(door.width, 92)
+        XCTAssertEqual(door.widthState, .estimated)
+        XCTAssertEqual(restored.allSources, [door])
+    }
+
+    @MainActor
+    func testPhotoKeepsItsOwnCalibrationWhenFinalRoomHasNoOpenings() throws {
+        let wall = UUID(), door = UUID(), photoID = UUID()
+        let (saved, restored) = try scanAndReopen { book, pid, rid in
+            let motor = try XCTUnwrap(book.motor)
+            let draft = scan(rid, [surface("wall", wall), surface("door", door, wall, width: 0.9)])
+            try book.saveRoomGeometry(draft, projectID: pid, stage: .live)
+            let path = "spatial/\(rid.uuidString)/\(epoch.uuidString)/\(photoID.uuidString).room.json"
+            let frame = try MotorPayload(schema: FrameEvidence.schema, value: makeFrame(geometryPath: path))
+            let metadata = PhotoCaptureMetadata(source: PhotoCaptureMetadata.roomScanSource, spatial: frame)
+            let original = try Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "music-room", withExtension: "jpg")))
+            try motor.captureOriginal(original, photoID: photoID, roomID: rid, fileExtension: "jpg", contentType: "public.jpeg",
+                                      metadata: MotorPayload(schema: "field-photo/1", value: metadata),
+                                      tasks: [PhotoAnalysis.detectionTask], geometrySidecar: JSONEncoder().encode(draft))
+            try book.saveRoomGeometry(scan(rid, [surface("wall", wall)]), projectID: pid, stage: .final, revertingTo: draft)
+            // A photo analysis may complete after the room snapshot has been replaced.
+            let job = try XCTUnwrap(motor.claim(task: PhotoAnalysis.detectionTask.task))
+            let seen = detection("door", box: CGRect(x: 0.08, y: 0.39, width: 0.84, height: 0.22))
+            try motor.complete(job, result: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [seen]))
+            XCTAssertEqual(try Data(contentsOf: motor.assetURL(for: job.photo.assetPath)), original)
+        }
+        XCTAssertTrue(saved.allSources.isEmpty)
+        XCTAssertEqual(restored.allSources.count, 1)
+        let photo = try XCTUnwrap(restored.parts.first?.detection)
+        XCTAssertEqual(photo.photoID, photoID)
+        XCTAssertEqual(photo.detection.spatial?.surfaceID, door)
+        XCTAssertEqual(photo.detection.spatial?.epochID, epoch)
+    }
+
+    @MainActor
+    func testInterruptedScanRecoversOnlyLatestDraftOnLaunch() throws {
+        let window = UUID()
+        let (saved, restored) = try scanAndReopen { book, pid, rid in
+            try book.saveRoomGeometry(scan(rid, [surface("door", UUID())]), projectID: pid, stage: .live)
+            try book.saveRoomGeometry(scan(rid, [surface("window", window, width: 1.2)]), projectID: pid, stage: .live)
+        }
+        XCTAssertTrue(saved.allSources.isEmpty)
+        XCTAssertEqual(restored.geometry?.map(\.epochID), [epoch])
+        XCTAssertEqual(restored.allSources.compactMap { $0.geometry?.surfaceID }, [window])
+        XCTAssertEqual(restored.parts.first?.width, 120)
+    }
+
+    @MainActor
+    func testStopRegistersSavedDraftOnceAndPreservesEarlierEpochDecisions() throws {
+        let door = UUID(), prior = UUID()
+        let (stopped, restored) = try scanAndReopen { book, pid, rid in
+            let earlier = scan(rid, [surface("door", door), surface("door", UUID(), x: 4),
+                                     surface("window", UUID())], epochID: prior)
+            try book.saveRoomGeometry(earlier, projectID: pid)
+            let ids = try XCTUnwrap(book.room(pid, rid)).parts.map(\.id)
+            guard ids.count == 3 else { return XCTFail("Forventede tre åbninger i den tidligere scanning.") }
+            XCTAssertTrue(book.updateRoom(pid, rid) {
+                $0.changeSource(ids[0]) { $0.width = 87; $0.widthSource = "Målt med laser" }
+                $0.decide(PartPair(ids[0], ids[1]), .same)
+                $0.excludeSource(ids[2], excluded: true)
+            })
+            let old = try XCTUnwrap(book.room(pid, rid)).allSources
+            let draft = scan(rid, [surface("door", door, width: 0.9)])
+            try book.saveRoomGeometry(draft, projectID: pid, stage: .live)
+            XCTAssertEqual(book.room(pid, rid)?.allSources, old)
+            try book.registerSavedOpenings(draft, projectID: pid)
+            let room = try XCTUnwrap(book.room(pid, rid))
+            XCTAssertEqual(room.allSources.filter { $0.geometry?.epochID == prior }, old)
+            XCTAssertEqual(room.canonicalID(for: ids[1]), ids[0])
+            XCTAssertNil(room.canonicalID(for: ids[2]))
+        }
+        XCTAssertEqual(stopped.allSources.filter { $0.geometry?.epochID == epoch }.map(\.width), [90])
+        XCTAssertEqual(restored.allSources, stopped.allSources)
+        XCTAssertEqual(restored.identity, stopped.identity)
+    }
+
+    @MainActor
+    func testFailedFinalSaveRecoversUnpublishedDraftOnLaunch() throws {
+        let window = UUID()
+        let (saved, restored) = try scanAndReopen { book, pid, rid in
+            let motor = try XCTUnwrap(book.motor)
+            let draft = scan(rid, [surface("window", window)])
+            try book.saveRoomGeometry(draft, projectID: pid, stage: .live)
+            _ = try motor.saveCatalogue(book.projects, imagePackReady: book.imagePackReady, expectedRevision: book.revision)
+            let final = scan(rid, [surface("door", UUID())])
+            XCTAssertThrowsError(try book.saveRoomGeometry(final, projectID: pid, stage: .final, revertingTo: draft))
+        }
+        XCTAssertTrue(saved.allSources.isEmpty)
+        XCTAssertEqual(restored.allSources.compactMap { $0.geometry?.surfaceID }, [window])
     }
 
     @MainActor
