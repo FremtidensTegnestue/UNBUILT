@@ -32,6 +32,41 @@ final class PhotoPartReviewTests: XCTestCase {
         try Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "music-room", withExtension: "jpg")))
     }
 
+    func testPhotoLinksFollowEditedCardButOnlyUseAndRejectTheOriginalBox() throws {
+        var room = Room(name: "Vest")
+        let photo = MotorPhoto(photoID: UUID(), roomID: room.id, assetPath: "originals/vest.jpg")
+        let other = MotorPhoto(photoID: UUID(), roomID: room.id, assetPath: "originals/nord.jpg")
+        let job = PhotoJob(id: 5, photo: photo, task: PhotoAnalysis.detectionTask.task,
+                           revision: PhotoAnalysis.detectionTask.revision, input: nil, state: .done, attempt: 1, error: nil)
+        let box = Detection(index: 0, label: "radiator", confidence: 1,
+                            box: CGRect(x: 0.26, y: 0.52, width: 0.2, height: 0.16))
+        let result = PhotoObservation(job: job, result: try MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [box]))
+        let ref = DetectionReference(photoID: photo.id, detection: box, jobID: job.id)
+        var source = Part.suggestion(id: "F-003", reference: ref, photo: photo)
+        source.photo = other.assetPath
+        let card = Part(id: "M-001", name: "Ribberadiator", wall: "", position: "", kind: "Radiator",
+                        width: nil, condition: "Ikke vurderet", photo: other.assetPath)
+        room.parts = [card]
+        room.changeSource(card.id) { $0.name = "Radiator ved døren" }
+        room.identity = RoomIdentity(groups: [[card.id, source.id]], linkedSources: [source])
+
+        let link = try XCTUnwrap(room.photoLinks(on: photo).first)
+        XCTAssertEqual(link.id, source.id)
+        XCTAssertEqual(link.title, "Radiator ved døren · M-001")
+        XCTAssertEqual(link.detection, ref)
+        XCTAssertEqual(job.latestPhotoSummary(observation: result, wall: room), "Billedforslag · Radiator ved døren")
+        let elsewhere = room.photoLinks(on: other)
+        XCTAssertEqual(Set(elsewhere.map(\.id)), [source.id, card.id])
+        XCTAssertTrue(elsewhere.allSatisfy { $0.detection == nil })
+        XCTAssertEqual(PhotoPartLink.distinctParts(elsewhere).map(\.partID), [card.id])
+        room.excludeSource(link.id, excluded: true)
+        XCTAssertTrue(room.photoLinks(on: photo).isEmpty)
+        XCTAssertEqual(room.photoLinks(on: other).map(\.id), [card.id])
+        XCTAssertEqual(job.latestPhotoSummary(observation: result, wall: room), "Ingen fund på seneste vægfoto")
+        room.excludeSource(link.id, excluded: false)
+        XCTAssertEqual(room.photoLinks(on: photo).first?.detection, ref)
+    }
+
     func testImportConfirmEditReopenExportAndDeleteOriginal() async throws {
         var book: FieldBook! = try open()
         let pid = try XCTUnwrap(book.projects.last?.id), rid = try XCTUnwrap(book.startRoom(pid))
@@ -80,6 +115,9 @@ final class PhotoPartReviewTests: XCTestCase {
         try await book.reviewPhoto(target, using: PhotoReviewDouble(unavailableReason: "Utilgængelig"))
         XCTAssertEqual(book.room(pid, rid)?.remainingPhotoSuggestions(for: job.photo), [second])
         XCTAssertEqual(book.room(pid, rid)?.parts.first { $0.id == registeredID }, confirmed)
+        let linked = try XCTUnwrap(book.room(pid, rid)?.photoLinks(on: job.photo).first { $0.id == registeredID })
+        XCTAssertEqual(linked.name, confirmed.name)
+        XCTAssertNil(linked.detection)
         XCTAssertThrowsError(try book.confirmPhotoSuggestion(candidate, for: target))
         let motor = try XCTUnwrap(book.motor)
         let snapshot = try motor.beginExport(projectID: pid, roomID: rid, staging: directory.appendingPathComponent("snapshot.partial"))

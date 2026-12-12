@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AVFoundation
 
 struct PhotoSelection: Identifiable {
     let name: String
@@ -706,34 +707,96 @@ struct CloseupView: View {
 
 struct PhotoView: View {
     let photo: PhotoSelection
+    // Part cards already show this original. Only room views offer a route back into the catalogue.
+    var openPart: ((String) -> Void)? = nil
     @State private var deletion: DeletionRequest?
-    @State private var reviewing = false
+    @State private var sheet: PhotoSheet?
+    @State private var selected: PhotoPartLink?
+    @State private var showMarks = true
+    @Environment(FieldBook.self) private var book
     @Environment(\.dismiss) private var dismiss
+
+    private enum PhotoSheet: String, Identifiable {
+        case review, manual
+        var id: String { rawValue }
+    }
+
     var body: some View {
+        let target = photo.reviewTarget
+        let original = target.flatMap(book.original(for:))
+        let room = target.flatMap { book.room($0.projectID, $0.roomID) }
+        let links = original.flatMap { openPart == nil ? nil : room?.photoLinks(on: $0) } ?? []
+        let marks = links.filter { $0.detection != nil }
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Button("Luk") { dismiss() }.frame(minWidth: 44, minHeight: 44)
-                Spacer()
+                Text(photo.caption).font(.subheadline).multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
                 if let request = photo.deletion {
                     TrashButton(label: "Slet foto") { deletion = request }
                 }
             }.padding(.horizontal, 14)
-            ZoomPhoto(name: photo.name).padding(.horizontal, 12).accessibilityLabel(photo.caption)
-            Text(photo.caption).font(.body).frame(maxWidth: .infinity).padding(.vertical, 20)
-            if photo.reviewTarget != nil {
-                ActionButton("Find flere dele", .cameraOutline) { reviewing = true }
-                    .padding(.horizontal, 18).padding(.bottom, 18)
+            ZoomPhoto(name: photo.name, marks: showMarks ? marks : []) { selected = $0 }
+                .padding(.horizontal, 12).accessibilityLabel(photo.caption)
+                .accessibilityIdentifier("photo-original")
+            if !links.isEmpty {
+                let parts = PhotoPartLink.distinctParts(links)
+                ActionGroup {
+                    Menu {
+                        ForEach(parts) { item in
+                            Button(item.title) { visit(item) }
+                        }
+                    } label: {
+                        Label("Dele på fotoet (\(parts.count))", systemImage: "list.bullet")
+                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    }.accessibilityIdentifier("photo-parts")
+                    if !marks.isEmpty {
+                        Button(showMarks ? "Skjul markeringer" : "Vis markeringer") {
+                            showMarks.toggle()
+                        }.frame(minHeight: 48)
+                    }
+                }.font(.subheadline.weight(.medium)).padding(.horizontal, 18)
+            }
+            if original != nil {
+                ActionGroup {
+                    ActionButton("Tilføj del", .cameraOutline, systemImage: "plus") { sheet = .manual }
+                        .accessibilityLabel("Tilføj del på foto")
+                    ActionButton("Find flere dele", .cameraOutline) { sheet = .review }
+                }.padding(.horizontal, 18).padding(.vertical, 10)
             }
         }.foregroundStyle(.white).background(.black).preferredColorScheme(.dark)
         .confirmingDeletion($deletion) { dismiss() }
-        .sheet(isPresented: $reviewing) {
-            if let target = photo.reviewTarget { PhotoPartReviewSheet(target: target) }
+        .confirmationDialog(selected?.title ?? "", isPresented: Binding(
+            get: { selected != nil }, set: { if !$0 { selected = nil } }
+        ), titleVisibility: .visible, presenting: selected) { item in
+            Button("Åbn delkort") { visit(item) }
+            if let target {
+                Button("Afvis forslag · " + item.id, role: .destructive) {
+                    book.updateRoom(target.projectID, target.roomID) { $0.excludeSource(item.id, excluded: true) }
+                }
+            }
+            Button("Annuller", role: .cancel) {}
         }
+        .sheet(item: $sheet) { action in
+            if let target, let room {
+                switch action {
+                case .manual: ManualPartSheet(pid: target.projectID, room: room, original: target)
+                case .review: PhotoPartReviewSheet(target: target)
+                }
+            }
+        }
+    }
+
+    private func visit(_ item: PhotoPartLink) {
+        openPart?(item.id)
+        dismiss()
     }
 }
 
 private struct ZoomPhoto: UIViewRepresentable {
     let name: String
+    let marks: [PhotoPartLink]
+    let select: (PhotoPartLink) -> Void
     @Environment(FieldBook.self) private var book
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> UIScrollView {
@@ -764,12 +827,67 @@ private struct ZoomPhoto: UIViewRepresentable {
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.doubleTap(_:)))
         tap.numberOfTapsRequired = 2
         scroll.addGestureRecognizer(tap)
+        let single = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.selectPart(_:)))
+        single.require(toFail: tap)
+        scroll.addGestureRecognizer(single)
         return scroll
     }
-    func updateUIView(_ uiView: UIScrollView, context: Context) {}
+    func updateUIView(_ uiView: UIScrollView, context: Context) {
+        context.coordinator.select = select
+        context.coordinator.image.marks = marks
+    }
+
+    // Both drawing and hit testing use the unzoomed image view, including its letterboxing.
+    final class MarkedImage: UIImageView {
+        var marks: [PhotoPartLink] = [] { didSet { setNeedsLayout() } }
+        var zoom: CGFloat = 1 { didSet { setNeedsLayout() } }
+        private let dots = CAShapeLayer()
+        private var targets: [(PhotoPartLink, CGRect)] = []
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard let image else { return }
+            let frame = AVMakeRect(aspectRatio: image.size, insideRect: bounds)
+            let transform = CGAffineTransform(translationX: frame.minX, y: frame.minY)
+                .scaledBy(x: frame.width, y: frame.height)
+            let path = CGMutablePath()
+            targets = marks.compactMap { mark in
+                guard let box = mark.detection?.detection.box.applying(transform), !box.isEmpty else { return nil }
+                let radius = 8 / zoom
+                path.addEllipse(in: CGRect(x: box.midX - radius, y: box.midY - radius,
+                                           width: 2 * radius, height: 2 * radius))
+                return (mark, box)
+            }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            if dots.superlayer == nil {
+                dots.fillColor = UIColor(red: 0.56, green: 0.28, blue: 0.09, alpha: 1).cgColor
+                dots.strokeColor = UIColor.white.cgColor
+                dots.shadowOpacity = 0.85
+                dots.shadowOffset = .zero
+                layer.addSublayer(dots)
+            }
+            dots.lineWidth = 2.5 / zoom
+            dots.shadowRadius = 3 / zoom
+            dots.path = path
+            CATransaction.commit()
+        }
+
+        func part(at point: CGPoint) -> PhotoPartLink? {
+            func distance(_ box: CGRect) -> CGFloat { hypot(point.x - box.midX, point.y - box.midY) }
+            return targets.filter { $0.1.contains(point) || distance($0.1) <= 22 / zoom }
+                .min { distance($0.1) < distance($1.1) }?.0
+        }
+    }
+
     final class Coordinator: NSObject, UIScrollViewDelegate {
-        let image = UIImageView()
+        let image = MarkedImage()
+        var select: ((PhotoPartLink) -> Void)?
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { image }
+        func scrollViewDidZoom(_ scrollView: UIScrollView) { image.zoom = scrollView.zoomScale }
+        @objc func selectPart(_ tap: UITapGestureRecognizer) {
+            if let part = image.part(at: tap.location(in: image)) { select?(part) }
+        }
         @objc func doubleTap(_ tap: UITapGestureRecognizer) {
             guard let scroll = tap.view as? UIScrollView else { return }
             if scroll.zoomScale > 1 {

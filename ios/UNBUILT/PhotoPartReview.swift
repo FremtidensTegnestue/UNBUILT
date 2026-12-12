@@ -125,7 +125,33 @@ private struct GeneratedPhotoParts {
 }
 #endif
 
+/// The part card belongs to the group, but the box and any rejection belong to one source.
+struct PhotoPartLink: Identifiable {
+    let id: String
+    let partID: String
+    let name: String
+    let detection: DetectionReference?
+
+    var title: String { name + " · " + partID }
+
+    static func distinctParts(_ links: [Self]) -> [Self] {
+        var seen = Set<String>()
+        return links.filter { seen.insert($0.partID).inserted }
+    }
+}
+
 extension Room {
+    func photoLinks(on photo: MotorPhoto) -> [PhotoPartLink] {
+        guard photo.roomID == id, photo.partID == nil else { return [] }
+        return allSources.compactMap { source in
+            let detection = source.detection.flatMap { $0.photoID == photo.id ? $0 : nil }
+            guard detection != nil || source.photo == photo.assetPath || source.photoConfirmation?.photoID == photo.id,
+                  let partID = canonicalID(for: source.id),
+                  let part = parts.first(where: { $0.id == partID }) else { return nil }
+            return PhotoPartLink(id: source.id, partID: partID, name: part.name, detection: detection)
+        }
+    }
+
     fileprivate func knownPartNames(on photo: MotorPhoto) -> [String] {
         let sources = allSources.filter { $0.photo == photo.assetPath || $0.detection?.photoID == photo.id || $0.photoConfirmation?.photoID == photo.id }
         return Set(sources.flatMap { [$0.name, $0.kind, $0.detection?.detection.name, $0.photoConfirmation?.suggestion.name].compactMap { $0 } })

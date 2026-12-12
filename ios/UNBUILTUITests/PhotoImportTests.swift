@@ -195,6 +195,98 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertTrue(app.buttons["Tilføj del"].exists)
     }
 
+    @MainActor func testNavigateOriginalByPositionRejectUndoAndAddPart() throws {
+        launchDeletionTest()
+        let wall = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "music-room", withExtension: "jpg"))
+        let bytes = try Data(contentsOf: wall)
+        let size = try XCTUnwrap(UIImage(data: bytes)?.size)
+        try addTestPhoto(bytes)
+        tap("Opret projekt")
+        app.textFields["Projektnavn"].typeText("Musikhuset")
+        tap("Gem")
+        tap("Nyt rum")
+        importLatest()
+        let count = try musicRoomSuggestionCount()
+        captureComparison("01 · Registrering med to radiatorer")
+
+        let viewer = app.descendants(matching: .any)["photo-original"].firstMatch
+        func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+            XCTAssertTrue(viewer.waitForExistence(timeout: 5), app.debugDescription)
+            let frame = viewer.frame
+            let scale = min(frame.width / size.width, frame.height / size.height)
+            return viewer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .withOffset(CGVector(dx: (x - 0.5) * size.width * scale, dy: (y - 0.5) * size.height * scale))
+        }
+        func radiator() -> String {
+            let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Radiator · F-")).firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 5), app.debugDescription)
+            return String(title.label.dropFirst("Radiator · ".count))
+        }
+        tap("Åbn seneste gemte vægfoto")
+        XCTAssertTrue(app.buttons["Skjul markeringer"].waitForExistence(timeout: 5))
+        captureComparison("02 · Trykbare dele i musiklokalet")
+        tap("Skjul markeringer")
+        XCTAssertTrue(app.buttons["Vis markeringer"].waitForExistence(timeout: 5))
+        captureComparison("03 · Original uden markeringer")
+        tap("Vis markeringer")
+        point(0.36, 0.62).doubleTap()
+        XCTAssertFalse(app.buttons["Åbn delkort"].exists)
+        captureComparison("04 · Zoom på radiatoren ved døren")
+        // The left radiator now fills the centre, where the bare wall was before zooming.
+        point(0.5, 0.5).tap()
+        let left = radiator()
+        captureComparison("05 · Valgt radiator ved døren")
+        tap("Åbn delkort")
+        XCTAssertTrue(app.staticTexts[left].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Radiator"].exists)
+        tap("Åbn vægfoto")
+        XCTAssertTrue(app.buttons["Find flere dele"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["photo-parts"].exists)
+        tap("Luk")
+        tap("back")
+
+        tap("Åbn seneste gemte vægfoto")
+        point(0.78, 0.62).tap()
+        let right = radiator()
+        XCTAssertNotEqual(left, right)
+        tap("Afvis forslag · " + right)
+        XCTAssertTrue(app.buttons["Åbn delkort"].wait(for: \.exists, toEqual: false, timeout: 5))
+        XCTAssertTrue(app.buttons["photo-parts"].label.contains("(\(count - 1))"))
+        captureComparison("06 · Kun radiatoren ved døren er stadig markeret")
+        tap("Luk")
+        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Billedforslag")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(summary.label.contains("Radiator"))
+        XCTAssertFalse(summary.label.contains("Radiator (2)"))
+        tap("Gennemgå rum")
+        let undo = "undo-reject-" + right
+        for _ in 0..<4 where !app.buttons[undo].isHittable { app.swipeUp() }
+        tap(undo)
+        let gallery = app.buttons.containing(.staticText, identifier: "Rumfotos").firstMatch
+        for _ in 0..<4 where !gallery.isHittable { app.swipeDown() }
+        gallery.tap()
+        app.buttons.containing(.staticText, identifier: "\(count) fund").firstMatch.tap()
+        point(0.78, 0.62).tap()
+        XCTAssertEqual(radiator(), right)
+        tap("Åbn delkort")
+        XCTAssertTrue(app.staticTexts[right].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Radiator"].exists)
+        captureComparison("07 · Gendannet delkort fra Rumfotos")
+        tap("back")
+        tap("Fortsæt registrering i rummet")
+        tap("Åbn seneste gemte vægfoto")
+        tap("Tilføj del på foto")
+        app.textFields["Navn"].tap()
+        app.textFields["Navn"].typeText("Nodestativ")
+        tap("Gem")
+        tap("photo-parts")
+        captureComparison("08 · Alle dele på samme foto inklusive nodestativet")
+        tap("Nodestativ · M-001")
+        XCTAssertTrue(app.staticTexts["Nodestativ"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Åbn vægfoto"].exists)
+        captureComparison("09 · Ny manuel del med originalen bevaret")
+    }
+
     @MainActor func testNewPhotoRoomShowsOnlyFindsFromLatestOriginal() throws {
         continueAfterFailure = false
         app.launchArguments = ["-ui-testing", "-reset-demo", "-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
@@ -454,6 +546,19 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertTrue(original.waitForExistence(timeout: 5))
         original.tap()
         XCTAssertTrue(app.buttons["Luk"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["photo-parts"].exists)
+        tap("Tilføj del på foto")
+        app.textFields["Navn"].tap()
+        app.textFields["Navn"].typeText("Hylde")
+        tap("Gem")
+        XCTAssertTrue(app.buttons["photo-parts"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Skjul markeringer"].exists)
+        captureComparison("Manuel del på vægfoto uden billedforslag")
+        tap("Luk")
+        tap("Luk")
+        tap("Fortsæt registrering i rummet")
+        XCTAssertTrue(app.staticTexts["Registreret på fotoet · Hylde"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Ingen fund på seneste vægfoto"].exists)
     }
 
     @MainActor func testSavedRoomPhotoOffersManualInventoryWithUnavailableLocalVision() throws {

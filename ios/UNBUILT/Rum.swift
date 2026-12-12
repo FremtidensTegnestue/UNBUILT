@@ -6,6 +6,16 @@ private enum RoomSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
+private extension Navigation {
+    // Called after the outer presentation (the original or the room photo list) has closed.
+    @MainActor func openPhotoPart(_ pending: inout String?, pid: UUID, rid: UUID, book: FieldBook) {
+        guard let source = pending else { return }
+        pending = nil
+        // A part may have been added while the photo was open.
+        if let id = book.room(pid, rid)?.canonicalID(for: source) { push(.part(pid, rid, id)) }
+    }
+}
+
 private extension PhotoSelection {
     init(original job: PhotoJob, number: Int, room: Room, pid: UUID) {
         let kind = job.photo.partID.map { "Mærkeplade · " + $0 } ?? "Vægfoto"
@@ -67,6 +77,7 @@ struct ScanView: View {
     @Environment(\.dynamicTypeSize) private var size
     @State private var sheet: RoomSheet?
     @State private var selected: PhotoSelection?
+    @State private var partFromPhoto: String?
     @State private var deletion: DeletionRequest?
     @State private var showFinds = false
     @State private var cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video)
@@ -95,7 +106,7 @@ struct ScanView: View {
                 }
             }, rename: { sheet = .name })
             if let wall {
-                Text(wall.latestPhotoSummary(observation: book.photoResults[wall.id], wallPhoto: true))
+                Text(wall.latestPhotoSummary(observation: book.photoResults[wall.id], wall: room))
                     .font(.body).padding(.top, 6)
             }
             PendingCaptureWarning(roomID: room.id)
@@ -121,7 +132,9 @@ struct ScanView: View {
                                       fileExtension: ext, metadata: photo.metadata, depthSidecar: photo.depthSidecar)
             }
         }
-        .fullScreenCover(item: $selected) { photo in PhotoView(photo: photo) }
+        .fullScreenCover(item: $selected, onDismiss: openPhotoPart) { photo in
+            PhotoView(photo: photo) { partFromPhoto = $0 }
+        }
         .confirmingDeletion($deletion)
         .onAppear { cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video) }
         .onChange(of: scenePhase) { _, phase in
@@ -134,15 +147,19 @@ struct ScanView: View {
             Button("Tilføj del") { sheet = .manual }
             Button("Annuller", role: .cancel) {}
         }
-        .sheet(item: $sheet) { item in
+        .sheet(item: $sheet, onDismiss: openPhotoPart) { item in
             if item == .name {
                 NameSheet(title: "Rumnavn", name: room.name) { name in book.updateRoom(pid, room.id) { $0.name = name } }
             } else if item == .photos {
-                RoomPhotos(pid: pid, room: room)
+                RoomPhotos(pid: pid, room: room, partFromPhoto: $partFromPhoto)
             } else {
                 ManualPartSheet(pid: pid, room: room)
             }
         }
+    }
+
+    private func openPhotoPart() {
+        navigation.openPhotoPart(&partFromPhoto, pid: pid, rid: room.id, book: book)
     }
 
     private func photoListButton(last: PhotoJob, count: Int, analysis: DeliveryAnalysis) -> some View {
@@ -292,8 +309,8 @@ extension PhotoJob {
         task == PhotoAnalysis.detectionTask.task || task == PhotoAnalysis.ocrTask.task
     }
 
-    func latestPhotoSummary(observation: PhotoObservation?, wallPhoto: Bool = false) -> String {
-        let subject = wallPhoto ? "vægfoto" : "foto"
+    func latestPhotoSummary(observation: PhotoObservation?, wall: Room? = nil) -> String {
+        let subject = wall == nil ? "foto" : "vægfoto"
         switch state {
         case .pending: return "Seneste \(subject) afventer analyse"
         case .running: return "Analyserer seneste \(subject) …"
@@ -304,9 +321,24 @@ extension PhotoJob {
                   let detections = try? observation.result.decode([Detection].self) else {
                 return "Resultatet for seneste \(subject) er utilgængeligt"
             }
-            guard !detections.isEmpty else { return "Ingen fund på seneste \(subject)" }
-            let heading = wallPhoto ? "Billedforslag" : "Seneste foto"
-            return heading + " · " + Detection.countedNames(detections).joined(separator: " · ")
+            if let wall {
+                let active = wall.photoLinks(on: photo).filter { link in
+                    guard let ref = link.detection else { return true }
+                    return detections.contains { item in
+                        item.index == ref.detection.index &&
+                            (ref.jobID == id || (ref.jobID == nil && ref.detection.matchesLegacyBox(item)))
+                    }
+                }
+                guard !active.isEmpty else { return "Ingen fund på seneste vægfoto" }
+                let parts = PhotoPartLink.distinctParts(active)
+                let heading = parts.contains { $0.detection == nil } ? "Registreret på fotoet" : "Billedforslag"
+                let names = Dictionary(grouping: parts, by: \.name).sorted { $0.key < $1.key }.map { name, items in
+                    items.count == 1 ? name : "\(name) (\(items.count))"
+                }
+                return heading + " · " + names.joined(separator: " · ")
+            }
+            guard !detections.isEmpty else { return "Ingen fund på seneste foto" }
+            return "Seneste foto · " + Detection.countedNames(detections).joined(separator: " · ")
         }
     }
 }
@@ -318,6 +350,7 @@ struct ReviewView: View {
     @Environment(Navigation.self) private var navigation
     @Environment(\.dynamicTypeSize) private var size
     @State private var sheet: RoomSheet?
+    @State private var partFromPhoto: String?
     @State private var deletion: DeletionRequest?
     @State private var showAll = false
 
@@ -381,7 +414,9 @@ struct ReviewView: View {
             }
         }
         .confirmingDeletion($deletion)
-        .sheet(item: $sheet) { item in
+        .sheet(item: $sheet, onDismiss: {
+            navigation.openPhotoPart(&partFromPhoto, pid: pid, rid: room.id, book: book)
+        }) { item in
             switch item {
             case .type: CommonTypeView(pid: pid, room: room)
             case .delivery:
@@ -391,7 +426,7 @@ struct ReviewView: View {
             case .name:
                 NameSheet(title: "Rumnavn", name: room.name) { name in book.updateRoom(pid, room.id) { $0.name = name } }
             case .manual: ManualPartSheet(pid: pid, room: room)
-            case .photos: RoomPhotos(pid: pid, room: room)
+            case .photos: RoomPhotos(pid: pid, room: room, partFromPhoto: $partFromPhoto)
             }
         }
     }
@@ -756,6 +791,8 @@ struct CommonTypeView: View {
 private struct RoomPhotos: View {
     let pid: UUID
     let room: Room
+    @Binding var partFromPhoto: String?
+    @Environment(\.dismiss) private var dismiss
     @Environment(FieldBook.self) private var book
     @Environment(\.dynamicTypeSize) private var size
     @State private var selected: PhotoSelection?
@@ -797,7 +834,8 @@ private struct RoomPhotos: View {
                                     } else if job.task == SurfaceModel.task.task {
                                         Text("Undersøgt udsnit")
                                     } else {
-                                        if let count = try? book.photoResults[job.id]?.result.decode([Detection].self).count {
+                                        if let current = book.room(pid, room.id), book.photoResults[job.id] != nil {
+                                            let count = PhotoPartLink.distinctParts(current.photoLinks(on: job.photo)).count
                                             Text(count == 0 ? "Ingen fund" : "\(count) fund")
                                         } else {
                                             Text("Analysen er utilgængelig")
@@ -818,6 +856,10 @@ private struct RoomPhotos: View {
                 }
             }
         } footer: { EmptyView() }
-        .fullScreenCover(item: $selected) { photo in PhotoView(photo: photo) }
+        .fullScreenCover(item: $selected, onDismiss: {
+            if partFromPhoto != nil { dismiss() }
+        }) { photo in
+            PhotoView(photo: photo) { partFromPhoto = $0 }
+        }
     }
 }
