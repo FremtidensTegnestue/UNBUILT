@@ -213,10 +213,17 @@ extension FieldBook {
     func surfaceEvidence(roomID: UUID, sources: [Part]) -> [SurfaceEvidence] {
         let ids = Set(sources.map(\.id))
         return (photoJobs[roomID] ?? []).reversed().compactMap { job in
-            guard let observation = photoResults[job.id], observation.result.schema == SurfaceEvidence.schema,
-                  let surface = try? observation.result.decode(SurfaceEvidence.self), ids.contains(surface.sourceID) else { return nil }
+            guard case let .surface(surface) = photoResults[job.id]?.analysis, ids.contains(surface.sourceID) else { return nil }
             return surface
         }
+    }
+
+    func unreadableSurface(for choice: SurfacePhoto, crop: SurfaceCrop) -> UnreadableResult? {
+        let request = SurfaceRequest(sourceID: choice.sourceID, crop: crop)
+        for job in photoJobs[choice.photo.roomID] ?? [] where job.photo.id == choice.photo.id && job.revision == SurfaceModel.task.revision {
+            if let issue = photoResults[job.id]?.unreadable, issue.surfaceRequest == request { return issue }
+        }
+        return nil
     }
 
     @MainActor
@@ -248,7 +255,10 @@ extension FieldBook {
         guard let result = photoResults[job.id] else {
             throw MotorError(photoJobs[choice.photo.roomID]?.first { $0.id == job.id }?.error ?? "Overfladen kunne ikke undersøges.")
         }
-        return try result.result.decode(SurfaceEvidence.self)
+        guard case let .surface(surface) = result.analysis else {
+            throw MotorError(result.unreadable?.message ?? "Overfladeanalysen er utilgængelig.")
+        }
+        return surface
     }
 }
 

@@ -56,6 +56,63 @@ struct PhotoObservation: Codable, Equatable, Identifiable {
     let job: PhotoJob
     let result: MotorPayload
     var id: Int64 { job.id }
+
+    // Keep the motor's envelope intact. Interpret the nested payload once, for both live and frozen observations.
+    enum Analysis: Equatable {
+        case detections([Detection])
+        case lines([RecognizedLine])
+        case surface(SurfaceEvidence)
+        case unreadable(UnreadableResult)
+        case unsupported
+    }
+
+    let analysis: Analysis
+    var unreadable: UnreadableResult? {
+        guard case let .unreadable(issue) = analysis else { return nil }
+        return issue
+    }
+
+    private enum CodingKeys: String, CodingKey { case job, result }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(job: fields.decode(PhotoJob.self, forKey: .job), result: fields.decode(MotorPayload.self, forKey: .result))
+    }
+
+    init(job: PhotoJob, result: MotorPayload) {
+        self.job = job
+        self.result = result
+        do {
+            switch result.schema {
+            case PhotoAnalysis.detectionsSchema: analysis = .detections(try result.decode([Detection].self))
+            case PhotoAnalysis.textSchema: analysis = .lines(try result.decode([RecognizedLine].self))
+            case SurfaceEvidence.schema: analysis = .surface(try result.decode(SurfaceEvidence.self))
+            default: analysis = .unsupported
+            }
+        } catch {
+            let request = job.input?.schema == SurfaceRequest.schema ? try? job.input?.decode(SurfaceRequest.self) : nil
+            analysis = .unreadable(UnreadableResult(jobID: job.id, photoID: job.photo.id, roomID: job.photo.roomID,
+                                                    schema: result.schema, surfaceRequest: request))
+        }
+    }
+}
+
+struct UnreadableResult: Codable, Equatable, Identifiable {
+    let jobID: Int64
+    let photoID: UUID
+    let roomID: UUID
+    let schema: String
+    let surfaceRequest: SurfaceRequest?
+    var id: Int64 { jobID }
+
+    var message: String {
+        let subject = switch schema {
+        case PhotoAnalysis.textSchema: "Tekstforslaget"
+        case SurfaceEvidence.schema: "Overfladeanalysen"
+        default: "Billedanalysen"
+        }
+        return "\(subject) fra job \(jobID) kan ikke læses."
+    }
 }
 
 struct PendingCapture: Decodable, Equatable {
@@ -102,8 +159,7 @@ extension DetectionDeletion {
         // Old catalogues gained a job ID when first matched during projection, in job ID order.
         let jobID = reference.jobID ?? observations.sorted { $0.id < $1.id }.first { observation in
             guard observation.job.photo.id == reference.photoID,
-                  observation.result.schema == PhotoAnalysis.detectionsSchema,
-                  let boxes = try? observation.result.decode([Detection].self) else { return false }
+                  case let .detections(boxes) = observation.analysis else { return false }
             return boxes.contains { $0.index == reference.detection.index && reference.detection.matchesLegacyBox($0) }
         }?.id
         guard let jobID else { return nil }

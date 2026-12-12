@@ -4,7 +4,8 @@ import UIKit
 extension DeliveryVersion {
     init(book: FieldBook, projectID: UUID, roomID: UUID?) {
         let ids = (book.project(projectID)?.rooms ?? []).map(\.id).filter { roomID == nil || $0 == roomID }
-        self.init(revision: book.revision, jobs: ids.flatMap { book.photoJobs[$0] ?? [] },
+        let jobs = ids.flatMap { book.photoJobs[$0] ?? [] }
+        self.init(revision: book.revision, jobs: jobs, unreadableResults: book.unreadableResults(in: jobs),
                   hasPendingCaptures: book.pendingCaptures.contains { ids.contains($0.roomID) })
     }
 }
@@ -80,6 +81,10 @@ struct DeliveryView: View {
             if scrollNotices { notices(current).padding(.vertical, 6) }
             ForEach(rooms) { room in
                 expansion(room.name, key: room.id.uuidString, details: room.countText, bold: true)
+                ForEach(current.analysis.unreadableResults?.filter { $0.roomID == room.id } ?? []) { issue in
+                    Label(issue.message, systemImage: "exclamationmark.triangle")
+                        .font(.subheadline).foregroundStyle(Palette.brown).padding(.vertical, 4)
+                }
             }
             expansion(count == 1 ? "1 del" : "\(count) dele", key: "parts",
                       details: rooms.flatMap { $0.parts.map { $0.name + " · " + $0.id } }.joined(separator: "\n"))

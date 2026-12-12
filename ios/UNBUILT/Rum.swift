@@ -112,7 +112,8 @@ struct ScanView: View {
             PendingCaptureWarning(roomID: room.id)
             Divider().padding(.top, 16)
             if let last = photos.last {
-                photoListButton(last: last, count: photos.count, analysis: DeliveryAnalysis(jobs))
+                photoListButton(last: last, count: photos.count,
+                                analysis: DeliveryAnalysis(jobs, unreadableResults: book.unreadableResults(in: jobs)))
                 Divider()
             }
             roomProgress
@@ -180,6 +181,9 @@ struct ScanView: View {
                         Label(analysis.retryable == 1 ? "1 analyse mislykkedes. Prøv igen" :
                                 "\(analysis.retryable) analyser mislykkedes. Prøv igen", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(Palette.brown)
+                    }
+                    if let warning = analysis.unreadableWarning {
+                        Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.brown)
                     }
                 }.font(.subheadline)
                 Spacer(minLength: 0)
@@ -316,11 +320,9 @@ extension PhotoJob {
         case .running: return "Analyserer seneste \(subject) …"
         case .retryable: return "Analyse afbrudt"
         case .done:
-            guard let observation, observation.id == id, observation.job.photo.id == photo.id,
-                  observation.result.schema == PhotoAnalysis.detectionsSchema,
-                  let detections = try? observation.result.decode([Detection].self) else {
-                return "Resultatet for seneste \(subject) er utilgængeligt"
-            }
+            let unavailable = "Resultatet for seneste \(subject) er utilgængeligt"
+            guard let observation, observation.id == id, observation.job.photo.id == photo.id else { return unavailable }
+            guard case let .detections(detections) = observation.analysis else { return observation.unreadable?.message ?? unavailable }
             if let wall {
                 let active = wall.photoLinks(on: photo).filter { link in
                     guard let ref = link.detection else { return true }
@@ -378,7 +380,8 @@ struct ReviewView: View {
             }
             PendingCaptureWarning(roomID: room.id)
             if !photos.isEmpty {
-                LineRow(title: "Rumfotos", value: String(photos.count), source: DeliveryAnalysis(jobs).warning) {
+                let analysis = DeliveryAnalysis(jobs, unreadableResults: book.unreadableResults(in: jobs))
+                LineRow(title: "Rumfotos", value: String(photos.count), source: analysis.warning) {
                     sheet = .photos
                 }
             }
@@ -812,7 +815,9 @@ private struct RoomPhotos: View {
         } content: {
             let all = book.photoJobs[room.id] ?? []
             let jobs = PhotoJob.originals(in: all)
-            let outstanding = Dictionary(grouping: all.filter { $0.state != .done }, by: { $0.photo.id })
+            let outstanding = Dictionary(grouping: all.filter {
+                $0.state != .done || book.photoResults[$0.id]?.unreadable != nil
+            }, by: { $0.photo.id })
             PendingCaptureWarning(roomID: room.id)
             if jobs.isEmpty {
                 Text("Ingen rumfotos").foregroundStyle(Palette.secondary).padding(.vertical, 16)
@@ -829,17 +834,16 @@ private struct RoomPhotos: View {
                             VStack(alignment: .leading) {
                                 Text(photo.caption).font(.headline)
                                 if job.state == .done {
-                                    if job.task == PhotoAnalysis.ocrTask.task {
-                                        Text(book.lines(for: job).isEmpty ? "Ingen tekst fundet" : "Tekst genkendt")
-                                    } else if job.task == SurfaceModel.task.task {
-                                        Text("Undersøgt udsnit")
-                                    } else {
-                                        if let current = book.room(pid, room.id), book.photoResults[job.id] != nil {
+                                    switch book.photoResults[job.id]?.analysis {
+                                    case .lines(let lines): Text(lines.isEmpty ? "Ingen tekst fundet" : "Tekst genkendt")
+                                    case .surface: Text("Undersøgt udsnit")
+                                    case .detections:
+                                        if let current = book.room(pid, room.id) {
                                             let count = PhotoPartLink.distinctParts(current.photoLinks(on: job.photo)).count
                                             Text(count == 0 ? "Ingen fund" : "\(count) fund")
-                                        } else {
-                                            Text("Analysen er utilgængelig")
                                         }
+                                    case .unreadable: EmptyView() // Shown below with any other issues for this original.
+                                    default: Text("Analysen er utilgængelig")
                                     }
                                 }
                             }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)

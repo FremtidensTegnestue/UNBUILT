@@ -334,11 +334,15 @@ struct PartView: View {
 
     private var surfaceDetails: some View {
         let surfaces = book.surfaceEvidence(roomID: room.id, sources: visibleSources)
+        let issues = book.unreadableResults(in: book.photoJobs[room.id] ?? [])
         return VStack(alignment: .leading, spacing: 6) {
             Text("Synlig overflade").font(.headline).accessibilityAddTraits(.isHeader)
             ForEach(visibleSources) { source in
                 let passport = SurfacePassport(source: source, evidence: surfaces)
                 Text((visibleSources.count > 1 ? source.id + " · " : "") + passport.summary)
+                ForEach(issues.filter { $0.surfaceRequest?.sourceID == source.id }) { issue in
+                    Label(issue.message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Palette.brown)
+                }
                 if let suggestion = passport.reference {
                     Text(passport.description(of: suggestion)).font(.footnote)
                     Text("DMS46 · Fotoudsnit · " + suggestion.crop.description).font(.caption).foregroundStyle(Palette.secondary)
@@ -614,9 +618,9 @@ private struct NameplateResult: View {
     let confirm: (String) -> Void
     @Environment(FieldBook.self) private var book
     var body: some View {
-        let text = book.lines(for: job).map(\.text).joined(separator: "\n")
         LineRow(title: "Nærfoto", value: "Mærkeplade", bold: true, source: owner) { open() }
-        if job.state == .done {
+        if job.state == .done, case let .lines(lines) = book.photoResults[job.id]?.analysis {
+            let text = lines.map(\.text).joined(separator: "\n")
             VStack(alignment: .leading, spacing: 6) {
                 Text("Tekstforslag · Apple Vision").font(.caption).foregroundStyle(Palette.secondary)
                 Text(text.isEmpty ? "Ingen tekst fundet" : text)
@@ -923,7 +927,10 @@ struct PhotoJobState: View {
                     }
                 }.frame(minHeight: 44)
             }
-        } else if job.state != .done {
+        } else if job.state == .done {
+            Label(book.photoResults[job.id]?.unreadable?.message ?? "Analysen er utilgængelig", systemImage: "exclamationmark.triangle")
+                .font(.subheadline).foregroundStyle(Palette.brown).padding(.bottom, 8)
+        } else {
             ProgressView("Afventer analyse").font(.footnote)
         }
     }

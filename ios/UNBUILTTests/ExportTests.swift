@@ -92,6 +92,9 @@ final class ExportTests: XCTestCase {
                 let warning = try XCTUnwrap(version.analysis.warning)
                 XCTAssertEqual(warning, "1 fotoanalyse venter. 1 fotoanalyse er i gang. 1 fotoanalyse mislykkedes. Der kan mangle fund i oversigten.")
                 XCTAssertTrue(reports.html.contains("<strong>Ved aflevering</strong> · " + warning))
+                XCTAssertTrue(reports.html.contains("<details open><summary><span>Depot</span>"))
+                XCTAssertTrue(reports.html.contains("<details open><summary><span>Gang</span>"))
+                XCTAssertTrue(reports.html.contains("<h3>Øvrige rum</h3><details><summary><span>Kontor</span>"))
                 XCTAssertEqual(decoded.rooms[1].photoAnalysis?.retryable, 1)
                 XCTAssertEqual(decoded.rooms[2].photoAnalysis?.running, 1)
                 XCTAssertEqual(decoded.rooms[2].photoAnalysis?.pending, 1)
@@ -100,6 +103,142 @@ final class ExportTests: XCTestCase {
                 XCTAssertFalse(reports.html.contains("Der kan mangle fund"))
                 XCTAssertFalse(reports.json.contains(failed.id.uuidString))
             }
+        }
+    }
+
+    func testUnreadableWallWithoutPartsLinksToAnOpenRoomAndItsOriginal() throws {
+        let motor = try LocalMotor(directory: directory)
+        let room = Room(name: "Vest")
+        let project = Project(name: "Tomt rum", rooms: [Room(name: "Øst"), room])
+        let task = PhotoAnalysis.detectionTask
+        try motor.captureOriginal(imageBytes(.png), photoID: UUID(), roomID: room.id, fileExtension: "png",
+                                  contentType: "public.png", tasks: [task])
+        let job = try XCTUnwrap(motor.claim(task: task.task))
+        try motor.complete(job, result: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: "raw-boxes"))
+        let reports = try archivedReports(project, roomID: nil, motor: motor, name: "Analysefejl-uden-dele")
+        XCTAssertTrue(reports.html.contains("Ingen dele registreret."))
+        XCTAssertTrue(reports.html.contains("href=\"#analysis-rooms\">Se rum med forbehold og originalfotos</a>"))
+        XCTAssertTrue(reports.html.contains("<h3 id=\"analysis-rooms\">Rum med forbehold</h3><details open><summary><span>Vest</span>"))
+        XCTAssertTrue(reports.html.contains("<strong>1 analyse med forbehold</strong></summary>"))
+        XCTAssertTrue(reports.html.contains("job \(job.id) kan ikke læses. <a href=\"\(job.photo.assetPath)\""))
+        XCTAssertTrue(reports.html.contains("<h3>Øvrige rum</h3><details><summary><span>Øst</span>"))
+    }
+
+    @MainActor
+    func testUnreadableResultsStayWithTheirOriginalsInProjectAndRoomZIPs() async throws {
+        let motor = try LocalMotor(directory: directory)
+        let part = Part(id: "M-001", name: "Ventil", wall: "", position: "", kind: "Ventil", condition: "God")
+        let room = Room(name: "Vest", parts: [part]), clean = Room(name: "Øst")
+        let project = Project(name: "Testbygning", rooms: [room, clean])
+        _ = try motor.saveCatalogue([project], imagePackReady: true, expectedRevision: 0)
+        let bytes = try imageBytes(.png)
+        let metadata = try MotorPayload(schema: "field-photo/1", value: PhotoCaptureMetadata(source: "Fotos", wall: "Nord"))
+        func capture(_ room: Room, task: PhotoTask, payload: MotorPayload, owner: String? = nil) throws -> PhotoObservation {
+            try motor.captureOriginal(bytes, photoID: UUID(), roomID: room.id, partID: owner, fileExtension: "png",
+                                      contentType: "public.png", metadata: metadata, tasks: [task])
+            return try motor.complete(XCTUnwrap(motor.claim(task: task.task)), result: payload)
+        }
+        let wall = try capture(room, task: PhotoAnalysis.detectionTask,
+                               payload: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: "raw-boxes"))
+        let plate = try capture(room, task: PhotoAnalysis.ocrTask,
+                                payload: MotorPayload(schema: PhotoAnalysis.textSchema, value: "raw-ocr"), owner: part.id)
+        let goodLines = [RecognizedLine(text: "Serie 452", confidence: 1, box: .zero)]
+        let valid = try capture(room, task: PhotoAnalysis.ocrTask,
+                                payload: MotorPayload(schema: PhotoAnalysis.textSchema, value: goodLines), owner: part.id)
+        let future = try capture(room, task: PhotoAnalysis.ocrTask,
+                                 payload: MotorPayload(schema: "nameplate-lines/2", value: "future-ocr"), owner: part.id)
+        let empty = try capture(clean, task: PhotoAnalysis.detectionTask,
+                                payload: MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [Detection]()))
+        XCTAssertEqual(empty.job.latestPhotoSummary(observation: empty), "Ingen fund på seneste foto")
+        let badCrop = SurfaceCrop(x: 0, y: 0, side: 10, imageWidth: 64, imageHeight: 40)
+        let goodCrop = SurfaceCrop(x: 10, y: 0, side: 10, imageWidth: 64, imageHeight: 40)
+        let book = FieldBook(openMotor: { motor }, legacyDefaults: nil) { job, _ in
+            let request = try XCTUnwrap(job.input).decode(SurfaceRequest.self)
+            if request.crop == badCrop { return try MotorPayload(schema: SurfaceEvidence.schema, value: "raw-surface") }
+            let evidence = SurfaceEvidence(id: job.id, sourceID: request.sourceID, photoID: job.photo.id,
+                                           path: job.photo.assetPath, crop: request.crop, revision: job.revision,
+                                           materials: [.init(taxonomyID: 26, name: "Metal", coverage: 1)])
+            return try MotorPayload(schema: SurfaceEvidence.schema, value: evidence)
+        }
+        let choice = try XCTUnwrap(book.surfacePhotos(room: room, sources: [part]).first { $0.photo.id == plate.job.photo.id })
+        do {
+            _ = try await book.examine(choice, crop: badCrop)
+            XCTFail("Et ulæseligt udsnit må ikke vises som et resultat.")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, book.unreadableSurface(for: choice, crop: badCrop)?.message)
+        }
+        let surfaceIssue = try XCTUnwrap(book.unreadableSurface(for: choice, crop: badCrop))
+        XCTAssertNil(book.unreadableSurface(for: choice, crop: goodCrop))
+        let surface = try await book.examine(choice, crop: goodCrop)
+        XCTAssertTrue(book.updateRoom(project.id, room.id) { updated in
+            updated.changeSource(part.id) {
+                $0.photo = wall.job.photo.assetPath
+                $0.surface = .manual("Stål")
+                $0.plateAnswer = "Rettet nummer 453"
+                $0.plateConfirmationPhotoID = plate.job.photo.id
+            }
+        })
+        let reopened = FieldBook(openMotor: { motor }, legacyDefaults: nil)
+        XCTAssertNil(reopened.storageError)
+        XCTAssertEqual(reopened.lines(for: valid.job), goodLines)
+        XCTAssertEqual(reopened.photoResults[future.id]?.analysis, .unsupported)
+        XCTAssertEqual(reopened.unreadableSurface(for: choice, crop: badCrop), surfaceIssue)
+        XCTAssertEqual(reopened.surfaceEvidence(roomID: room.id, sources: [part]), [surface])
+        let issues = try [XCTUnwrap(wall.unreadable), XCTUnwrap(plate.unreadable), surfaceIssue]
+        for scope in [nil, Optional(room.id), Optional(clean.id)] {
+            let version = DeliveryVersion(book: reopened, projectID: project.id, roomID: scope)
+            let zip = try ExportPackage.create(motor: motor, projectID: project.id, roomID: scope, matching: version)
+            defer { try? FileManager.default.removeItem(at: zip.deletingLastPathComponent()) }
+            let attachment = XCTAttachment(contentsOfFile: zip)
+            attachment.name = "Analysefejl-" + zip.lastPathComponent
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            let archive = try Data(contentsOf: zip)
+            let snapshot = try motor.beginExport(projectID: project.id, roomID: scope,
+                                                 staging: directory.appendingPathComponent(UUID().uuidString))
+            XCTAssertEqual(snapshot.deliveryVersion, version)
+            var fixtures: [String: ExportFixture] = [:]
+            let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
+            let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: scope)
+            XCTAssertNotNil(archive.range(of: Data(reports.json.utf8)))
+            let decoded = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))
+            XCTAssertEqual(decoded.photoAnalysis, version.analysis)
+            XCTAssertNil(decoded.rooms.first { $0.id == clean.id }?.photoAnalysis?.warning)
+            for value in ["raw-boxes", "raw-ocr", "raw-surface", "future-ocr"] + issues.map(\.message) {
+                XCTAssertEqual(archive.range(of: Data(value.utf8)) != nil, scope != clean.id, value)
+            }
+            if scope == clean.id {
+                XCTAssertNil(version.analysis.warning)
+                XCTAssertFalse(reports.json.contains(room.id.uuidString))
+                XCTAssertFalse(reports.html.contains("analysis-rooms"))
+                continue
+            }
+            XCTAssertEqual(version.analysis.unreadableResults, issues)
+            XCTAssertEqual(version.analysis.retryable, 0)
+            XCTAssertTrue(reports.html.contains("3 analyseresultater kan ikke læses."))
+            XCTAssertTrue(reports.html.contains("<strong>3 analyser med forbehold</strong></summary>"))
+            let affected = try XCTUnwrap(decoded.rooms.first { $0.id == room.id })
+            XCTAssertEqual(affected.photoAnalysis?.unreadableResults, issues)
+            XCTAssertEqual(affected.originals.count, 4)
+            XCTAssertTrue(affected.originals.allSatisfy { $0.metadata == metadata })
+            XCTAssertNotNil(archive.range(of: bytes))
+            let record = try XCTUnwrap(affected.parts.first)
+            XCTAssertEqual(record.ocr.map(\.lines), [goodLines])
+            XCTAssertEqual(record.surfaces?.first?.suggestions, [surface])
+            XCTAssertEqual(record.surfaces?.first?.value, "Stål")
+            XCTAssertEqual(record.part.plateAnswer, "Rettet nummer 453")
+            XCTAssertEqual(record.part.plateConfirmationPhotoID, plate.job.photo.id)
+        }
+
+        // A bad analysis must never relax the ownership or existence checks on original files.
+        XCTAssertTrue(reopened.updateRoom(project.id, room.id) { $0.changeSource(part.id) { $0.photo = empty.job.photo.assetPath } })
+        XCTAssertThrowsError(try ExportPackage.create(motor: motor, projectID: project.id, roomID: room.id)) {
+            XCTAssertTrue($0.localizedDescription.contains("tilhører ikke"))
+        }
+        XCTAssertTrue(reopened.updateRoom(project.id, room.id) { $0.changeSource(part.id) { $0.photo = wall.job.photo.assetPath } })
+        try FileManager.default.removeItem(at: motor.assetURL(for: plate.job.photo.assetPath))
+        XCTAssertThrowsError(try ExportPackage.create(motor: motor, projectID: project.id, roomID: room.id)) {
+            XCTAssertTrue($0.localizedDescription.contains(plate.job.photo.assetPath))
         }
     }
 
@@ -761,7 +900,8 @@ final class ExportTests: XCTestCase {
             let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: room.id, previews: previews)
             XCTAssertEqual(reports.html.contains("Åbn originalfoto"), marked)
             let progress = "\(marked ? 1 : 0) af 2 registrerede dele dokumenteret"
-            XCTAssertTrue(reports.html.contains("<summary><span>Depot</span> · \(progress)</summary>"))
+            let notice = marked ? "2 analyser med forbehold" : "1 analyse med forbehold"
+            XCTAssertTrue(reports.html.contains("<summary><span>Depot</span> · \(progress) · <strong>\(notice)</strong></summary>"))
             let rows = reports.csv.components(separatedBy: "\r\n")
             XCTAssertTrue(rows[0].hasSuffix("\"Bekræftede billedforslag fra rumfoto\",\"Dokumentationsstatus\""))
             let decoded = try JSONDecoder().decode(ExportPackage.Manifest.self, from: Data(reports.json.utf8))

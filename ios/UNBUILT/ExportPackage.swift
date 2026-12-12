@@ -7,8 +7,11 @@ struct DeliveryAnalysis: Codable, Equatable {
     private(set) var running = 0
     private(set) var retryable = 0
     private(set) var done = 0
+    // A subset of done. The original job remains completed in the motor and in evidens.json.
+    let unreadableResults: [UnreadableResult]?
 
-    init(_ jobs: [PhotoJob]) {
+    init(_ jobs: [PhotoJob], unreadableResults: [UnreadableResult]) {
+        self.unreadableResults = unreadableResults.isEmpty ? nil : unreadableResults
         for job in jobs {
             switch job.state {
             case .pending: pending += 1
@@ -19,11 +22,17 @@ struct DeliveryAnalysis: Codable, Equatable {
         }
     }
 
+    var unreadableWarning: String? {
+        guard let count = unreadableResults?.count, count > 0 else { return nil }
+        return count == 1 ? "1 analyseresultat kan ikke læses." : "\(count) analyseresultater kan ikke læses."
+    }
+
     var warning: String? {
         var notices: [String] = []
         if pending > 0 { notices.append(pending == 1 ? "1 fotoanalyse venter." : "\(pending) fotoanalyser venter.") }
         if running > 0 { notices.append(running == 1 ? "1 fotoanalyse er i gang." : "\(running) fotoanalyser er i gang.") }
         if retryable > 0 { notices.append(retryable == 1 ? "1 fotoanalyse mislykkedes." : "\(retryable) fotoanalyser mislykkedes.") }
+        if let unreadableWarning { notices.append(unreadableWarning) }
         guard !notices.isEmpty else { return nil }
         return notices.joined(separator: " ") + " Der kan mangle fund i oversigten."
     }
@@ -42,10 +51,10 @@ struct DeliveryVersion: Equatable {
     let hasPendingCaptures: Bool
     static let changed = "Registreringen eller fotoanalysen har ændret sig. Klargør ZIP igen."
 
-    init(revision: Int64, jobs: [PhotoJob], hasPendingCaptures: Bool = false) {
+    init(revision: Int64, jobs: [PhotoJob], unreadableResults: [UnreadableResult], hasPendingCaptures: Bool = false) {
         self.revision = revision
         self.jobs = jobs.map { Job(id: $0.id, state: $0.state, attempt: $0.attempt) }
-        self.analysis = DeliveryAnalysis(jobs)
+        self.analysis = DeliveryAnalysis(jobs, unreadableResults: unreadableResults)
         self.hasPendingCaptures = hasPendingCaptures
     }
 }
@@ -62,6 +71,11 @@ struct ExportSnapshot: Decodable {
     let project: Project
     let revision: Int64
     let rooms: [Evidence]
+
+    var deliveryVersion: DeliveryVersion {
+        DeliveryVersion(revision: revision, jobs: rooms.flatMap(\.jobs),
+                        unreadableResults: rooms.flatMap { $0.observations.compactMap(\.unreadable) })
+    }
 }
 
 struct ExportReports: Encodable {
@@ -153,7 +167,7 @@ enum ExportPackage {
         do {
             let staging = folder.appendingPathComponent("aflevering.partial")
             let snapshot = try motor.beginExport(projectID: projectID, roomID: roomID, staging: staging, registeredBy: registeredBy)
-            if let expected, expected != DeliveryVersion(revision: snapshot.revision, jobs: snapshot.rooms.flatMap(\.jobs)) {
+            if let expected, expected != snapshot.deliveryVersion {
                 throw MotorError(DeliveryVersion.changed)
             }
             var fixtures: [String: ExportFixture] = [:]
@@ -262,7 +276,7 @@ enum ExportPackage {
         return Manifest(schema: "unbuilt-delivery/2", revision: snapshot.revision,
                         title: "UNBUILT by Fremtidens Tegnestue", project: snapshot.project.name,
                         projectID: snapshot.project.id, registeredBy: author.isEmpty ? "Ikke angivet" : author, rooms: rooms,
-                        photoAnalysis: DeliveryAnalysis(snapshot.rooms.flatMap(\.jobs)))
+                        photoAnalysis: snapshot.deliveryVersion.analysis)
     }
 
     private static func fixturePath(_ asset: String, fixtures: inout [String: ExportFixture]) throws -> String {
@@ -305,8 +319,9 @@ enum ExportPackage {
             }
             sourcePhotos[source.id] = photos
         }
-        let surfaces = try evidence.observations.filter { $0.result.schema == SurfaceEvidence.schema }.map {
-            try $0.result.decode(SurfaceEvidence.self)
+        let surfaces = evidence.observations.compactMap { observation -> SurfaceEvidence? in
+            guard case let .surface(surface) = observation.analysis else { return nil }
+            return surface
         }
         for surface in surfaces where sourcePhotos[surface.sourceID]?.contains(where: { $0.photoID == surface.photoID }) == false {
             guard let photo = originalsByID[surface.photoID] else { throw MotorError("Overfladens originalfoto mangler.") }
@@ -320,12 +335,12 @@ enum ExportPackage {
             }
             let sources = room.sources(for: part.id)
             let photos = sources.flatMap { sourcePhotos[$0.id] ?? [] }
-            let ocr: [OCR] = try evidence.observations.compactMap { observation in
+            let ocr: [OCR] = evidence.observations.compactMap { observation in
                 let photo = observation.job.photo
-                guard observation.result.schema == PhotoAnalysis.textSchema, let id = photo.partID,
+                guard case let .lines(lines) = observation.analysis, let id = photo.partID,
                       room.canonicalID(for: id) == part.id else { return nil }
                 return OCR(jobID: observation.id, sourceID: id, photoID: photo.id, path: photo.assetPath,
-                           revision: observation.job.revision, lines: try observation.result.decode([RecognizedLine].self))
+                           revision: observation.job.revision, lines: lines)
             }
             let ids = Set(sources.map(\.id))
             let confirmations = decisions.filter { $0.answer == .same && ids.contains($0.pair.first) && ids.contains($0.pair.second) }
@@ -351,7 +366,7 @@ enum ExportPackage {
                           duplicateIDs: room.pair, reviews: room.identity?.reviews ?? [], decisions: decisions,
                           excludedSources: excluded, excludedPhotos: excluded.flatMap { sourcePhotos[$0.id] ?? [] },
                           originals: evidence.photos, spatialFiles: evidence.files.filter { $0.hasPrefix("spatial/") },
-                          photoAnalysis: DeliveryAnalysis(evidence.jobs))
+                          photoAnalysis: DeliveryAnalysis(evidence.jobs, unreadableResults: evidence.observations.compactMap(\.unreadable)))
     }
 
     private static func unchecked(_ sources: [Part], width: ResolvedWidth) -> [String] {

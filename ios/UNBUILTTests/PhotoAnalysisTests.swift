@@ -228,6 +228,80 @@ final class PhotoAnalysisTests: XCTestCase {
         XCTAssertTrue(boxes.contains { $0.label == "door" && $0.box.contains(CGPoint(x: 0.10, y: 0.48)) })
     }
 
+    @MainActor
+    func testUnreadableResultAfterInterruptedAnalysisKeepsOtherFindsAndEditsAcrossRestarts() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = Room(name: "Vest"), later = Room(name: "Øst")
+        let project = Project(name: "Prøve", rooms: [first, later])
+        let task = PhotoAnalysis.detectionTask
+        let original = image(text: "Vest")
+        let metadata = try MotorPayload(schema: "field-photo/1", value: PhotoCaptureMetadata(source: "Fotos", wall: "Vestvæg"))
+        let broken = try MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: ["forkert": "format"])
+        let door = Detection(index: 3, label: "door", confidence: 0.9, box: .zero)
+        let good = try MotorPayload(schema: PhotoAnalysis.detectionsSchema, value: [door])
+        let interrupted: PhotoJob
+        do {
+            let motor = try LocalMotor(directory: directory)
+            _ = try motor.saveCatalogue([project], imagePackReady: true, expectedRevision: 0)
+            try motor.captureOriginal(original, photoID: UUID(), roomID: first.id, fileExtension: "png",
+                                      contentType: "public.png", metadata: metadata, tasks: [task])
+            interrupted = try XCTUnwrap(motor.claim(task: task.task))
+        }
+        do {
+            let book = FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil) { _, _ in broken }
+            let before = DeliveryVersion(book: book, projectID: project.id, roomID: first.id)
+            XCTAssertEqual(before.analysis.pending, 1)
+            try await book.resumePhotos()
+            let job = try XCTUnwrap(book.photoJobs[first.id]?.first)
+            XCTAssertEqual(job.id, interrupted.id)
+            XCTAssertEqual(job.attempt, interrupted.attempt + 1)
+            XCTAssertEqual(job.state, .done)
+            let observation = try XCTUnwrap(book.photoResults[job.id])
+            let issue = try XCTUnwrap(observation.unreadable)
+            XCTAssertEqual(issue.photoID, job.photo.id)
+            XCTAssertEqual(job.latestPhotoSummary(observation: observation, wall: first), issue.message)
+            XCTAssertTrue(issue.message.contains("kan ikke læses"))
+            XCTAssertEqual(observation.result, broken)
+            XCTAssertNil(book.storageError)
+            XCTAssertEqual(book.room(project.id, first.id)?.parts, [])
+            let after = DeliveryVersion(book: book, projectID: project.id, roomID: first.id)
+            XCTAssertNotEqual(before, after)
+            XCTAssertEqual(after.analysis.unreadableResults, [issue])
+            XCTAssertEqual(after.analysis.retryable, 0)
+            let motor = try XCTUnwrap(book.motor)
+            let zip = try ExportPackage.create(motor: motor, projectID: project.id, roomID: first.id, matching: after)
+            try FileManager.default.removeItem(at: zip.deletingLastPathComponent())
+            // These observations have committed, but have not yet been projected into the catalogue.
+            for room in [first, later] {
+                try motor.captureOriginal(original, photoID: UUID(), roomID: room.id, fileExtension: "png",
+                                          contentType: "public.png", metadata: metadata, tasks: [task])
+                try motor.complete(XCTUnwrap(motor.claim(task: task.task)), result: good)
+            }
+        }
+        for launch in 1...2 {
+            let book = FieldBook(openMotor: { try LocalMotor(directory: directory) }, legacyDefaults: nil)
+            XCTAssertNil(book.storageError)
+            let motor = try XCTUnwrap(book.motor)
+            XCTAssertEqual(book.photoResults.count, 3)
+            XCTAssertEqual(book.photoJobs[first.id]?.count, 2)
+            XCTAssertEqual(book.photoJobs[later.id]?.count, 1)
+            XCTAssertEqual(book.photoResults[interrupted.id]?.result, broken)
+            XCTAssertEqual(book.photoResults[interrupted.id]?.job.photo.metadata, metadata)
+            XCTAssertEqual(try Data(contentsOf: motor.assetURL(for: interrupted.photo.assetPath)), original)
+            XCTAssertNil(DeliveryVersion(book: book, projectID: project.id, roomID: later.id).analysis.warning)
+            for room in [first, later] {
+                let parts = try XCTUnwrap(book.room(project.id, room.id)?.parts)
+                XCTAssertEqual(parts.map(\.name), [launch == 1 ? "Dør" : "Rettet i " + room.name])
+                XCTAssertEqual(parts.first?.wall, "Vestvæg")
+                if launch == 1 {
+                    let id = try XCTUnwrap(parts.first?.id)
+                    XCTAssertTrue(book.updateRoom(project.id, room.id) { $0.changeSource(id) { $0.name = "Rettet i " + room.name } })
+                }
+            }
+        }
+    }
+
     func testProjectsAlreadyCompletedDetectionAtNextLaunch() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

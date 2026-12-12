@@ -117,9 +117,21 @@ extension ExportPackage {
 
     private static func roomFiles(_ room: ExportRoom, label: String) -> String {
         let folder = "rum/" + room.id.uuidString.lowercased() + "/"
-        var document = "<details><summary><span>\(escape(label))</span> · \(room.documentationProgress)</summary>"
-        if let warning = room.photoAnalysis?.warning {
-            document += "<p>\(escape(warning))</p>"
+        let summary = "<span>\(escape(label))</span> · \(room.documentationProgress)"
+        var document: String
+        if let analysis = room.photoAnalysis, let warning = analysis.warning {
+            let count = analysis.pending + analysis.running + analysis.retryable + (analysis.unreadableResults?.count ?? 0)
+            let status = count == 1 ? "1 analyse med forbehold" : "\(count) analyser med forbehold"
+            document = "<details open><summary>\(summary) · <strong>\(status)</strong></summary><p>\(escape(warning))</p>"
+        } else {
+            document = "<details><summary>\(summary)</summary>"
+        }
+        for issue in room.photoAnalysis?.unreadableResults ?? [] {
+            document += "<p>\(escape(issue.message))"
+            if let original = room.originals.first(where: { $0.id == issue.photoID }) {
+                document += " " + link(original.assetPath, "Åbn originalfoto")
+            }
+            document += "</p>"
         }
         document += list("Åbne spørgsmål", room.openQuestions)
         document += list("Dubletvurdering", room.decisions.map { $0.pair.display + " · " + answer($0.answer) })
@@ -145,7 +157,7 @@ extension ExportPackage {
 
     static func html(_ manifest: Manifest, rooms: [Room], previews: Previews) -> String {
         let roomCounts = Dictionary(grouping: manifest.rooms, by: \.name)
-        var cards = "", files = "", roomOptions = ""
+        var cards = "", files = "", flaggedFiles = "", roomOptions = ""
         for (index, pair) in zip(manifest.rooms, rooms).enumerated() {
             let (room, rawRoom) = pair
             let label = roomCounts[room.name]?.count == 1 ? room.name : "\(room.name) · rum \(index + 1)"
@@ -153,7 +165,9 @@ extension ExportPackage {
             for record in room.parts {
                 cards += card(record, room: room, roomLabel: label, questions: questions[record.part.id] ?? [], previews: previews)
             }
-            files += roomFiles(room, label: label)
+            let sources = roomFiles(room, label: label)
+            if room.photoAnalysis?.warning != nil { flaggedFiles += sources }
+            else { files += sources }
             roomOptions += "<option value=\"\(room.id.uuidString)\">\(escape(label))</option>"
         }
         let total = manifest.rooms.reduce(0) { $0 + $1.parts.count }
@@ -164,8 +178,12 @@ extension ExportPackage {
         let author = manifest.registeredBy == "Ikke angivet" ? "" :
             "<span class=\"author\">Registreret af \(escape(manifest.registeredBy))</span>"
         let analysis = manifest.photoAnalysis?.warning.map {
-            "<p class=\"analysis\"><strong>Ved aflevering</strong> · \(escape($0)) <a href=\"#sources\">Se alle originalfotos</a></p>"
+            "<p class=\"analysis\"><strong>Ved aflevering</strong> · \(escape($0)) <a href=\"#analysis-rooms\">Se rum med forbehold og originalfotos</a></p>"
         } ?? ""
+        if !flaggedFiles.isEmpty {
+            files = "<h3 id=\"analysis-rooms\">Rum med forbehold</h3>" + flaggedFiles
+                + (files.isEmpty ? "" : "<h3>Øvrige rum</h3>" + files)
+        }
         return """
         <!doctype html>
         <html lang="da"><head>

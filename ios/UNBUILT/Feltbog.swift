@@ -516,15 +516,19 @@ extension FieldBook {
         // Project into the latest room without suspending between commit and publication.
         photoResults[job.id] = observation
         publish(observation.job)
-        guard observation.result.schema == PhotoAnalysis.detectionsSchema else { return }
+        guard case .detections = observation.analysis else { return }
         do {
             try projectDetections([observation], jobs: [job], room: room, projectID: project.id, motor: motor)
         } catch { storageError = error.localizedDescription }
     }
 
     func lines(for job: PhotoJob) -> [RecognizedLine] {
-        guard let observation = photoResults[job.id], observation.result.schema == PhotoAnalysis.textSchema else { return [] }
-        return (try? observation.result.decode([RecognizedLine].self)) ?? []
+        guard case let .lines(lines) = photoResults[job.id]?.analysis else { return [] }
+        return lines
+    }
+
+    func unreadableResults(in jobs: [PhotoJob]) -> [UnreadableResult] {
+        jobs.compactMap { photoResults[$0.id]?.unreadable }
     }
 
     /// The completed motor result is authoritative. A catalogue write may have been interrupted after completion.
@@ -549,9 +553,9 @@ extension FieldBook {
         var sources = room.allSources
         let existingIDs = Set(sources.map(\.id))
         var next = Int(nextPartID(prefix: "F").dropFirst(2)) ?? 1
-        for observation in observations where observation.result.schema == PhotoAnalysis.detectionsSchema {
+        for observation in observations {
+            guard case let .detections(detections) = observation.analysis else { continue }
             let photo = observation.job.photo
-            let detections = try observation.result.decode([Detection].self)
             for item in detections {
                 // Older catalogues identify a box by photo and index. Adopt its original job once.
                 let index = sources.firstIndex { part in

@@ -32,6 +32,10 @@ struct SurfaceSheet: View {
         book.surfaceEvidence(roomID: room.id, sources: [owner]).filter { $0.photoID == choice?.photo.id }
     }
     private var selectedResult: SurfaceEvidence? { results.first { $0.crop == crop && $0.revision == SurfaceModel.task.revision } }
+    private var unreadable: UnreadableResult? {
+        guard let choice, let crop else { return nil }
+        return book.unreadableSurface(for: choice, crop: crop)
+    }
 
     var body: some View {
         Page { SheetHeading(title: "Synlig overflade") } content: {
@@ -57,6 +61,9 @@ struct SurfaceSheet: View {
                         }.frame(maxWidth: .infinity)
                         if let selectedResult {
                             suggestions(selectedResult)
+                        } else if let unreadable {
+                            Label(unreadable.message + " Vælg et andet udsnit, eller angiv overfladen selv.",
+                                  systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Palette.brown)
                         } else {
                             if results.contains(where: { $0.crop == crop }) {
                                 Text("Der findes en tidligere analyse. Du kan undersøge udsnittet igen uden at ændre din angivelse.")
@@ -76,7 +83,7 @@ struct SurfaceSheet: View {
                 } else {
                     Text("Der er intet foto til denne del. Du kan selv angive overfladen.").font(.subheadline)
                 }
-                if let error { Text(error).font(.footnote).foregroundStyle(Palette.brown) }
+                if let error, error != unreadable?.message { Text(error).font(.footnote).foregroundStyle(Palette.brown) }
                 Divider()
                 HStack {
                     Text("Din angivelse").font(.headline)
