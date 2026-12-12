@@ -340,9 +340,8 @@ struct PartView: View {
                 let passport = SurfacePassport(source: source, evidence: surfaces)
                 Text((visibleSources.count > 1 ? source.id + " · " : "") + passport.summary)
                 if let suggestion = passport.reference {
-                    let origin = suggestion.id == passport.confirmedJobID ? "Bekræftet forslag" : "Billedforslag"
-                    Text(origin + " · DMS46 · " + suggestion.description).font(.footnote)
-                    Text("Fotoudsnit · " + suggestion.crop.description).font(.caption).foregroundStyle(Palette.secondary)
+                    Text(passport.description(of: suggestion)).font(.footnote)
+                    Text("DMS46 · Fotoudsnit · " + suggestion.crop.description).font(.caption).foregroundStyle(Palette.secondary)
                 }
             }
             Button("Undersøg overflade") { surface = true }

@@ -62,12 +62,11 @@ extension ExportPackage {
         for surface in record.surfaces ?? [] {
             document += "<h4>Synlig overflade · " + escape(surface.sourceID) + "</h4><p>" + escape(surface.summary) + "</p><small>" + escape(surface.status) + "</small>"
             for observation in surface.suggestions {
-                let status = observation.id == surface.confirmedJobID ? "Bekræftet forslag" : "Billedforslag"
                 let crop = observation.crop
                 document += """
                 <figure><svg role="img" aria-label="Analyseret udsnit" width="160" height="160" viewBox="\(crop.x) \(crop.y) \(crop.side) \(crop.side)">
                 <image href="\(href(previews.full[observation.path] ?? observation.path))" width="\(crop.imageWidth)" height="\(crop.imageHeight)" /></svg>
-                <figcaption>\(escape(status + " · " + observation.revision + " · " + observation.description))<br>
+                <figcaption>\(escape(surface.description(of: observation) + " · " + observation.revision))<br>
                 \(link(observation.path, observation.photoID.uuidString)) · \(escape(crop.description))</figcaption></figure>
                 """
             }

@@ -127,6 +127,23 @@ enum OriginalImage {
               ] as CFDictionary) else { throw MotorError("Originalfotoet kunne ikke læses.") }
         return image
     }
+
+    /// Render upright pixels directly. CGImage.cropping can select stored (sideways)
+    /// pixels from a lazily rotated HEIC. The rect is in top-left image coordinates.
+    static func render(_ image: CGImage, rect: CGRect, width: Int, height: Int) -> CGContext? {
+        let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        guard !rect.isEmpty, bounds.contains(rect), width > 0, height > 0,
+              let color = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: color,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+        else { return nil }
+        context.interpolationQuality = .high
+        context.scaleBy(x: CGFloat(width) / rect.width, y: CGFloat(height) / rect.height)
+        context.translateBy(x: -rect.minX, y: rect.maxY - bounds.height)
+        context.draw(image, in: bounds)
+        return context
+    }
 }
 
 /// A coarse description of the visible surface in this exposure. No correction for lighting.

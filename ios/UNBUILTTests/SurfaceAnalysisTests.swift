@@ -3,6 +3,123 @@ import XCTest
 
 final class SurfaceAnalysisTests: XCTestCase {
     @MainActor
+    func testReanalysisKeepsEarlierAnswerAndFinishesPendingCropWithActualRevision() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let motor = try LocalMotor(directory: directory)
+        let source = Fixtures.radiators()[0]
+        let room = Room(name: "Vest", parts: [source])
+        let project = Project(name: "Skole", rooms: [room])
+        _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
+        let name = try XCTUnwrap(source.photo)
+        let photoID = SurfacePhoto.fixtureID(room: room.id, name: name)
+        let original = try XCTUnwrap(Bundle.main.url(forResource: name, withExtension: "jpg"))
+        let image = try OriginalImage.thumbnail(original, maxSize: SurfaceCrop.maxDimension)
+        let center = try XCTUnwrap(SurfaceCrop.select(in: image, box: nil))
+        let moved = try XCTUnwrap(SurfaceCrop.select(in: image, box: nil, at: CGPoint(x: 0.66, y: 0.59)))
+        func request(_ crop: SurfaceCrop) throws -> MotorPayload {
+            try MotorPayload(schema: SurfaceRequest.schema, value: SurfaceRequest(sourceID: source.id, crop: crop))
+        }
+        let prior = PhotoTask(task: SurfaceModel.task.task, revision: "apple-dms46-v1/coreml-1", input: try request(center))
+        try motor.captureOriginal(Data(contentsOf: original), photoID: photoID, roomID: room.id, fileExtension: "jpg",
+                                  contentType: "public.jpeg", tasks: [prior])
+        let job = try XCTUnwrap(motor.claim(task: prior.task))
+        let earlier = SurfaceEvidence(id: job.id, sourceID: source.id, photoID: photoID, path: job.photo.assetPath,
+                                      crop: center, revision: prior.revision,
+                                      materials: [.init(taxonomyID: 13, name: "Tekstil", coverage: 0.7),
+                                                  .init(taxonomyID: 26, name: "Metal", coverage: 0.3)])
+        try motor.complete(job, result: MotorPayload(schema: SurfaceEvidence.schema, value: earlier))
+        let pending = try motor.enqueue(job.photo, task: prior.task, revision: prior.revision, input: request(moved))
+        let book = FieldBook(openMotor: { motor }, legacyDefaults: nil)
+        let selection = SurfaceDecision(value: "Tekstil", jobID: earlier.id)
+        XCTAssertTrue(book.updateRoom(project.id, room.id) { $0.changeSource(source.id) { $0.surface = selection } })
+        try await book.resumePhotos()
+        let completed = try XCTUnwrap(book.photoJobs[room.id]?.first { $0.id == pending.id })
+        XCTAssertEqual(completed.requestedRevision, prior.revision)
+        XCTAssertEqual(completed.revision, SurfaceModel.task.revision)
+        XCTAssertEqual(completed.state, .done)
+        let choice = try XCTUnwrap(book.surfacePhotos(room: room, sources: [source]).first)
+        let fresh = try await book.examine(choice, crop: center)
+        XCTAssertNotEqual(fresh.id, earlier.id)
+        XCTAssertEqual(fresh.revision, SurfaceModel.task.revision)
+        let reloaded = try XCTUnwrap(book.room(project.id, room.id)?.parts.first)
+        XCTAssertEqual(reloaded.surface, selection)
+        let evidence = book.surfaceEvidence(roomID: room.id, sources: [reloaded])
+        XCTAssertEqual(evidence.count, 3)
+        XCTAssertEqual(evidence.first { $0.id == pending.id }?.revision, SurfaceModel.task.revision)
+        let passport = SurfacePassport(source: reloaded, evidence: evidence)
+        XCTAssertEqual(passport.reference, earlier)
+        XCTAssertEqual(passport.confirmedTaxonomyID, 13)
+        XCTAssertTrue(passport.description(of: earlier).hasPrefix("Bekræftet forslag · Tekstil"))
+        XCTAssertTrue(passport.description(of: earlier).contains("Andre billedforslag · Metal"))
+        XCTAssertTrue(passport.description(of: fresh).hasPrefix("Billedforslag"))
+    }
+
+    @MainActor
+    func testAlternativeAndManualDecisionsInSourcePassportAndArchive() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let motor = try LocalMotor(directory: directory)
+        let source = Fixtures.radiators()[0]
+        let main = Part(id: "M-001", name: "Varmekilde", wall: "", position: "", kind: "Radiator", condition: "God")
+        let room = Room(name: "Vest", parts: [main, source])
+        let project = Project(name: "Skole", rooms: [room])
+        _ = try motor.saveCatalogue([project], imagePackReady: false, expectedRevision: 0)
+        let book = FieldBook(openMotor: { motor }, legacyDefaults: nil)
+        XCTAssertTrue(book.updateRoom(project.id, room.id) { $0.decide(PartPair(main.id, source.id), .same) })
+        let choice = try XCTUnwrap(book.surfacePhotos(room: room, sources: [source]).first)
+        let image = try OriginalImage.thumbnail(choice.url, maxSize: SurfaceCrop.maxDimension)
+        let result = try await book.examine(choice, crop: XCTUnwrap(SurfaceCrop.select(in: image, box: nil)))
+        let first = try XCTUnwrap(result.materials.first)
+        let other = try XCTUnwrap(result.materials.last)
+        #if targetEnvironment(simulator)
+        XCTAssertNotEqual(first, other)
+        XCTAssertEqual(other.taxonomyID, 26)
+        XCTAssertLessThan(other.coverage, 0.01)
+        #endif
+        let selected = result.decision(for: other)
+
+        for decision in [selected, .manual("  Lakeret metal  "), .manual("   ")] {
+            XCTAssertTrue(book.updateRoom(project.id, room.id) { $0.changeSource(source.id) { $0.surface = decision } })
+            let staging = directory.appendingPathComponent(UUID().uuidString + ".partial")
+            let snapshot = try motor.beginExport(projectID: project.id, roomID: room.id, staging: staging)
+            var fixtures = [String: ExportFixture]()
+            let manifest = try ExportPackage.manifest(from: snapshot, registeredBy: "", fixtures: &fixtures)
+            let reports = try ExportPackage.reports(manifest, snapshot: snapshot, roomID: room.id)
+            let file = try XCTUnwrap(reports.navigation.first { $0.path.hasSuffix("/dele/M-001.json") })
+            struct Passport: Decodable {
+                struct Source: Decodable { let id: String, visibleSurface: SurfacePassport }
+                let sources: [Source]
+            }
+            let sources = try JSONDecoder().decode(Passport.self, from: Data(file.content.utf8)).sources
+            XCTAssertEqual(sources.first { $0.id == main.id }?.visibleSurface.suggestions, [])
+            let surface = try XCTUnwrap(sources.first { $0.id == source.id }?.visibleSurface)
+            XCTAssertEqual(surface.sourceID, source.id)
+            XCTAssertEqual(surface.suggestions, [result])
+            XCTAssertEqual(surface.value, decision.value)
+            XCTAssertEqual(surface.status, decision.status)
+            XCTAssertEqual(surface.confirmedJobID, decision.jobID)
+            XCTAssertEqual(surface.confirmedTaxonomyID, decision == selected ? other.taxonomyID : nil)
+            for report in [reports.csv, reports.html] {
+                XCTAssertTrue(report.contains(surface.summary))
+                XCTAssertTrue(report.contains(surface.status))
+                XCTAssertTrue(report.contains(result.photoID.uuidString))
+                XCTAssertTrue(report.contains(result.crop.description))
+                XCTAssertTrue(report.contains(first.description))
+                XCTAssertTrue(report.contains(other.description))
+                if first != other { XCTAssertFalse(report.contains("Bekræftet forslag · " + first.name)) }
+                XCTAssertEqual(report.contains("Bekræftet forslag · " + other.name), decision == selected)
+                XCTAssertEqual(report.contains("Andre billedforslag · " + first.name), first != other && decision == selected)
+            }
+            let zip = staging.deletingPathExtension().appendingPathExtension("zip")
+            try motor.finishExport(staging: staging, destination: zip, reports: reports, fixtures: Array(fixtures.values))
+            let bytes = try Data(contentsOf: zip)
+            for content in [reports.csv, reports.html, file.content] { XCTAssertNotNil(bytes.range(of: Data(content.utf8))) }
+            XCTAssertNotNil(try bytes.range(of: Data(contentsOf: choice.url)))
+        }
+    }
+
+    @MainActor
     func testSurfaceEvidenceConfirmationAndExport() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

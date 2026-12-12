@@ -9,8 +9,10 @@ struct SurfaceSheet: View {
     @State private var choiceID: String?
     @State private var image: CGImage?
     @State private var crop: SurfaceCrop?
+    @State private var preview: CGImage?
     @State private var text = ""
     @State private var busy = false
+    @State private var showDetails = false
     @State private var error: String?
     private var sources: [Part] { room.canonicalID(for: part.id) == part.id ? room.sources(for: part.id) : [part] }
     private var choices: [SurfacePhoto] { book.surfacePhotos(room: room, sources: sources) }
@@ -39,21 +41,27 @@ struct SurfaceSheet: View {
                         Picker("Foto", selection: Binding(get: { choice.id }, set: { choiceID = $0 })) {
                             ForEach(choices) { Text($0.label).tag($0.id) }
                         }.pickerStyle(.menu)
-                    } else { Text(choice.label).font(.subheadline) }
+                    } else { Text(choice.label).font(.subheadline.weight(.medium)).foregroundStyle(Palette.secondary) }
                     if let image, let crop {
-                        Text("Tryk på overfladen for at placere udsnittet.").font(.footnote)
-                        photoPicker(image, crop, choice).frame(maxHeight: 330)
-                        if let selectedResult {
-                            Text("Billedforslag · DMS46").font(.headline)
-                            Text(selectedResult.description)
-                            if let first = selectedResult.materials.first {
-                                Button("Bekræft " + first.name.lowercased()) {
-                                    save(SurfaceDecision(value: first.name, jobID: selectedResult.id))
-                                }.buttonStyle(.bordered)
+                        Text("Tryk på fotoet for at flytte rammen.").font(.subheadline)
+                        let layout = image.width > image.height ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 16))
+                        layout {
+                            photoPicker(image, crop, choice).frame(maxHeight: 226)
+                            if let preview {
+                                VStack(spacing: 6) {
+                                    Image(decorative: preview, scale: 1).resizable().scaledToFit()
+                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    Text("Valgt udsnit").font(.footnote.weight(.medium))
+                                }.frame(maxWidth: 132)
                             }
-                            Text(selectedResult.revision + " · " + crop.description)
-                                .font(.caption).foregroundStyle(Palette.secondary)
+                        }.frame(maxWidth: .infinity)
+                        if let selectedResult {
+                            suggestions(selectedResult)
                         } else {
+                            if results.contains(where: { $0.crop == crop }) {
+                                Text("Der findes en tidligere analyse. Du kan undersøge udsnittet igen uden at ændre din angivelse.")
+                                    .font(.footnote).foregroundStyle(Palette.secondary)
+                            }
                             ActionButton(busy ? "Undersøger udsnit …" : "Analysér udsnit") {
                                 busy = true
                                 error = nil
@@ -70,23 +78,70 @@ struct SurfaceSheet: View {
                 }
                 if let error { Text(error).font(.footnote).foregroundStyle(Palette.brown) }
                 Divider()
-                Text("Registrantens angivelse").font(.headline)
-                if let decision = owner.surface { Text(decision.status).font(.footnote) }
+                HStack {
+                    Text("Din angivelse").font(.headline)
+                    Spacer()
+                    Button("Angiv som ukendt") { save(.manual("")) }
+                        .font(.subheadline.weight(.medium)).frame(minHeight: 44).foregroundStyle(Palette.brown)
+                }
+                if let decision = owner.surface {
+                    Text([decision.value, decision.status].compactMap { $0 }.joined(separator: " · "))
+                        .font(.footnote).foregroundStyle(Palette.secondary)
+                }
                 TextField("Synligt materiale", text: $text).textFieldStyle(.roundedBorder)
                     .accessibilityLabel("Synligt materiale")
-                Button("Angiv som ukendt") { save(.manual("")) }.frame(minHeight: 44)
             }.disabled(busy).padding(.vertical, 12)
         } footer: {
+            let manual = SurfaceDecision.manual(text)
             ActionButton("Gem angivelse") {
-                if let existing = owner.surface, existing.value == text {
-                    save(existing)
-                } else {
-                    save(.manual(text))
-                }
-            }.disabled(busy)
+                guard manual.value != nil else { return }
+                save(manual)
+            }.disabled(busy || manual.value == nil || manual.value == owner.surface?.value)
         }
         .presentationBackground(Palette.paper)
         .onChange(of: choice?.id, initial: true) { _, _ in load() }
+    }
+
+    private func suggestions(_ result: SurfaceEvidence) -> some View {
+        let small = result.materials.filter { $0.coverage < 0.01 && result.decision(for: $0) != owner.surface }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Billedforslag").font(.headline)
+            Text("Procenten viser andelen af udsnittet. Selv ved 100 % kan forslaget være forkert.")
+                .font(.subheadline).foregroundStyle(Palette.secondary)
+            ForEach(result.materials.filter { !small.contains($0) }, id: \.taxonomyID) { material in
+                option(material, in: result)
+            }
+            DisclosureGroup(isExpanded: $showDetails) {
+                ForEach(small, id: \.taxonomyID) { material in
+                    option(material, in: result)
+                }
+                Text(result.revision + " · " + result.crop.description)
+                    .frame(maxWidth: .infinity, alignment: .leading).font(.caption).foregroundStyle(Palette.secondary)
+            } label: {
+                Text(small.isEmpty ? "Om analysen" : "Flere forslag og detaljer")
+                    .font(.subheadline.weight(.medium)).foregroundStyle(Palette.brown).frame(minHeight: 44)
+            }.tint(Palette.brown)
+        }
+    }
+
+    private func option(_ material: SurfaceMaterial, in result: SurfaceEvidence) -> some View {
+        let decision = result.decision(for: material)
+        let confirmed = decision == owner.surface
+        return HStack(spacing: 10) {
+            Text(material.name).fontWeight(.medium)
+            Spacer(minLength: 0)
+            Text(material.percent).font(.subheadline.monospacedDigit()).foregroundStyle(Palette.secondary)
+            Button {
+                save(decision)
+            } label: {
+                Text(confirmed ? "Bekræftet" : "Bekræft")
+                    .foregroundStyle(Palette.brown).font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .disabled(confirmed)
+            .accessibilityLabel((confirmed ? "Bekræftet " : "Bekræft ") + material.name.lowercased())
+            .accessibilityIdentifier("surface-option-\(material.taxonomyID)")
+        }
     }
 
     private func photoPicker(_ image: CGImage, _ crop: SurfaceCrop, _ choice: SurfacePhoto) -> some View {
@@ -94,6 +149,10 @@ struct SurfaceSheet: View {
             .overlay {
                 GeometryReader { proxy in
                     let scale = proxy.size.width / CGFloat(image.width)
+                    Path { path in
+                        path.addRect(CGRect(origin: .zero, size: proxy.size))
+                        path.addRect(crop.rect.applying(CGAffineTransform(scaleX: scale, y: scale)))
+                    }.fill(.black.opacity(0.35), style: FillStyle(eoFill: true))
                     if let box = choice.box {
                         Rectangle().stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                             .frame(width: box.width * proxy.size.width, height: box.height * proxy.size.height)
@@ -103,12 +162,25 @@ struct SurfaceSheet: View {
                         .frame(width: CGFloat(crop.side) * scale, height: CGFloat(crop.side) * scale)
                         .position(x: crop.rect.midX * scale, y: crop.rect.midY * scale)
                     Color.clear.contentShape(Rectangle()).onTapGesture { location in
-                        self.crop = SurfaceCrop.select(in: image, box: choice.box,
-                                                       at: CGPoint(x: location.x / proxy.size.width, y: location.y / proxy.size.height))
-                        error = nil
+                        let point = CGPoint(x: location.x / proxy.size.width, y: location.y / proxy.size.height)
+                        select(SurfaceCrop.select(in: image, box: choice.box, at: point), in: image)
                     }
                 }
-            }.accessibilityLabel("Foto med valgt udsnit")
+            }.clipShape(RoundedRectangle(cornerRadius: 6))
+            .accessibilityLabel("Foto med valgt udsnit")
+    }
+
+    private func select(_ selection: SurfaceCrop?, in frame: CGImage) {
+        crop = selection
+        showDetails = false
+        preview = nil
+        error = nil
+        guard let selection else {
+            error = "Udsnittet er for lille. Du kan selv angive overfladen."
+            return
+        }
+        do { preview = try SurfaceModel.sample(frame, crop: selection).makeImage() }
+        catch { self.error = error.localizedDescription }
     }
 
     private func load() {
@@ -121,8 +193,7 @@ struct SurfaceSheet: View {
             let frame = try OriginalImage.thumbnail(choice.url, maxSize: SurfaceCrop.maxDimension)
             image = frame
             let previous = results.first { $0.id == owner.surface?.jobID } ?? results.first
-            crop = previous?.crop ?? SurfaceCrop.select(in: frame, box: choice.box)
-            if crop == nil { error = "Udsnittet er for lille. Du kan selv angive overfladen." }
+            select(previous?.crop ?? SurfaceCrop.select(in: frame, box: choice.box), in: frame)
         } catch { self.error = error.localizedDescription }
     }
 

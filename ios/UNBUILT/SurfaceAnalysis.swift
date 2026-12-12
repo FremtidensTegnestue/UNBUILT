@@ -39,13 +39,12 @@ struct SurfaceMaterial: Codable, Hashable {
     let taxonomyID: Int
     let name: String
     let coverage: Double
-    var description: String {
-        let percent: String
-        if coverage > 0 && coverage < 0.01 { percent = "under 1 %" }
-        else if coverage > 0.99 && coverage < 1 { percent = "over 99 %" }
-        else { percent = coverage.formatted(.percent.precision(.fractionLength(0)).locale(Locale(identifier: "da_DK"))) }
-        return name + " · " + percent
+    var percent: String {
+        if coverage > 0 && coverage < 0.01 { return "under 1 %" }
+        if coverage > 0.99 && coverage < 1 { return "over 99 %" }
+        return coverage.formatted(.percent.precision(.fractionLength(0)).locale(Locale(identifier: "da_DK")))
     }
+    var description: String { name + " · " + percent + " af udsnittet" }
 }
 
 struct SurfaceEvidence: Codable, Hashable, Identifiable {
@@ -58,8 +57,9 @@ struct SurfaceEvidence: Codable, Hashable, Identifiable {
     let materials: [SurfaceMaterial]
 
     static let schema = "visible-surface/1"
-    var description: String {
-        materials.map(\.description).joined(separator: ", ") + " af udsnittet"
+    var description: String { materials.map(\.description).joined(separator: ", ") }
+    func decision(for material: SurfaceMaterial) -> SurfaceDecision {
+        SurfaceDecision(value: material.name, jobID: id)
     }
 }
 
@@ -93,7 +93,9 @@ struct SurfacePhoto: Identifiable {
 }
 
 enum SurfaceModel {
-    static let task = PhotoTask(task: "segment.visible-surface", revision: "apple-dms46-v1/coreml-1")
+    static let task = PhotoTask(task: "segment.visible-surface", revision: "apple-dms46-v1/coreml-2",
+                                supersedes: ["apple-dms46-v1/coreml-1"])
+    private static let side = 512
 
     // Each index in the output mask maps through the 46-class subset in upstream inference.py.
     static let classes: [(Int, String)] = [
@@ -119,32 +121,41 @@ enum SurfaceModel {
         return try MLModel(contentsOf: url, configuration: configuration)
     }
 
-    static func analyze(_ job: PhotoJob, url: URL, model: MLModel) throws -> SurfaceEvidence {
-        guard job.input?.schema == SurfaceRequest.schema, let request = try job.input?.decode(SurfaceRequest.self) else {
-            throw MotorError("Overfladeudsnittet mangler.")
-        }
-        let image = try OriginalImage.thumbnail(url, maxSize: SurfaceCrop.maxDimension)
-        let crop = request.crop
+    static func sample(_ image: CGImage, crop: SurfaceCrop) throws -> CGContext {
         guard crop.imageWidth == image.width, crop.imageHeight == image.height, crop.side > 0,
-              CGRect(x: 0, y: 0, width: image.width, height: image.height).contains(crop.rect),
-              let patch = image.cropping(to: crop.rect) else { throw MotorError("Udsnittet ligger uden for fotoet.") }
-        let side = 512, count = side * side
-        guard let color = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8,
-                                      bytesPerRow: side * 4, space: color,
-                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
-              let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else {
+              CGRect(x: 0, y: 0, width: image.width, height: image.height).contains(crop.rect)
+        else { throw MotorError("Udsnittet ligger uden for fotoet.") }
+        guard let context = OriginalImage.render(image, rect: crop.rect, width: side, height: side) else {
             throw MotorError("Fotoets farver kunne ikke læses.")
         }
-        context.interpolationQuality = .high
-        context.draw(patch, in: CGRect(x: 0, y: 0, width: side, height: side))
-        let input = try MLMultiArray(shape: [1, 3, 512, 512], dataType: .float16)
+        return context
+    }
+
+    static func normalizedRGB(_ url: URL, crop: SurfaceCrop) throws -> MLMultiArray {
+        let image = try OriginalImage.thumbnail(url, maxSize: SurfaceCrop.maxDimension)
+        let context = try sample(image, crop: crop)
+        guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else {
+            throw MotorError("Fotoets farver kunne ikke læses.")
+        }
+        defer { withExtendedLifetime(context) {} }
+        let count = side * side
+        let input = try MLMultiArray(shape: [1, 3, NSNumber(value: side), NSNumber(value: side)], dataType: .float16)
         let values = input.dataPointer.assumingMemoryBound(to: Float16.self)
         let means: [Float] = [0.485, 0.456, 0.406], stds: [Float] = [0.229, 0.224, 0.225]
         for c in 0..<3 {
             let lookup = (0..<256).map { Float16((Float($0) / 255 - means[c]) / stds[c]) }
             for i in 0..<count { values[c * count + i] = lookup[Int(pixels[i * 4 + c])] }
         }
+        return input
+    }
+
+    static func analyze(_ job: PhotoJob, url: URL, model: MLModel) throws -> SurfaceEvidence {
+        guard job.input?.schema == SurfaceRequest.schema, let request = try job.input?.decode(SurfaceRequest.self) else {
+            throw MotorError("Overfladeudsnittet mangler.")
+        }
+        let crop = request.crop
+        let count = side * side
+        let input = try normalizedRGB(url, crop: crop)
         let result = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["normalized_rgb": input]))
         guard let mask = result.featureNames.compactMap({ result.featureValue(for: $0)?.multiArrayValue }).first,
               mask.dataType == .int32, mask.shape.map(\.intValue) == [1, 1, side, side] else {
@@ -219,6 +230,8 @@ extension FieldBook {
         task.input = input
         let job: PhotoJob
         if choice.isExample {
+            // This is a new analysis request. Capture replay would reuse a completed older revision.
+            task.supersedes = nil
             let jobs = try motor.captureOriginal(Data(contentsOf: choice.url), photoID: choice.photo.id,
                                                  roomID: choice.photo.roomID, fileExtension: "jpg", contentType: "public.jpeg", tasks: [task],
                                                  expectedRevision: revision)
@@ -245,14 +258,18 @@ struct SurfacePassport: Codable {
     let value: String?
     let status: String
     let confirmedJobID: Int64?
+    let confirmedTaxonomyID: Int?
     let summary: String
     let suggestions: [SurfaceEvidence]
 
     init(source: Part, evidence: [SurfaceEvidence]) {
         sourceID = source.id
         value = source.surface?.value
-        confirmedJobID = source.surface?.jobID
         suggestions = evidence.filter { $0.sourceID == source.id }.sorted { $0.id > $1.id }
+        // Job and stored label together identify one material, including in older catalogues.
+        let selected = suggestions.first { $0.id == source.surface?.jobID }?.materials.first { $0.name == source.surface?.value }
+        confirmedJobID = source.surface?.jobID
+        confirmedTaxonomyID = selected?.taxonomyID
         status = source.surface?.status ?? (suggestions.isEmpty ? "Ukendt" : "Afventer bekræftelse")
         if let value {
             summary = "Registranten har " + (confirmedJobID == nil ? "angivet" : "bekræftet") + " den synlige overflade som " + value + "."
@@ -267,11 +284,18 @@ struct SurfacePassport: Codable {
     var reference: SurfaceEvidence? {
         suggestions.first { $0.id == confirmedJobID } ?? suggestions.first
     }
+    func description(of suggestion: SurfaceEvidence) -> String {
+        guard suggestion.id == confirmedJobID,
+              let selected = suggestion.materials.first(where: { $0.taxonomyID == confirmedTaxonomyID })
+        else { return "Billedforslag · " + suggestion.description }
+        let others = suggestion.materials.filter { $0.taxonomyID != selected.taxonomyID }
+        let confirmed = "Bekræftet forslag · " + selected.description
+        return others.isEmpty ? confirmed : confirmed + ". Andre billedforslag · " + others.map(\.description).joined(separator: ", ")
+    }
     var sourceDescription: String {
         suggestions.map { suggestion in
-            let origin = suggestion.id == confirmedJobID ? "Bekræftet forslag" : "Billedforslag"
-            return [origin, suggestion.revision, suggestion.photoID.uuidString, suggestion.path,
-                    suggestion.crop.description, suggestion.description].joined(separator: " · ")
+            [description(of: suggestion), suggestion.revision, suggestion.photoID.uuidString, suggestion.path,
+             suggestion.crop.description].joined(separator: " · ")
         }.joined(separator: " | ")
     }
 }

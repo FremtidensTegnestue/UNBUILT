@@ -1,5 +1,6 @@
 import XCTest
 import CoreImage
+import CoreML
 import ImageIO
 import UniformTypeIdentifiers
 @testable import UNBUILT
@@ -377,6 +378,52 @@ final class ExportTests: XCTestCase {
             }
             return bytes
         }
+        let url = try motor.assetURL(for: path)
+        // The app shows the unpadded box. Use a separate, upright JPEG as the pixel reference.
+        var differences = [String]()
+        for (box, rect) in [(doorBox.box, CGRect(x: 609, y: 175, width: 426, height: 930)),
+                            (radiatorBox.box, CGRect(x: 117, y: 803, width: 415, height: 315))] {
+            let shown = try XCTUnwrap(DocPhoto.thumbnail(url, box: box)?.cgImage)
+            let reference = try XCTUnwrap(wall.cropping(to: rect))
+            XCTAssertEqual(Double(shown.width) / Double(shown.height), Double(rect.width / rect.height), accuracy: 0.02)
+            let delta = try Swift.zip(pixels(shown), pixels(reference)).map { abs(Int($0) - Int($1)) }
+            let mean = Double(delta.reduce(0, +)) / Double(delta.count)
+            differences.append("DocPhoto \(rect) · \(mean)")
+            XCTAssertLessThan(mean, 12, "DocPhoto \(rect)")
+        }
+
+        // Tap near the lower left of the radiator. Verify RGB at the actual DMS46 input,
+        // independently of the model's classification and of the HEIC's EXIF transform.
+        let frame = try OriginalImage.thumbnail(url, maxSize: SurfaceCrop.maxDimension)
+        let crop = try XCTUnwrap(SurfaceCrop.select(in: frame, box: radiatorBox.box, at: CGPoint(x: 0.11, y: 0.79)))
+        XCTAssertEqual(crop, SurfaceCrop(x: 118, y: 961, side: 156, imageWidth: 1122, imageHeight: 1402))
+        let reference = try XCTUnwrap(wall.cropping(to: crop.rect))
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let bitmap = try XCTUnwrap(CGContext(data: nil, width: 512, height: 512, bitsPerComponent: 8, bytesPerRow: 2048,
+                                             space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+        bitmap.interpolationQuality = .high
+        bitmap.draw(reference, in: CGRect(x: 0, y: 0, width: 512, height: 512))
+        let expected = try XCTUnwrap(bitmap.data?.assumingMemoryBound(to: UInt8.self))
+        let tensor = try SurfaceModel.normalizedRGB(url, crop: crop)
+        XCTAssertEqual(tensor.shape.map(\.intValue), [1, 3, 512, 512])
+        defer { withExtendedLifetime(bitmap) {} }
+        tensor.withUnsafeBufferPointer(ofType: Float16.self) { values in
+            let means: [Double] = [0.485, 0.456, 0.406], stds: [Double] = [0.229, 0.224, 0.225]
+            for channel in 0..<3 {
+                var error = 0.0
+                for i in 0..<(512 * 512) {
+                    let value = Double(values[channel * 512 * 512 + i])
+                    error += abs((value * stds[channel] + means[channel]) * 255 - Double(expected[i * 4 + channel]))
+                }
+                let mean = error / (512 * 512)
+                differences.append("DMS46 · RGB \(channel) · \(mean)")
+                XCTAssertLessThan(mean, 12, "DMS46 · RGB \(channel)")
+            }
+        }
+        let measurements = XCTAttachment(string: differences.joined(separator: "\n"))
+        measurements.name = "HEIC – gennemsnitlig afvigelse fra opret reference"
+        measurements.lifetime = .keepAlways
+        add(measurements)
         func checkImage(_ path: String, against reference: CGImage) throws {
             XCTAssertTrue(path.hasPrefix("fotos/visning-") && path.hasSuffix(".jpg"))
             let file = directory.appendingPathComponent(name + "-visninger").appendingPathComponent((path as NSString).lastPathComponent)

@@ -201,24 +201,13 @@ enum ExportPackage {
 
         let previewSize = 768
         func save(_ image: CGImage, rect: CGRect) -> String? {
-            // Draw the upright pixels directly. Cropping a lazily rotated HEIC before
-            // JPEG encoding can crop the stored (sideways) pixels on some devices.
             guard !rect.isEmpty else { return nil }
             let scale = min(1, CGFloat(previewSize) / max(rect.width, rect.height))
             let width = max(1, Int((rect.width * scale).rounded()))
             let height = max(1, Int((rect.height * scale).rounded()))
-            guard let color = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                                          bytesPerRow: 0, space: color, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-            else { return nil }
-            context.interpolationQuality = .high
-            context.scaleBy(x: CGFloat(width) / rect.width, y: CGFloat(height) / rect.height)
-            // Detection boxes start at top left. The bitmap context starts at bottom left.
-            context.translateBy(x: -rect.minX, y: rect.maxY - CGFloat(image.height))
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
             let name = "visning-\(UUID().uuidString).jpg"
             let url = folder.appendingPathComponent(name)
-            guard let output = context.makeImage(),
+            guard let output = OriginalImage.render(image, rect: rect, width: width, height: height)?.makeImage(),
                   let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
             else { return nil }
             CGImageDestinationAddImage(destination, output, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)

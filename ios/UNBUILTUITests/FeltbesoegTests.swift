@@ -151,6 +151,58 @@ final class FeltbesoegTests: XCTestCase {
         capture("Kontrolmål fra den anden observation")
     }
 
+    func testVaelgSynligOverfladeFraEtFotoudsnit() {
+        openReview()
+        tap("part-R-014")
+        tap("examine-surface")
+        XCTAssertTrue(app.staticTexts["Valgt udsnit"].waitForExistence(timeout: 4))
+        tap("Analysér udsnit")
+        let proposals = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'surface-option-'"))
+        XCTAssertTrue(proposals.firstMatch.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["Gem angivelse"].isEnabled)
+        #if targetEnvironment(simulator)
+        XCTAssertEqual(proposals.count, 1)
+        #endif
+        capture("Overflade – billedforslag til radiator")
+        tap("Luk")
+        XCTAssertTrue(app.staticTexts["Den synlige overflade afventer registrantens vurdering."].waitForExistence(timeout: 4))
+        tap("examine-surface")
+        XCTAssertTrue(proposals.firstMatch.waitForExistence(timeout: 4))
+        if app.buttons["Flere forslag og detaljer"].exists { tap("Flere forslag og detaljer") }
+        let count = proposals.count
+        let alternative = app.buttons[proposals.element(boundBy: count - 1).identifier]
+        XCTAssertTrue(alternative.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        let name = String(alternative.label.dropFirst("Bekræft ".count))
+        #if targetEnvironment(simulator)
+        // DMS46 uses CPU on the simulator. Tiny classes can vary on a phone.
+        XCTAssertEqual(count, 3)
+        XCTAssertEqual(alternative.label, "Bekræft metal")
+        #endif
+        capture("Overflade – små billedandele og model")
+        alternative.tap()
+        let choice = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Bekræftet forslag · " + name)).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 4))
+        XCTAssertEqual(choice.label.contains("Andre billedforslag"), count > 1)
+        app.swipeUp()
+        capture("Overflade – ét bekræftet forslag")
+        tap("examine-surface")
+        let field = app.textFields["Synligt materiale"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        XCTAssertEqual((field.value as? String)?.lowercased(), name)
+        XCTAssertEqual(alternative.label, "Bekræftet " + name)
+        XCTAssertFalse(alternative.isEnabled)
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: name.count))
+        XCTAssertFalse(app.buttons["Gem angivelse"].isEnabled)
+        field.typeText("Lakeret metal")
+        tap("Gem angivelse")
+        XCTAssertTrue(app.staticTexts["Registranten har angivet den synlige overflade som Lakeret metal."].waitForExistence(timeout: 4))
+        XCTAssertFalse(choice.exists)
+        tap("examine-surface")
+        tap("Angiv som ukendt")
+        XCTAssertTrue(app.staticTexts["Registranten har angivet overfladen som ukendt."].waitForExistence(timeout: 4))
+    }
+
     func testRetNoteBevarerTypeOgKontrolmaal() {
         openReview()
         tap("part-R-014")

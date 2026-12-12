@@ -295,17 +295,25 @@ struct DocPhoto: View {
             thumbnail = nil
             guard local, let name, let url = try? book.motor?.assetURL(for: name) else { return }
             let box = self.box
-            let image = await Task.detached {
-                guard let image = try? OriginalImage.thumbnail(url, maxSize: 1024) else { return nil as UIImage? }
-                if let box {
-                    let rect = box.applying(CGAffineTransform(scaleX: CGFloat(image.width), y: CGFloat(image.height)))
-                    if let crop = image.cropping(to: rect.integral) { return UIImage(cgImage: crop) }
-                }
-                return UIImage(cgImage: image)
-            }.value
+            let image = await Task.detached { Self.thumbnail(url, box: box) }.value
             if !Task.isCancelled { thumbnail = image }
         }
     }
+
+    nonisolated static func thumbnail(_ url: URL, box: CGRect?) -> UIImage? {
+        guard let image = try? OriginalImage.thumbnail(url, maxSize: 1024) else { return nil }
+        if let box {
+            let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            let boxPixels = box.applying(CGAffineTransform(scaleX: bounds.width, y: bounds.height))
+            let rect = boxPixels.integral.intersection(bounds)
+            if !rect.isEmpty,
+               let crop = OriginalImage.render(image, rect: rect, width: Int(rect.width), height: Int(rect.height))?.makeImage() {
+                return UIImage(cgImage: crop)
+            }
+        }
+        return UIImage(cgImage: image)
+    }
+
     private struct PhotoKey: Equatable { let path: String?; let box: CGRect? }
 }
 
